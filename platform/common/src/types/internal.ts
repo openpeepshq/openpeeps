@@ -87,6 +87,9 @@ export type ProfileActorFields = {
   publicKeyPem?: string | null;
   keyId?: string | null;
   fetchedAt?: string | null;
+  did?: string | null;
+  atHandle?: string | null;
+  pdsEndpoint?: string | null;
 };
 
 export type ProfileWithMeta = Model<ProfileData> &
@@ -244,6 +247,8 @@ export type PostWithMetaInput = z.input<typeof postWithMetaSchema>;
 export type PostWithMeta = BasePost & {
   uri?: string | null;
   inReplyToUri?: string | null;
+  atUri?: string | null;
+  cid?: string | null;
   inReplyToId?: string | null;
   /** ISO publish timestamp. Absent/undefined while the post is a draft. */
   publishedAt?: string;
