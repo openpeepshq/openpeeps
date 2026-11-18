@@ -89,6 +89,7 @@ const EXPECTED_ADMIN_WRITE_ROUTES = [
   'plugins/reload/POST.ts',
   'posts/[postId]/announce/POST.ts',
   'profiles/[profileId]/DELETE.ts',
+  'profiles/[profileId]/deactivate/POST.ts',
   'profiles/[profileId]/roles/PUT.ts',
   'reports/[reportId]/reopen/PUT.ts',
   'reports/[reportId]/resolve/PUT.ts',

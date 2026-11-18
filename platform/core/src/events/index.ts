@@ -21,6 +21,7 @@ const SUBSCRIBE_READY_TIMEOUT_MS = 10_000;
 
 export type CoreEvents = {
   profileCreated: (profile: Profile) => void;
+  profileDeleted: (profile: Profile | undefined) => void;
   postCreated: (post: PostWithMeta) => void;
   postUpdated: (post: PostWithMeta, previousJamModerators: string[]) => void;
   postDeleted: (post: PostWithMeta) => void;
@@ -59,6 +60,7 @@ export type CoreEventKey = keyof CoreEvents;
 // event key is present and that no unexpected keys can slip in.
 const validEventKeyMap = {
   profileCreated: true,
+  profileDeleted: true,
   postCreated: true,
   postUpdated: true,
   postDeleted: true,

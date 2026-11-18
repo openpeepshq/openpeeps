@@ -1,6 +1,6 @@
 {
   "name": "@openpeepshq/core",
-  "version": "0.38.0",
+  "version": "0.39.0",
   "type": "module",
   "license": "GPL-3.0-or-later",
   "dependencies": {
