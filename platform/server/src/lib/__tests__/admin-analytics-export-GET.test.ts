@@ -60,6 +60,7 @@ vi.mock('@openpeepshq/core/analytics', async (importOriginal) => {
     jamsOverTime: [],
     topMembers: [],
     topPosts: [],
+    topProfiles: [],
     activitySeries: [],
     engagementRateSeries: [],
     topGroups: [],
