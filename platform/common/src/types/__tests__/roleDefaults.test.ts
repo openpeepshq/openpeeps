@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { currentRoleDefaults, roleDefaultsHistory } from '../roleDefaults';
+import { roleDefaultsHistory } from '../roleDefaults';
 
 const roleByKey = (roles: { key: string }[], key: string) => {
   const role = roles.find((r) => r.key === key);
@@ -33,18 +33,27 @@ describe('roleDefaultsHistory', () => {
     expect(older.length).toBeGreaterThanOrEqual(0);
   });
 
-  it('anchors the current version past the prior one (rebase delta is non-empty)', () => {
-    expect(currentRoleDefaults.version).not.toBe(
-      roleDefaultsHistory[roleDefaultsHistory.length - 2].version,
+  it('anchors each default grant in its own newer entry (rebase delta is non-empty)', () => {
+    const current = roleDefaultsHistory[roleDefaultsHistory.length - 1];
+    const auditEntry = roleDefaultsHistory[roleDefaultsHistory.length - 2];
+    const auditPrev = roleDefaultsHistory[roleDefaultsHistory.length - 3];
+
+    // The slug grant must sit in a strictly-newer entry than the one before it;
+    // folding it into the prior entry would silently skip already-rebased roles.
+    expect(current.version).not.toBe(auditEntry.version);
+    const currentAdmin = roleByKey(current.roles, 'admin');
+    const auditAdmin = roleByKey(auditEntry.roles, 'admin');
+    const gainedSlug = (currentAdmin.capabilities?.add ?? []).filter(
+      (cap) => !(auditAdmin.capabilities?.add ?? []).includes(cap),
     );
-    const currentAdmin = roleByKey(currentRoleDefaults.roles, 'admin');
-    const previousAdmin = roleByKey(
-      roleDefaultsHistory[roleDefaultsHistory.length - 2].roles,
-      'admin',
+    expect(gainedSlug).toContain('core-posts-slug-instance');
+
+    // The earlier audit-log grant was itself introduced in its own new entry
+    // (not folded into '2026-11-26'), so already-rebased roles observe it too.
+    const auditPrevAdmin = roleByKey(auditPrev.roles, 'admin');
+    const gainedAudit = (auditAdmin.capabilities?.add ?? []).filter(
+      (cap) => !(auditPrevAdmin.capabilities?.add ?? []).includes(cap),
     );
-    const gained = (currentAdmin.capabilities?.add ?? []).filter(
-      (cap) => !(previousAdmin.capabilities?.add ?? []).includes(cap),
-    );
-    expect(gained).toContain('core-auditLog-read');
+    expect(gainedAudit).toContain('core-auditLog-read');
   });
 });

@@ -152,6 +152,29 @@ const adminCanReadAuditLog = (roles: RoleData[]): RoleData[] =>
       : role,
   );
 
+/**
+ * Grant the ability to claim an *instance-scoped* (globally unique `/{slug}`)
+ * article slug. The owner inherits it via its `*` capability, so only admin
+ * and moderator need it spelled out here (admin would also pick it up from
+ * `core-posts-*`, but it is named explicitly because owning the global slug
+ * namespace is a meaningful, separately-grantable permission).
+ */
+const grantInstanceSlugToAdminAndModerator = (roles: RoleData[]): RoleData[] =>
+  roles.map((role) =>
+    role.key === 'admin' || role.key === 'moderator'
+      ? {
+          ...role,
+          capabilities: {
+            add: [
+              ...(role.capabilities?.add ?? []),
+              'core-posts-slug-instance',
+            ],
+            remove: [...(role.capabilities?.remove ?? [])],
+          },
+        }
+      : role,
+  );
+
 export const roleDefaultsHistory: RoleDefaultsVersion[] = [
   {
     version: '2026-10-06',
@@ -178,6 +201,22 @@ export const roleDefaultsHistory: RoleDefaultsVersion[] = [
       '2026-11-27',
       adminCanReadAuditLog(
         adminCanManageFederation(adminCanManageMedia(builtinRoles)),
+      ),
+    ),
+  },
+  {
+    // Appended (never edited in place) as its own entry rather than folded
+    // into '2026-11-27': rebaseRoleToCurrentDefaults skips roles whose
+    // baseVersion already equals the current version, so a role that already
+    // rebased onto the audit-log entry would silently miss the slug grant
+    // unless it lives under a newer version string.
+    version: '2026-11-28',
+    roles: versionedRoles(
+      '2026-11-28',
+      grantInstanceSlugToAdminAndModerator(
+        adminCanReadAuditLog(
+          adminCanManageFederation(adminCanManageMedia(builtinRoles)),
+        ),
       ),
     ),
   },
