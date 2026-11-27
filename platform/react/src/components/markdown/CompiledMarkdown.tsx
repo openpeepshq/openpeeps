@@ -1,13 +1,8 @@
 import { useMemo } from 'react';
 import type { MouseEvent } from 'react';
 import DOMPurify from 'dompurify';
-import {
-  injectIframeSafetyAttrs,
-  MARKDOWN_HTML_ALLOWED_TAGS,
-  MARKDOWN_HTML_ALLOWED_ATTRS,
-  MARKDOWN_HTML_FORBIDDEN_TAGS,
-  MARKDOWN_HTML_FORBIDDEN_ATTRS,
-} from '@openpeepshq/common/lib';
+import { injectIframeSafetyAttrs } from '@openpeepshq/common/lib';
+import { markdownDomPurifyConfig } from './markdownSanitizeConfig';
 import { OPENPEEPS_MARKDOWN_PROSE_CLASS } from './classes';
 import { isExternalLink } from './linkTargets';
 import { recordOutboundClick } from '../../lib/analyticsClicks';
@@ -32,12 +27,7 @@ const onMarkdownClick = (event: MouseEvent<HTMLDivElement>) => {
 };
 
 const sanitizeHtml = (html: string): string => {
-  let clean = DOMPurify.sanitize(html, {
-    ALLOWED_TAGS: [...MARKDOWN_HTML_ALLOWED_TAGS],
-    ALLOWED_ATTR: [...MARKDOWN_HTML_ALLOWED_ATTRS],
-    FORBID_TAGS: [...MARKDOWN_HTML_FORBIDDEN_TAGS],
-    FORBID_ATTR: [...MARKDOWN_HTML_FORBIDDEN_ATTRS],
-  });
+  let clean = DOMPurify.sanitize(html, markdownDomPurifyConfig);
   clean = injectIframeSafetyAttrs(clean);
   return clean;
 };

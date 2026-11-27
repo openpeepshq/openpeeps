@@ -14,6 +14,7 @@ import {
   Note,
   PUBLIC_COLLECTION,
   Person,
+  Source,
   Tombstone,
   Undo,
   Update,
@@ -111,6 +112,10 @@ export const noteObjectFor = (ctx: Context<void>, note: PublicNote) =>
     id: ctx.getObjectUri(Note, { id: note.id }),
     attribution: ctx.getActorUri(note.creatorId),
     content: note.content,
+    source: new Source({
+      content: note.content,
+      mediaType: 'text/markdown',
+    }),
     published: asInstant(note.published),
     to: PUBLIC_COLLECTION,
     ccs: [

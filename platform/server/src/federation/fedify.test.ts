@@ -57,6 +57,7 @@ vi.mock('@fedify/fedify/vocab', () => {
     Note: make('Note'),
     Person: make('Person'),
     PUBLIC_COLLECTION: 'Public',
+    Source: make('Source'),
     Tombstone: make('Tombstone'),
     Undo: make('Undo'),
     Update: make('Update'),
