@@ -75,6 +75,10 @@ export const mountWellKnown = (app: Express) => {
     res.json({
       resource: issuer,
       authorization_servers: [issuer],
+      // RFC 9449 §7 deviation: a protected-resource proof may omit the `ath`
+      // claim (the server accepts `ath`-less proofs as a deliberate
+      // compatibility deviation) — see the `validateAthBinding` docstring in
+      // `auth.ts`, where the tolerance is documented and pinned by tests.
     });
   });
 };
