@@ -1,4 +1,4 @@
-import { Button, Hr, Link, Section, Text } from '@react-email/components';
+import { Button, Hr, Link, Section, Text } from 'react-email';
 import type {
   EmailGlobals,
   PublicPost,

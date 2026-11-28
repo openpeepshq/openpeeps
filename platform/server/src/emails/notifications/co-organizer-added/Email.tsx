@@ -1,4 +1,4 @@
-import { Button, Container, Img, Section, Text } from '@react-email/components';
+import { Button, Container, Img, Section, Text } from 'react-email';
 import { Users } from 'lucide-react';
 import type {
   EmailGlobals,

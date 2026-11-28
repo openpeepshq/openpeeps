@@ -1,4 +1,4 @@
-import { Button, Heading, Link, Section, Text } from '@react-email/components';
+import { Button, Heading, Link, Section, Text } from 'react-email';
 import { marked } from 'marked';
 import type { EmailGlobals } from '@openpeepshq/common/types';
 

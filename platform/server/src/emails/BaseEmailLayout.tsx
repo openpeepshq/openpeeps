@@ -9,7 +9,7 @@ import {
   Preview,
   Section,
   Text,
-} from '@react-email/components';
+} from 'react-email';
 import type { ReactNode } from 'react';
 import type { EmailGlobals, PublicProfile } from '@openpeepshq/common/types';
 

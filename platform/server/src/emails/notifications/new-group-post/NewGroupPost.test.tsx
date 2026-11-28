@@ -116,4 +116,22 @@ describe('new group post notification email', () => {
     // in static email renders, which replaced the post with an error dump.
     expect(html).not.toContain('OpenpeepsProvider');
   });
+
+  it('inlines the embed Tailwind utility classes via <Tailwind>', async () => {
+    const { html } = await render('note');
+
+    // Pins the react-email <Tailwind> compile output for EmailPostEmbed's
+    // wrapper (border-border bg-surface-100 mt-2 rounded-md border p-3). A
+    // silent Tailwind-engine regression that dropped the classes would leave
+    // the border-color/background/border-radius/border-width/margin/padding
+    // declarations absent from the inline style.
+    expect(html).toContain('border-color:rgb(211,215,220)');
+    expect(html).toContain('background-color:rgb(245,246,247)');
+    expect(html).toContain('border-radius:calc(0.5rem - 2px)');
+    expect(html).toContain('border-width:1px');
+    expect(html).toContain('margin-top:0.5rem');
+    expect(html).toContain('padding:0.75rem');
+    // The compiled utility must not be left as a raw class name on the div.
+    expect(html).not.toMatch(/class="[^"]*\bborder-border\b/);
+  });
 });

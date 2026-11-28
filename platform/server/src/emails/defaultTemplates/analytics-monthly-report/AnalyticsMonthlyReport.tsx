@@ -1,4 +1,4 @@
-import { Heading, Text } from '@react-email/components';
+import { Heading, Text } from 'react-email';
 import type { EmailGlobals } from '@openpeepshq/common/types';
 
 import { BaseEmailLayout } from '../../BaseEmailLayout';

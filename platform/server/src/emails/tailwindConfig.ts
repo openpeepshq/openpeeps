@@ -90,7 +90,7 @@ const LIGHT_PALETTE = {
 } as const;
 
 /**
- * Tailwind config for `@react-email/components` `<Tailwind>`. Compiles utility
+ * Tailwind config for `react-email` `<Tailwind>`. Compiles utility
  * classes from feed post components into inline `style` attributes.
  */
 export const buildEmailTailwindConfig = (communityConfig?: CommunityConfig) => {

@@ -346,7 +346,7 @@ Email notifications use React Email templates located in:
 ### Template Structure
 
 ```tsx
-import { Button, Link, Section, Text } from '@react-email/components';
+import { Button, Link, Section, Text } from 'react-email';
 import type {
   EmailGlobals,
   ExpandedNotification,

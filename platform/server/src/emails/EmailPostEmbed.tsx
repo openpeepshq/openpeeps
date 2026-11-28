@@ -1,4 +1,4 @@
-import { Head, Tailwind } from '@react-email/components';
+import { Head, Tailwind } from 'react-email';
 import type { EmailGlobals, PublicPost } from '@openpeepshq/common/types';
 import {
   FeedPostContent,
@@ -17,7 +17,7 @@ export interface EmailPostEmbedProps {
 /**
  * Renders {@link FeedPostContent} (the same component used in the in-app feed,
  * without interaction chrome) inside notification emails. Tailwind utility
- * classes are compiled to inline styles via `@react-email/components` `<Tailwind>`.
+ * classes are compiled to inline styles via `react-email` `<Tailwind>`.
  */
 const emailMarkdownCss = (primaryColor: string) => `
 .allpeep-markdown p { margin: 0.5em 0; }
