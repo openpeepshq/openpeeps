@@ -109,7 +109,7 @@ jest.mock('../../../../lib/bottom-sheet-ref', () => ({
   bottomSheetDismiss,
 }));
 
-jest.mock('react-native-audio-recorder-player', () => {
+jest.mock('react-native-nitro-sound', () => {
   class MockRecorder {
     startRecorder = jest.fn(async () => 'file:///rec.m4a');
     stopRecorder = jest.fn(async () => 'file:///rec.m4a');
@@ -117,6 +117,13 @@ jest.mock('react-native-audio-recorder-player', () => {
     removeRecordBackListener = jest.fn();
     addPlayBackListener = jest.fn();
     removePlayBackListener = jest.fn();
+    // Captures the playback-end callback so a test can fire the picker
+    // sheet's preview end-of-playback transition (natural end of the take).
+    playbackEndListener?: () => void;
+    addPlaybackEndListener = jest.fn((cb: unknown) => {
+      this.playbackEndListener = cb as () => void;
+    });
+    removePlaybackEndListener = jest.fn();
     pauseRecorder = jest.fn(async () => 'file:///rec.m4a');
     resumeRecorder = jest.fn(async () => 'file:///rec.m4a');
     startPlayer = jest.fn(async () => 'file:///rec.m4a');
@@ -129,7 +136,9 @@ jest.mock('react-native-audio-recorder-player', () => {
       recorderInstances.push(this);
     }
   }
-  return { __esModule: true, default: MockRecorder };
+  // `createSound()` is the nitro-sound replacement for the old library's
+  // `new AudioRecorderPlayer()` constructor.
+  return { __esModule: true, createSound: () => new MockRecorder() };
 });
 
 jest.mock('../common', () => ({
@@ -772,11 +781,12 @@ describe('AudioPickerSheet → RecordAudioSheet → uploadMedia (RN voice note)'
     ).toBe(1);
   });
 
-  it("flips back to play when the take finishes (isFinished), like web's `ended`", async () => {
+  it("flips back to play when the take finishes (playback end), like web's `ended`", async () => {
     // Round-19 item 2: a take that ends on its own must leave the playing
     // state (label and icon back to play) instead of a stuck Pause that
     // needs a manual stop-then-play. Web gets this from <audio>'s `ended`;
-    // RN drives the same transition off the player's `isFinished` event.
+    // RN drives the same transition off the player's dedicated playback-end
+    // listener (nitro-sound's replacement for the old `isFinished` flag).
     const attachment = { id: 'att-voice', type: 'audio' };
     uploadMedia.mockResolvedValue(attachment);
     const onSelect = jest.fn();
@@ -802,26 +812,21 @@ describe('AudioPickerSheet → RecordAudioSheet → uploadMedia (RN voice note)'
     const rec = recorderInstances[recorderInstances.length - 1] as {
       startPlayer: jest.Mock;
       stopPlayer: jest.Mock;
-      addPlayBackListener: jest.Mock;
+      addPlaybackEndListener: jest.Mock;
     };
     expect(rec.startPlayer).toHaveBeenCalledWith('file:///rec.m4a');
     expect(
       findButtonBy(tree, (p) => p.accessibilityLabel === 'Pause audio').length
     ).toBe(1);
 
-    // The natural end of the take: the player reports `isFinished`.
-    expect(rec.addPlayBackListener).toHaveBeenCalled();
-    const playListener = rec.addPlayBackListener.mock.calls.at(-1)![0] as (e: {
-      isFinished: boolean;
-      currentPosition: number;
-      duration: number;
-    }) => void;
+    // The natural end of the take: the player reports it through the
+    // dedicated playback-end listener.
+    expect(rec.addPlaybackEndListener).toHaveBeenCalled();
+    const playbackEndListener = rec.addPlaybackEndListener.mock.calls.at(
+      -1
+    )![0] as () => void;
     await ReactTestRenderer.act(async () => {
-      playListener({
-        isFinished: true,
-        currentPosition: 10000,
-        duration: 10000,
-      });
+      playbackEndListener();
       await flush();
     });
 
@@ -850,6 +855,81 @@ describe('AudioPickerSheet → RecordAudioSheet → uploadMedia (RN voice note)'
     expect(
       findButtonBy(tree, (p) => p.accessibilityLabel === 'Pause audio').length
     ).toBe(1);
+  });
+
+  it('removes the playback-end listener on every teardown path (natural end, manual stop, unmount)', async () => {
+    // Review: every `removePlaybackEndListener` call site in the picker was
+    // proven only by the permissive mock. Drive each teardown path of the
+    // preview player and assert the listener is removed, so a dropped
+    // remove-call on any path (a leaked native listener) fails here.
+    const attachment = { id: 'att-voice', type: 'audio' };
+    uploadMedia.mockResolvedValue(attachment);
+    const onSelect = jest.fn();
+
+    const tree = await ReactTestRenderer.act(async () => {
+      const t = renderSheet(onSelect);
+      await flush();
+      return t;
+    });
+
+    await openRecordSheet(tree);
+    await recordTake(tree);
+
+    // The preview player is the last instance created (record + picker both
+    // share `recorderInstances`). After a natural end the picker tears it down
+    // *and replaces it* (`playerRef.current = null`), so each teardown is
+    // verified against the instance that was live at that moment — the record
+    // sheet instead reuses one instance, which is why its test can track one.
+    const pickerPlayer = () =>
+      recorderInstances[recorderInstances.length - 1] as {
+        addPlaybackEndListener: jest.Mock;
+        removePlaybackEndListener: jest.Mock;
+        playbackEndListener?: () => void;
+      };
+    const startPlay = () =>
+      findButtonBy(tree, (p) => p.accessibilityLabel === 'Play audio')[0];
+    const stopPlay = () =>
+      findButtonBy(tree, (p) => p.accessibilityLabel === 'Pause audio')[0];
+
+    // 1. Natural end: firing the playback-end listener tears the preview down.
+    await ReactTestRenderer.act(async () => {
+      startPlay()!.props.onPress();
+      await flush();
+    });
+    const player = pickerPlayer();
+    expect(player.addPlaybackEndListener).toHaveBeenCalledTimes(1);
+    expect(typeof player.playbackEndListener).toBe('function');
+    await ReactTestRenderer.act(async () => {
+      player.playbackEndListener!();
+      await flush();
+    });
+    expect(player.removePlaybackEndListener).toHaveBeenCalledTimes(1);
+
+    // 2. Manual stop: the user's stop (toggle back to stop) removes it too.
+    await ReactTestRenderer.act(async () => {
+      startPlay()!.props.onPress();
+      await flush();
+    });
+    const player2 = pickerPlayer();
+    expect(player2.addPlaybackEndListener).toHaveBeenCalledTimes(1);
+    await ReactTestRenderer.act(async () => {
+      stopPlay()!.props.onPress();
+      await flush();
+    });
+    expect(player2.removePlaybackEndListener).toHaveBeenCalledTimes(1);
+
+    // 3. Unmount: the cleanup effect tears the preview down mid-playback.
+    await ReactTestRenderer.act(async () => {
+      startPlay()!.props.onPress();
+      await flush();
+    });
+    const player3 = pickerPlayer();
+    expect(player3.addPlaybackEndListener).toHaveBeenCalledTimes(1);
+    await ReactTestRenderer.act(async () => {
+      tree.unmount();
+      await flush();
+    });
+    expect(player3.removePlaybackEndListener).toHaveBeenCalledTimes(1);
   });
 
   it('single mode: confirming a re-record stops a playing preview of the replaced take', async () => {
