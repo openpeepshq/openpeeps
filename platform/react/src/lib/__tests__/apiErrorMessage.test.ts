@@ -5,6 +5,8 @@ import { apiErrorCandidate, apiErrorMessage } from '../apiErrorMessage';
 
 const DICT: Record<string, string> = {
   'error.pollClosed': 'This poll has ended.',
+  'error.postCreateForbidden':
+    "You don't have permission to create this kind of post here.",
   'groups.leave.lastOwnerError':
     'You are the last owner. Assign another owner before leaving.',
   'auth.login.invalidCredentials':
@@ -263,6 +265,49 @@ describe('apiErrorMessage', () => {
         t,
       ),
     ).toBe('This poll has ended.');
+  });
+
+  it('maps forbidden/unauthenticated to localized copy when no specific key is present', () => {
+    // A 403 whose message is the raw 'Forbidden' text (not a known i18n key)
+    // falls back to the generic forbidden copy; the same for a 401.
+    expect(apiErrorMessage({ status: 403, message: 'Forbidden' }, t)).toBe(
+      "You don't have permission to perform this action",
+    );
+    expect(apiErrorMessage({ status: 401 }, t)).toBe(
+      'Please log in to continue',
+    );
+    // A 404 with a raw message maps to the localized not-found copy.
+    expect(apiErrorMessage({ status: 404 }, t)).toBe('Not found');
+  });
+
+  it('translates a specific forbidden key over the generic status copy', () => {
+    // `throw forbidden('error.postCreateForbidden')` serialises to
+    // { status: 403, message: 'error.postCreateForbidden' }. The key exists in
+    // the locale files, so its specific copy beats the generic 403 copy.
+    expect(
+      apiErrorMessage({ status: 403, message: 'error.postCreateForbidden' }, t),
+    ).toBe("You don't have permission to create this kind of post here.");
+  });
+
+  it('prefers an explicit key over a generic message for the same status', () => {
+    // An error carrying both a raw 'Forbidden' message and a specific `key`
+    // resolves the key (highest-priority candidate position) — the generic
+    // message must not win just because it is also present.
+    expect(
+      apiErrorMessage(
+        { status: 403, message: 'Forbidden', key: 'error.pollClosed' },
+        t,
+      ),
+    ).toBe('This poll has ended.');
+  });
+
+  it('maps a 500 and a network TypeError to localized copy', () => {
+    expect(apiErrorMessage({ status: 500 }, t)).toBe(
+      'Server error. Please try again later.',
+    );
+    expect(apiErrorMessage(new TypeError('Failed to fetch'), t)).toBe(
+      'Network error. Please check your connection.',
+    );
   });
 
   it('passes through raw messages without a status', () => {
