@@ -5,7 +5,9 @@ Changelog for OpenPeeps
 
 ### Features
 
+- **federation**: search for remote Fediverse identities
 - **analytics**: add Jam session and recording metrics to admin analytics
+- **admin**: audit log of administrative actions
 - **jams**: let hosts delete jam chat messages
 - **posts**: add draft status for posts (published_at lifecycle)
 - **federation**: follow any ActivityPub account by handle
