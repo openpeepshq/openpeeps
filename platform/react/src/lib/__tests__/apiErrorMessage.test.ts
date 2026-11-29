@@ -1,7 +1,7 @@
 import { SseError } from '@openpeepshq/fetch-client';
 import i18next from 'i18next';
 import { describe, expect, it } from 'vitest';
-import { apiErrorCandidate, apiErrorMessage } from '../apiErrorMessage';
+import { apiErrorKey, apiErrorMessage } from '../apiErrorMessage';
 
 const DICT: Record<string, string> = {
   'error.pollClosed': 'This poll has ended.',
@@ -20,7 +20,7 @@ const DICT: Record<string, string> = {
   'common.errors.serverError': 'Server error. Please try again later.',
   'common.errors.networkError': 'Network error. Please check your connection.',
   'common.errors.error': 'Error',
-  // One key per `apiErrorCandidate` source position, so the precedence
+  // One key per `apiErrorKey` source position, so the precedence
   // test below can tell which position won.
   'chain.positionErrorKey': 'errorKey position won',
   'chain.positionKey': 'key position won',
@@ -39,22 +39,20 @@ i18n.init({
 });
 const t = i18n.getFixedT('en');
 
-describe('apiErrorCandidate', () => {
+describe('apiErrorKey', () => {
   it('extracts from the known error shapes', () => {
-    expect(apiErrorCandidate({ message: 'boom' })).toBe('boom');
-    expect(apiErrorCandidate({ key: 'some.key' })).toBe('some.key');
-    expect(apiErrorCandidate({ errorKey: 'error.pollClosed' })).toBe(
+    expect(apiErrorKey({ message: 'boom' })).toBe('boom');
+    expect(apiErrorKey({ key: 'some.key' })).toBe('some.key');
+    expect(apiErrorKey({ errorKey: 'error.pollClosed' })).toBe(
       'error.pollClosed',
     );
-    expect(apiErrorCandidate({ error: { key: 'some.key' } })).toBe('some.key');
-    expect(apiErrorCandidate({ error: { errorKey: 'some.key' } })).toBe(
-      'some.key',
-    );
-    expect(apiErrorCandidate({ error: { message: 'boom' } })).toBe('boom');
-    expect(apiErrorCandidate(new Error('boom'))).toBe('boom');
-    expect(apiErrorCandidate('boom')).toBe('boom');
-    expect(apiErrorCandidate(null)).toBe('');
-    expect(apiErrorCandidate({})).toBe('');
+    expect(apiErrorKey({ error: { key: 'some.key' } })).toBe('some.key');
+    expect(apiErrorKey({ error: { errorKey: 'some.key' } })).toBe('some.key');
+    expect(apiErrorKey({ error: { message: 'boom' } })).toBe('boom');
+    expect(apiErrorKey(new Error('boom'))).toBe('boom');
+    expect(apiErrorKey('boom')).toBe('boom');
+    expect(apiErrorKey(null)).toBe('');
+    expect(apiErrorKey({})).toBe('');
   });
 
   it('returns empty for non-string values in candidate positions', () => {
@@ -62,20 +60,20 @@ describe('apiErrorCandidate', () => {
     // candidate (even with a string `message` further down the chain, since
     // `??` stops at the first defined position) must not leak into the
     // mapper as a raw message — it resolves to `''`.
-    expect(apiErrorCandidate({ errorKey: 123 })).toBe('');
-    expect(apiErrorCandidate({ key: 123, message: 'boom' })).toBe('');
-    expect(apiErrorCandidate({ message: 42 })).toBe('');
-    expect(apiErrorCandidate({ error: null })).toBe('');
-    expect(apiErrorCandidate({ error: { message: 42 } })).toBe('');
-    expect(apiErrorCandidate(undefined)).toBe('');
-    expect(apiErrorCandidate(42)).toBe('');
+    expect(apiErrorKey({ errorKey: 123 })).toBe('');
+    expect(apiErrorKey({ key: 123, message: 'boom' })).toBe('');
+    expect(apiErrorKey({ message: 42 })).toBe('');
+    expect(apiErrorKey({ error: null })).toBe('');
+    expect(apiErrorKey({ error: { message: 42 } })).toBe('');
+    expect(apiErrorKey(undefined)).toBe('');
+    expect(apiErrorKey(42)).toBe('');
   });
 });
 
 describe('apiErrorMessage', () => {
   it('resolves the candidate through the documented precedence chain', () => {
     // Each assertion drops the higher-priority positions so the one under
-    // test is the first present in `apiErrorCandidate`'s `??` chain. A
+    // test is the first present in `apiErrorKey`'s `??` chain. A
     // reordering changes which key wins and breaks an assertion. The
     // expected value is the *translated copy* (not the key), so it proves
     // which position actually reached the mapper.
@@ -406,5 +404,119 @@ describe('apiErrorMessage', () => {
         t,
       ),
     ).not.toBe('Please log in to continue');
+  });
+});
+
+// Umbrella-plan A/B guardrail (#1916, plan §5): one test per wire shape
+// through `apiErrorMessage`, so the mapper is pinned before *and* after the
+// #1917 wire-contract transition.
+const GUARDRAIL_DICT: Record<string, string> = {
+  'error.pollClosed': 'This poll has ended.',
+  'common.errors.unauthorized': 'Please log in to continue',
+  'common.errors.forbidden': "You don't have permission to perform this action",
+  'common.errors.notFound': 'Not found',
+  'common.errors.serverError': 'Server error. Please try again later.',
+  'common.errors.networkError': 'Network error. Please check your connection.',
+  'common.errors.error': 'Error',
+};
+
+const guardrailI18n = i18next.createInstance();
+guardrailI18n.init({
+  resources: { en: { translation: GUARDRAIL_DICT } },
+  lng: 'en',
+  fallbackLng: 'en',
+  initImmediate: false,
+});
+const guardrailT = guardrailI18n.getFixedT('en');
+
+describe('apiErrorMessage wire shapes (A/B guardrail)', () => {
+  it('key-only error body resolves through the key', () => {
+    // Dominant server style: `conflict('groups.handleExists')` — the Riddl
+    // body carries the i18n key with no `message` field at all.
+    expect(
+      apiErrorMessage({ status: 409, key: 'error.pollClosed' }, guardrailT),
+    ).toBe('This poll has ended.');
+  });
+
+  it('key-carrying message (i18n key in message) translates', () => {
+    // `fromOpenpeepsError` copies the key into `message`; pre-migration the
+    // client rendered the untranslated dot-key verbatim.
+    expect(
+      apiErrorMessage({ status: 401, message: 'error.pollClosed' }, guardrailT),
+    ).toBe('This poll has ended.');
+  });
+
+  it('plain-English message without a status passes through raw', () => {
+    expect(apiErrorMessage({ message: 'Something specific' }, guardrailT)).toBe(
+      'Something specific',
+    );
+  });
+
+  it('plain-English message with a sub-500 status maps to the status copy', () => {
+    expect(
+      apiErrorMessage({ status: 404, message: 'Post not found' }, guardrailT),
+    ).toBe('Not found');
+  });
+
+  it('nested error.key envelope resolves the key', () => {
+    expect(
+      apiErrorMessage({ error: { key: 'error.pollClosed' } }, guardrailT),
+    ).toBe('This poll has ended.');
+  });
+
+  it('nested error.message envelope passes the message through', () => {
+    expect(
+      apiErrorMessage({ error: { message: 'Something specific' } }, guardrailT),
+    ).toBe('Something specific');
+  });
+
+  it('Error instance uses its message', () => {
+    expect(apiErrorMessage(new Error('Local failure'), guardrailT)).toBe(
+      'Local failure',
+    );
+  });
+
+  it('raw string error passes through', () => {
+    expect(apiErrorMessage('Raw string failure', guardrailT)).toBe(
+      'Raw string failure',
+    );
+  });
+
+  it('transport-level network strings map to the network copy', () => {
+    expect(apiErrorMessage(new TypeError('Failed to fetch'), guardrailT)).toBe(
+      'Network error. Please check your connection.',
+    );
+    expect(apiErrorMessage(new Error('Load failed'), guardrailT)).toBe(
+      'Network error. Please check your connection.',
+    );
+  });
+
+  it('5xx without a message maps to the server copy', () => {
+    expect(apiErrorMessage({ status: 500 }, guardrailT)).toBe(
+      'Server error. Please try again later.',
+    );
+  });
+
+  it('5xx with a message passes the message through raw', () => {
+    expect(
+      apiErrorMessage({ status: 503, message: 'bad gateway' }, guardrailT),
+    ).toBe('bad gateway');
+  });
+
+  it('status-only bodies map to the localized status copy', () => {
+    expect(apiErrorMessage({ status: 401 }, guardrailT)).toBe(
+      'Please log in to continue',
+    );
+    expect(apiErrorMessage({ status: 403 }, guardrailT)).toBe(
+      "You don't have permission to perform this action",
+    );
+  });
+
+  it('empty error falls back to the generic copy or the caller fallback', () => {
+    expect(apiErrorMessage(undefined, guardrailT)).toBe('Error');
+    expect(apiErrorMessage({}, guardrailT)).toBe('Error');
+    expect(
+      apiErrorMessage({ status: 409 }, guardrailT, 'Failed to create group'),
+    ).toBe('Failed to create group');
   });
 });

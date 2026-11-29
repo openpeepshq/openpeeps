@@ -19,6 +19,7 @@ import {
   Input,
 } from '@openpeepshq/react-ui';
 import { AdminGroupCard } from './components/AdminGroupCard';
+import { apiErrorMessage } from '../../lib/apiErrorMessage';
 
 export function AdminGroups() {
   const t = useT();
@@ -125,7 +126,7 @@ function DeleteGroupModal({
       await deleteGroup({ groupId: group.id });
       onClose();
     } catch (err) {
-      setError((err as Error).message);
+      setError(apiErrorMessage(err, t));
     } finally {
       setSubmitting(false);
     }

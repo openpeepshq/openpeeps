@@ -227,7 +227,7 @@ export const useEditEvent = (eventId: string, occurrence?: string) => {
         occurrence,
       });
     } catch (err) {
-      setError((err as Error).message);
+      setError(apiErrorMessage(err, t));
     } finally {
       setSubmitting(false);
     }

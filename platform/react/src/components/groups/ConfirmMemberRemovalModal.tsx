@@ -9,6 +9,7 @@ import {
 } from '@openpeepshq/react-ui';
 import { useOpenpeeps } from '../../contexts/openpeeps';
 import { useT } from '../../i18n';
+import { apiErrorMessage } from '../../lib/apiErrorMessage';
 
 export interface ConfirmMemberRemovalModalProps {
   group: GroupWithMeta;
@@ -37,7 +38,7 @@ export function ConfirmMemberRemovalModal({
       await removeMember();
       onClose();
     } catch (err) {
-      setError((err as Error).message);
+      setError(apiErrorMessage(err, t));
     } finally {
       setSubmitting(false);
     }

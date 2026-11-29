@@ -7,6 +7,7 @@ import {
   diffConfigTrees,
 } from '../../../index';
 import { Label, Switch, Toast } from '@openpeepshq/react-ui';
+import { apiErrorMessage } from '../../../lib/apiErrorMessage';
 
 /**
  * Open signups and public content live in the `openpeeps.core` config under
@@ -54,7 +55,7 @@ export function AdminConfigurationCommunityAccess() {
         }),
       });
     } catch (err) {
-      setStatus({ type: 'error', message: (err as Error).message });
+      setStatus({ type: 'error', message: apiErrorMessage(err, t) });
     }
   };
 

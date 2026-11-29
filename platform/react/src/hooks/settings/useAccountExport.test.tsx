@@ -29,8 +29,13 @@ const fakeClient = {
   },
 };
 
-const t = (key: string, opts?: Record<string, string>) =>
-  (opts?.defaultValue ?? key) as string;
+const t = (key: string, opts?: Record<string, string>) => {
+  const template = (opts?.defaultValue ?? key) as string;
+  // Interpolate `{{var}}` tokens the way the real i18n runtime does.
+  return template.replace(/{{\s*(\w+)\s*}}/g, (_m, v: string) =>
+    String(opts?.[v] ?? ''),
+  );
+};
 
 let root: Root | undefined;
 let container: HTMLDivElement | undefined;

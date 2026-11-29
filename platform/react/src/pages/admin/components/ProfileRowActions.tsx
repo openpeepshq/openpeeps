@@ -15,6 +15,7 @@ import {
   PopupSection,
   PopupSeparator,
 } from '@openpeepshq/react-ui';
+import { apiErrorMessage } from '../../../lib/apiErrorMessage';
 
 export interface ProfileRowActionsProps {
   profile: ProfileWithMeta;
@@ -142,7 +143,7 @@ function EditEmailModal({
       await updateAccount({ email });
       onClose();
     } catch (err) {
-      setError((err as Error).message);
+      setError(apiErrorMessage(err, t));
     } finally {
       setSubmitting(false);
     }
@@ -225,7 +226,7 @@ function EditRolesModal({
       await updateRoles({ roles });
       onClose();
     } catch (err) {
-      setError((err as Error).message);
+      setError(apiErrorMessage(err, t));
     } finally {
       setSubmitting(false);
     }
@@ -320,7 +321,7 @@ function DeleteProfileModal({
       if (account) await deleteAccount();
       onClose();
     } catch (err) {
-      setError((err as Error).message);
+      setError(apiErrorMessage(err, t));
     } finally {
       setSubmitting(false);
     }

@@ -6,6 +6,7 @@ import { useOpenpeeps } from '../../contexts/openpeeps';
 import { useT } from '../../i18n';
 import { useServerInfo } from '../server-data/context';
 import { useJamContext } from './JamContext';
+import { apiErrorMessage } from '../../lib/apiErrorMessage';
 
 export function JamGuestForm() {
   const t = useT();
@@ -34,7 +35,7 @@ export function JamGuestForm() {
         resource: { type: 'jams', id: jamPost.id },
       });
     } catch (err) {
-      setError((err as Error).message);
+      setError(apiErrorMessage(err, t));
     } finally {
       setSubmitting(false);
     }

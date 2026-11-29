@@ -4,6 +4,7 @@ import { useOpenpeeps } from '../../contexts/openpeeps';
 import { useT } from '../../i18n/context';
 import { useCurrentProfile } from '../../components/layout/IdentityContext';
 import { useServerInfo } from '../../components/server-data';
+import { apiErrorMessage } from '../../lib/apiErrorMessage';
 
 export type SettingsStatus = {
   type: 'success' | 'error';
@@ -44,7 +45,7 @@ export const useTimezonePreference = () => {
         }),
       });
     } catch (err) {
-      setStatus({ type: 'error', message: (err as Error).message });
+      setStatus({ type: 'error', message: apiErrorMessage(err, t) });
     } finally {
       setSaving(false);
     }

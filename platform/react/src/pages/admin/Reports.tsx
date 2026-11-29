@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from '@openpeepshq/react-ui';
 import { routeHandleParam } from '../../lib/routeHandles';
+import { apiErrorMessage } from '../../lib/apiErrorMessage';
 
 export function AdminReports() {
   const t = useT();
@@ -262,7 +263,7 @@ function ResolveReportModal({
       await fn();
       onClose();
     } catch (err) {
-      setError((err as Error).message);
+      setError(apiErrorMessage(err, t));
     } finally {
       setSubmitting(false);
     }

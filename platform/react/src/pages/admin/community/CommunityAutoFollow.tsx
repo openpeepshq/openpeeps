@@ -21,6 +21,7 @@ import {
   Toast,
 } from '@openpeepshq/react-ui';
 import { useCommunityConfig } from './useCommunityConfig';
+import { apiErrorMessage } from '../../../lib/apiErrorMessage';
 
 /**
  * Standalone category for `content.autoFollow` (moved out of Basic Info):
@@ -75,7 +76,7 @@ export function AdminConfigurationCommunityAutoFollow() {
         message: t('configuration.community.updateSuccess'),
       });
     } catch (err) {
-      setStatus({ type: 'error', message: (err as Error).message });
+      setStatus({ type: 'error', message: apiErrorMessage(err, t) });
     }
   });
 

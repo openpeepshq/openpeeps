@@ -34,8 +34,13 @@ jest.mock('react-native', () => ({
 
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, opts?: { defaultValue?: string }) =>
-      opts?.defaultValue ?? key,
+    t: (key: string, opts?: Record<string, string>) => {
+      const template = (opts?.defaultValue ?? key) as string;
+      // Interpolate `{{var}}` tokens the way the real i18n runtime does.
+      return template.replace(/{{\s*(\w+)\s*}}/g, (_m, v: string) =>
+        String(opts?.[v] ?? '')
+      );
+    },
   }),
 }));
 
@@ -242,7 +247,7 @@ describe('RN account export flow (issue #237 round-8 S1/S3)', () => {
     });
     await advance(2001);
 
-    expect(toasts()).toEqual([{ type: 'error', text1: 'Failed: boom' }]);
+    expect(toasts()).toEqual([{ type: 'error', text1: 'Export failed: boom' }]);
   });
 
   it('toasts when the external download handoff fails', async () => {
@@ -260,7 +265,7 @@ describe('RN account export flow (issue #237 round-8 S1/S3)', () => {
       {
         type: 'error',
         text1:
-          'Failed: No app was found to download the file. Please try again.',
+          'Export failed: No app was found to download the file. Please try again.',
       },
     ]);
   });
@@ -283,7 +288,8 @@ describe('RN account export flow (issue #237 round-8 S1/S3)', () => {
     expect(toasts()).toEqual([
       {
         type: 'error',
-        text1: 'Failed: The export did not finish in time. Please try again.',
+        text1:
+          'Export failed: The export did not finish in time. Please try again.',
       },
     ]);
     // The button is back to its idle label once polling stopped.

@@ -19,6 +19,7 @@ import {
 import { useOpenpeeps } from '../../contexts/openpeeps';
 import { useT } from '../../i18n';
 import { useCurrentProfile } from '../layout/IdentityContext';
+import { apiErrorMessage } from '../../lib/apiErrorMessage';
 
 export interface ChangeGroupRolesModalProps {
   group: GroupWithMeta;
@@ -68,7 +69,7 @@ export function ChangeGroupRolesModal({
       await setMemberRoles({ roles: nextRoles });
       onClose();
     } catch (err) {
-      setError((err as Error).message);
+      setError(apiErrorMessage(err, t));
     } finally {
       setSubmitting(false);
     }

@@ -4,6 +4,7 @@ import { useT, useSetPageHeader, useOpenpeeps, equal } from '../../../index';
 import { Button, ThemeFontSelect, Toast } from '@openpeepshq/react-ui';
 import { useCommunityConfig } from './useCommunityConfig';
 import { ThemeColorPreview } from './ThemeColorPreview';
+import { apiErrorMessage } from '../../../lib/apiErrorMessage';
 
 type Mode = 'light' | 'dark';
 
@@ -45,7 +46,7 @@ export function AdminConfigurationCommunityTheme() {
       await save(cfg);
       window.location.reload();
     } catch (err) {
-      setStatus((err as Error).message);
+      setStatus(apiErrorMessage(err, t));
     }
   };
 

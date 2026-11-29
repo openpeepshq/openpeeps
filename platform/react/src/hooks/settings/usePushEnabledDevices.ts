@@ -4,6 +4,7 @@ import { pushSubscriptionEndpoint } from '@openpeepshq/common/lib';
 import { useOpenpeeps } from '../../contexts/openpeeps';
 import { useT } from '../../i18n/context';
 import type { SettingsStatus } from './useTimezonePreference';
+import { apiErrorMessage } from '../../lib/apiErrorMessage';
 
 /** Web-push rows are identified by endpoint, FCM rows by token. */
 const subscriptionKey = (subscription: PushSubscription) =>
@@ -62,7 +63,7 @@ export const usePushEnabledDevices = ({
         }),
       });
     } catch (err) {
-      setStatus({ type: 'error', message: (err as Error).message });
+      setStatus({ type: 'error', message: apiErrorMessage(err, t) });
     } finally {
       setDeletingId(null);
     }

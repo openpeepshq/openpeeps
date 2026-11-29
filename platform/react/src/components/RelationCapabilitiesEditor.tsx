@@ -19,6 +19,7 @@ import { CapabilityMatrix } from './CapabilityMatrix';
 import type { CapabilityMatrixColumn } from './CapabilityMatrix';
 import type { MatrixCapabilities } from '../lib/capabilityMatrix';
 import { diffRelationshipMatrix } from '../lib/capabilityMatrix';
+import { apiErrorMessage } from '../lib/apiErrorMessage';
 
 interface RelationObject {
   key: 'post' | 'profile' | 'report' | 'accessToken';
@@ -146,7 +147,7 @@ export function RelationCapabilitiesEditor() {
       // re-initializes the in-memory config the same way AdminConfigEditor does.
       window.location.reload();
     } catch (err) {
-      setStatus({ type: 'error', message: (err as Error).message });
+      setStatus({ type: 'error', message: apiErrorMessage(err, t) });
     } finally {
       setSaving(false);
     }

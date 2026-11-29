@@ -10,6 +10,7 @@ import {
 import { useNavigate } from '../../contexts/router';
 import { useOpenpeeps } from '../../contexts/openpeeps';
 import { useT } from '../../i18n';
+import { apiErrorMessage } from '../../lib/apiErrorMessage';
 
 export interface ConfirmGroupExitModalProps {
   group: GroupWithMeta;
@@ -35,7 +36,7 @@ export function ConfirmGroupExitModal({
       onClose();
       navigate({ type: 'groups' });
     } catch (err) {
-      setError((err as Error).message);
+      setError(apiErrorMessage(err, t));
     } finally {
       setSubmitting(false);
     }

@@ -7,6 +7,7 @@ import {
 } from '@openpeepshq/common/types';
 import { useT, useSetPageHeader, useOpenpeeps } from '../../../index';
 import { Button, Input, Toast } from '@openpeepshq/react-ui';
+import { apiErrorMessage } from '../../../lib/apiErrorMessage';
 
 /**
  * Manage the set of emojis members can attach to posts (feed and direct
@@ -157,7 +158,7 @@ export function AdminConfigurationCommunityReactions() {
         }),
       });
     } catch (err) {
-      setStatus({ type: 'error', message: (err as Error).message });
+      setStatus({ type: 'error', message: apiErrorMessage(err, t) });
     } finally {
       setSaving(false);
     }
@@ -182,7 +183,7 @@ export function AdminConfigurationCommunityReactions() {
         }),
       });
     } catch (err) {
-      setStatus({ type: 'error', message: (err as Error).message });
+      setStatus({ type: 'error', message: apiErrorMessage(err, t) });
     } finally {
       setSaving(false);
     }

@@ -20,13 +20,14 @@ const NETWORK_ERROR_MESSAGES = new Set([
 /**
  * Extracts the server-provided error message (or i18n key) from the shapes
  * the client can receive: thrown JSON error objects, nested `{ error }`
- * envelopes, `Error` instances, or a raw string.
+ * envelopes, `Error` instances (via their `message`), or a raw string
+ * (returned verbatim).
  *
  * The first defined string position wins, in this order:
  * `errorKey` → `key` → `error.key` → `error.errorKey` → `error.message`
  * → `message`.
  */
-export const apiErrorCandidate = (err: unknown): string => {
+export const apiErrorKey = (err: unknown): string => {
   if (typeof err === 'string') return err;
   if (typeof err !== 'object' || err === null) return '';
   const record = err as {
@@ -93,7 +94,7 @@ const statusMessage = (status: number, t: TFunction): string | undefined => {
  * `status?` from the response code, `key?` from the body's
  * `errorKey ?? key`, `message?` from the body's `message`).
  *
- * Resolution order, non-empty candidate (see `apiErrorCandidate`):
+ * Resolution order, non-empty candidate (see `apiErrorKey`):
  * 1. Network/transport failure → `common.errors.networkError`.
  * 2. Candidate that exists as an i18n key → its translation (the server
  *    sends keys for the errors it localizes).
@@ -117,7 +118,7 @@ export const apiErrorMessage = (
   t: TFunction,
   fallback?: string,
 ): string => {
-  const candidate = apiErrorCandidate(err);
+  const candidate = apiErrorKey(err);
   const status = errorStatus(err);
 
   if (candidate.length > 0) {

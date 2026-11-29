@@ -4,6 +4,7 @@ import { useCurrentAccount, useToast } from '../../components';
 import { Button, Input, Label, Toast } from '@openpeepshq/react-ui';
 import { useAccountExport } from '../../hooks/settings/useAccountExport';
 import type { SettingsStatus } from '../../hooks/settings/useTimezonePreference';
+import { apiErrorMessage } from '../../lib/apiErrorMessage';
 
 export function AccountSettings() {
   const t = useT();
@@ -68,8 +69,8 @@ export function AccountSettings() {
       setStatus({
         type: 'error',
         message: t('settings.account.updateFailed', {
-          defaultValue: `Failed: ${(err as Error).message}`,
-          error: (err as Error).message,
+          defaultValue: 'Password update failed: {{error}}',
+          error: apiErrorMessage(err, t),
         }),
       });
     } finally {

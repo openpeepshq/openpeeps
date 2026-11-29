@@ -16,6 +16,7 @@ import {
 } from '../../components';
 import { Button, Input, Label, Textarea } from '@openpeepshq/react-ui';
 import { ZodError } from '@openpeepshq/common/zod';
+import { apiErrorKey, apiErrorMessage } from '../../lib/apiErrorMessage';
 import { isDuplicateHandleError } from '../../lib/groupFormErrors';
 
 const firstZodMessage = (err: ZodError): string | undefined =>
@@ -140,7 +141,7 @@ export function PublicProfileSettings() {
           return;
         }
       }
-      if ((err as Error).message === HANDLE_RESERVED_MESSAGE) {
+      if (apiErrorKey(err) === HANDLE_RESERVED_MESSAGE) {
         setHandleError(
           t('profile.form.handleReserved', {
             defaultValue: 'That handle is reserved. Please choose another.',
@@ -158,8 +159,8 @@ export function PublicProfileSettings() {
       }
       toastError(
         t('settings.profile.updateError', {
-          defaultValue: `There was an error updating your profile: ${(err as Error).message}`,
-          error: (err as Error).message,
+          defaultValue: 'There was an error updating your profile: {{error}}',
+          error: apiErrorMessage(err, t),
         }),
       );
     } finally {

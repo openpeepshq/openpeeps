@@ -9,6 +9,7 @@ import {
 } from '../../../components';
 import { useCurrentProfile } from '../../../components/layout/IdentityContext';
 import { roleKeyFromName } from '../../../lib/capabilityMatrix';
+import { apiErrorMessage } from '../../../lib/apiErrorMessage';
 
 const TAB_DEFAULT_ROLE = 'default-role';
 const TAB_ROLES = 'roles';
@@ -42,7 +43,7 @@ function DefaultRoles({ base }: { base: CommunityConfig }) {
         message: t('admin.configuration.community.defaultRoles.success'),
       });
     } catch (err) {
-      setStatus({ type: 'error', message: (err as Error).message });
+      setStatus({ type: 'error', message: apiErrorMessage(err, t) });
     }
   };
 
@@ -143,12 +144,9 @@ function NewRoleForm() {
       setDescription('');
       setOpen(false);
     } catch (err) {
-      const message = (err as Error).message ?? '';
       setStatus({
         type: 'error',
-        message: message.startsWith('error.')
-          ? t(message, { defaultValue: message })
-          : message,
+        message: apiErrorMessage(err, t),
       });
     } finally {
       setCreating(false);

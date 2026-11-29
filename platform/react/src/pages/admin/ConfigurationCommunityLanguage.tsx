@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { CommunityConfig } from '@openpeepshq/common/types';
 import { useT, useOpenpeeps, useSetPageHeader } from '../../index';
 import { Button, Toast } from '@openpeepshq/react-ui';
+import { apiErrorMessage } from '../../lib/apiErrorMessage';
 
 const AVAILABLE_LANGUAGES = [
   { code: 'en', name: 'English' },
@@ -69,7 +70,7 @@ export function AdminConfigurationCommunityLanguage() {
         }),
       });
     } catch (err) {
-      setStatus({ type: 'error', message: (err as Error).message });
+      setStatus({ type: 'error', message: apiErrorMessage(err, t) });
     } finally {
       setSaving(false);
     }

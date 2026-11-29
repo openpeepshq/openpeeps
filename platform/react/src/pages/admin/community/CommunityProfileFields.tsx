@@ -3,6 +3,7 @@ import { MinusSquare, PlusSquare } from 'lucide-react';
 import type { CommunityConfig } from '@openpeepshq/common/types';
 import { useT, useSetPageHeader, useOpenpeeps } from '../../../index';
 import { Button, Input, Label, Toast } from '@openpeepshq/react-ui';
+import { apiErrorMessage } from '../../../lib/apiErrorMessage';
 
 type Field = NonNullable<
   NonNullable<CommunityConfig['profiles']>['additionalFields']
@@ -57,7 +58,7 @@ export function AdminConfigurationCommunityProfileFields() {
         message: t('configuration.community.updateSuccess'),
       });
     } catch (err) {
-      setStatus({ type: 'error', message: (err as Error).message });
+      setStatus({ type: 'error', message: apiErrorMessage(err, t) });
     }
   };
 

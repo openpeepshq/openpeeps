@@ -7,6 +7,7 @@ import {
 import { useOpenpeeps } from '../../contexts/openpeeps';
 import { useT } from '../../i18n/context';
 import { useCurrentProfile } from '../../components/layout/IdentityContext';
+import { apiErrorMessage } from '../../lib/apiErrorMessage';
 
 export type UseNotificationPreferencesArgs = {
   /** Host registers this device for push when any type wants it. */
@@ -107,13 +108,18 @@ export const useNotificationPreferences = ({
         try {
           await ensurePush();
         } catch (err) {
-          pushWarning =
-            err instanceof Error
-              ? err.message
-              : t('settings.notifications.pushSubscribeFailed', {
-                  defaultValue:
-                    'Could not enable push notifications on this device.',
-                });
+          // `ensurePush` re-throws the parsed wire body (often without a
+          // `.message` position), so map it like every other API error
+          // instead of reading `.message` raw; the localized fallback
+          // copy is kept for empty-candidate errors.
+          pushWarning = apiErrorMessage(
+            err,
+            t,
+            t('settings.notifications.pushSubscribeFailed', {
+              defaultValue:
+                'Could not enable push notifications on this device.',
+            }),
+          );
         }
       }
       await updateSettings(settings);
@@ -131,7 +137,7 @@ export const useNotificationPreferences = ({
             }),
       });
     } catch (err) {
-      setStatus({ type: 'error', message: (err as Error).message });
+      setStatus({ type: 'error', message: apiErrorMessage(err, t) });
     } finally {
       setSaving(false);
     }

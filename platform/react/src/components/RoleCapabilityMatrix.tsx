@@ -14,6 +14,7 @@ import { CapabilityMatrix } from './CapabilityMatrix';
 import type { CapabilityMatrixColumn } from './CapabilityMatrix';
 import type { MatrixCapabilities } from '../lib/capabilityMatrix';
 import { filterRoles, roleDefaultCapabilities } from '../lib/capabilityMatrix';
+import { apiErrorMessage } from '../lib/apiErrorMessage';
 
 export interface RoleCapabilityMatrixProps {
   roles: Role[];
@@ -129,7 +130,7 @@ export function RoleCapabilityMatrix({ roles }: RoleCapabilityMatrixProps) {
         }),
       });
     } catch (err) {
-      setStatus({ type: 'error', message: (err as Error).message });
+      setStatus({ type: 'error', message: apiErrorMessage(err, t) });
     } finally {
       setSaving(false);
     }

@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { useT, useSetPageHeader, useOpenpeeps } from '../../../index';
 import { Button, Toast } from '@openpeepshq/react-ui';
 import { useCommunityConfig } from './useCommunityConfig';
+import { apiErrorMessage } from '../../../lib/apiErrorMessage';
 
 export function AdminConfigurationCommunityFavicons() {
   const t = useT();
@@ -32,7 +33,7 @@ export function AdminConfigurationCommunityFavicons() {
       await save(draft);
       window.location.reload();
     } catch (err) {
-      setStatus((err as Error).message);
+      setStatus(apiErrorMessage(err, t));
     }
   };
 

@@ -4,6 +4,7 @@ import { Button, Input, Label, Toast } from '@openpeepshq/react-ui';
 import { useT } from '../../index';
 import { AuthLayout } from '../../components';
 import { useResetPassword } from '../../hooks';
+import { apiErrorMessage } from '../../lib/apiErrorMessage';
 
 export function ResetPassword() {
   const t = useT();
@@ -25,7 +26,7 @@ export function ResetPassword() {
       await resetPassword({ password });
       navigate('/auth/login');
     } catch (err) {
-      setError((err as Error).message);
+      setError(apiErrorMessage(err, t));
     }
   };
 

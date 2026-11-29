@@ -9,6 +9,7 @@ import {
   deepGet,
   deepSet,
 } from '@openpeepshq/react-ui';
+import { apiErrorMessage } from '../../lib/apiErrorMessage';
 
 // The admin i18n endpoint is mistyped in the client as the media `Resource`
 // type; mirror the Svelte editor and work against the real translation shape.
@@ -150,7 +151,7 @@ export function AdminConfigurationI18n() {
         message: t('configuration.i18n.save', { defaultValue: 'Saved' }),
       });
     } catch (err) {
-      setStatus({ type: 'error', message: (err as Error).message });
+      setStatus({ type: 'error', message: apiErrorMessage(err, t) });
     }
   };
 

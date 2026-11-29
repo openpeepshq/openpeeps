@@ -11,6 +11,7 @@ import {
 import { useRouter } from '../../contexts/router';
 import { useOpenpeeps } from '../../contexts/openpeeps';
 import { useT } from '../../i18n';
+import { apiErrorMessage } from '../../lib/apiErrorMessage';
 
 export interface DeleteGroupModalProps {
   group: GroupWithMeta;
@@ -33,7 +34,7 @@ export function DeleteGroupModal({ group, onClose }: DeleteGroupModalProps) {
       onClose();
       router.back();
     } catch (err) {
-      setError((err as Error).message);
+      setError(apiErrorMessage(err, t));
     } finally {
       setSubmitting(false);
     }

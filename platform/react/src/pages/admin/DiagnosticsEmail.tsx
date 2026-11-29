@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useT, useOpenpeeps, useSetPageHeader } from '../../index';
 import { Button, Toast } from '@openpeepshq/react-ui';
+import { apiErrorMessage } from '../../lib/apiErrorMessage';
 
 const formatFailureTime = (finishedOn: number) => {
   const iso = new Date(finishedOn).toISOString();
@@ -44,7 +45,7 @@ export function AdminDiagnosticsEmail() {
       });
       await statsQuery.refetch();
     } catch (err) {
-      const detail = (err as Error).message;
+      const detail = apiErrorMessage(err, t);
       setMessage({
         type: 'error',
         text: detail

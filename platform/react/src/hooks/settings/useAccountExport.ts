@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import type { TFunction } from 'i18next';
 import type { OpenpeepsClient } from '@openpeepshq/client';
 import type { SettingsStatus } from './useTimezonePreference';
+import { apiErrorMessage } from '../../lib/apiErrorMessage';
 
 /**
  * Account data export (web delivery of the shared start → poll → download flow).
@@ -168,8 +169,8 @@ export const useAccountExport = ({
       setStatus({
         type: 'error',
         message: t('settings.account.exportFailed', {
-          defaultValue: `Failed: ${(err as Error).message}`,
-          error: (err as Error).message,
+          defaultValue: 'Export failed: {{error}}',
+          error: apiErrorMessage(err, t),
         }),
       });
     } finally {

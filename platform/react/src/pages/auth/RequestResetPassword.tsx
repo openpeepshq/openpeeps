@@ -4,6 +4,7 @@ import { Button, Input, Label, Toast } from '@openpeepshq/react-ui';
 import { useT } from '../../index';
 import { AuthLayout } from '../../components';
 import { useRequestPasswordReset } from '../../hooks';
+import { apiErrorMessage } from '../../lib/apiErrorMessage';
 
 export function RequestResetPassword() {
   const t = useT();
@@ -40,10 +41,13 @@ export function RequestResetPassword() {
       );
     } catch (err) {
       setError(
-        (err as Error).message ||
+        apiErrorMessage(
+          err,
+          t,
           t('auth.requestResetPassword.errorFallback', {
             defaultValue: 'Failed to send reset password link, wrong email',
           }),
+        ),
       );
     }
   };

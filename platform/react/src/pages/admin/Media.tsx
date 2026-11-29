@@ -15,6 +15,7 @@ import {
 } from '@openpeepshq/react-ui';
 import { useOpenpeeps, useSetPageHeader, useT } from '../../index';
 import { useCurrentProfile } from '../../components';
+import { apiErrorMessage } from '../../lib/apiErrorMessage';
 
 type MediaFilter = 'all' | 'unused' | 'referenced';
 
@@ -111,7 +112,7 @@ export const AdminMedia = () => {
       setPending(null);
       void mediaQuery.refetch();
     } catch (error) {
-      setDeleteError((error as Error).message);
+      setDeleteError(apiErrorMessage(error, t));
     } finally {
       setDeleting(false);
     }

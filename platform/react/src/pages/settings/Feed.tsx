@@ -3,6 +3,7 @@ import { FEED_FORMAT_OPTIONS } from '@openpeepshq/common';
 import { useT, useSetPageHeader } from '../../index';
 import { Button, Toast } from '@openpeepshq/react-ui';
 import { useFeedFormatPreference } from '../../hooks';
+import { apiErrorMessage } from '../../lib/apiErrorMessage';
 
 export function FeedSettings() {
   const t = useT();
@@ -27,7 +28,7 @@ export function FeedSettings() {
         }),
       });
     } catch (err) {
-      setStatus({ type: 'error', message: (err as Error).message });
+      setStatus({ type: 'error', message: apiErrorMessage(err, t) });
     }
   };
 

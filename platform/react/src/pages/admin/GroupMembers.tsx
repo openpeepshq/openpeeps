@@ -26,6 +26,7 @@ import {
   PopupMenuButton,
 } from '@openpeepshq/react-ui';
 import { routeHandleParam } from '../../lib/routeHandles';
+import { apiErrorMessage } from '../../lib/apiErrorMessage';
 
 export function AdminGroupMembers() {
   const t = useT();
@@ -202,7 +203,7 @@ function RemoveMemberModal({
       await removeMember({ id: group.id, memberId: member.profile.id });
       onClose();
     } catch (err) {
-      setError((err as Error).message);
+      setError(apiErrorMessage(err, t));
     } finally {
       setSubmitting(false);
     }

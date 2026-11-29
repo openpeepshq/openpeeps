@@ -7,6 +7,7 @@ import {
   resolveAdminConfigSchema,
 } from '../../index';
 import { Button, LoadingSpinner, Toast } from '@openpeepshq/react-ui';
+import { apiErrorMessage } from '../../lib/apiErrorMessage';
 
 export interface ConfigEditorProps {
   /** Page title. */
@@ -91,7 +92,7 @@ export function AdminConfigEditor({
       // serverInfo (LiveKit enabled, etc.) is loaded once at boot
       window.location.reload();
     } catch (err) {
-      setStatus({ type: 'error', message: (err as Error).message });
+      setStatus({ type: 'error', message: apiErrorMessage(err, t) });
     } finally {
       setSaving(false);
     }
@@ -105,7 +106,7 @@ export function AdminConfigEditor({
       // serverInfo (LiveKit enabled, etc.) is loaded once at boot
       window.location.reload();
     } catch (err) {
-      setStatus({ type: 'error', message: (err as Error).message });
+      setStatus({ type: 'error', message: apiErrorMessage(err, t) });
     } finally {
       setSaving(false);
     }

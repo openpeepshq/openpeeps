@@ -7,6 +7,7 @@ import {
 } from '@openpeepshq/common';
 import { useT, useOpenpeeps, useSetPageHeader } from '../../index';
 import { Button, Toast } from '@openpeepshq/react-ui';
+import { apiErrorMessage } from '../../lib/apiErrorMessage';
 
 export function AdminConfigurationCommunityFeed() {
   const t = useT();
@@ -68,7 +69,7 @@ export function AdminConfigurationCommunityFeed() {
         }),
       });
     } catch (err) {
-      setStatus({ type: 'error', message: (err as Error).message });
+      setStatus({ type: 'error', message: apiErrorMessage(err, t) });
     } finally {
       setSaving(false);
     }

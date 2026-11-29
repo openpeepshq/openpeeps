@@ -1,6 +1,6 @@
 import { HANDLE_RESERVED_MESSAGE } from '@openpeepshq/common';
 import type { TFunction } from 'i18next';
-import { apiErrorCandidate, apiErrorMessage } from './apiErrorMessage';
+import { apiErrorKey, apiErrorMessage } from './apiErrorMessage';
 
 /**
  * Maps a failed register call to user-facing copy. The reserved-handle check
@@ -8,7 +8,7 @@ import { apiErrorCandidate, apiErrorMessage } from './apiErrorMessage';
  * server sends it as plain English, not an i18n key.
  */
 export const registerApiErrorMessage = (err: unknown, t: TFunction): string => {
-  const candidate = apiErrorCandidate(err);
+  const candidate = apiErrorKey(err);
   if (candidate === HANDLE_RESERVED_MESSAGE) {
     return t('profile.form.handleReserved', {
       defaultValue: 'That handle is reserved. Please choose another.',

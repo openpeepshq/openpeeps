@@ -4,6 +4,7 @@ import { useI18n, useT } from '../../i18n/context';
 import { useCurrentProfile } from '../../components/layout/IdentityContext';
 import { useServerInfo } from '../../components/server-data';
 import type { SettingsStatus } from './useTimezonePreference';
+import { apiErrorMessage } from '../../lib/apiErrorMessage';
 
 export const useLanguagePreference = () => {
   const t = useT();
@@ -41,7 +42,7 @@ export const useLanguagePreference = () => {
         }),
       });
     } catch (err) {
-      setStatus({ type: 'error', message: (err as Error).message });
+      setStatus({ type: 'error', message: apiErrorMessage(err, t) });
     } finally {
       setSaving(false);
     }

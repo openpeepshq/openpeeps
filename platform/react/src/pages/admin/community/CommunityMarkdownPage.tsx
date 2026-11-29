@@ -5,6 +5,7 @@ import { Markdown } from '../../../lib/Markdown';
 import { OpenpeepsRichMarkdownInput } from '../../../components';
 import { Button, Toast, deepGet, deepSet } from '@openpeepshq/react-ui';
 import { useCommunityConfig } from './useCommunityConfig';
+import { apiErrorMessage } from '../../../lib/apiErrorMessage';
 
 export interface CommunityMarkdownPageProps {
   /** Config path to the markdown field, e.g. `['content', 'welcomePage']`. */
@@ -42,7 +43,7 @@ export function CommunityMarkdownPage({
         message: t('configuration.community.updateSuccess'),
       });
     } catch (err) {
-      setStatus({ type: 'error', message: (err as Error).message });
+      setStatus({ type: 'error', message: apiErrorMessage(err, t) });
     }
   };
 

@@ -19,6 +19,7 @@ import {
   inviteQrDataUrl,
   inviteUrl,
 } from './inviteQr';
+import { apiErrorMessage } from '../../../lib/apiErrorMessage';
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
 export const EXPIRY_OPTIONS = [
@@ -132,7 +133,7 @@ export function InviteWithLinkModal({ onClose }: { onClose: () => void }) {
       });
       setCreatedSlug((result as { slug: string }).slug ?? finalSlug);
     } catch (err) {
-      setError((err as Error).message);
+      setError(apiErrorMessage(err, t));
     } finally {
       setSubmitting(false);
     }

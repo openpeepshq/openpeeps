@@ -12,6 +12,7 @@ import {
 import { type CoreConfig } from '@openpeepshq/common/types';
 import { useOpenpeeps, useT } from '../../index';
 import { Input, Label } from '@openpeepshq/react-ui';
+import { apiErrorMessage } from '../../lib/apiErrorMessage';
 
 export type OidcProvider = CoreConfig['sso']['oidc'][number];
 export type GenericProvider = CoreConfig['sso']['generic'][number];
@@ -465,7 +466,7 @@ export const useSsoConfig = () => {
       });
       return true;
     } catch (err) {
-      setStatus({ type: 'error', message: (err as Error).message });
+      setStatus({ type: 'error', message: apiErrorMessage(err, t) });
       return false;
     } finally {
       setSaving(false);

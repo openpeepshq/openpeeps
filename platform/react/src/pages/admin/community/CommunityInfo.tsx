@@ -19,6 +19,7 @@ import {
   Toast,
 } from '@openpeepshq/react-ui';
 import { useCommunityConfig } from './useCommunityConfig';
+import { apiErrorMessage } from '../../../lib/apiErrorMessage';
 
 export function AdminConfigurationCommunityInfo() {
   const t = useT();
@@ -46,7 +47,7 @@ export function AdminConfigurationCommunityInfo() {
         message: t('configuration.community.updateSuccess'),
       });
     } catch (err) {
-      setStatus({ type: 'error', message: (err as Error).message });
+      setStatus({ type: 'error', message: apiErrorMessage(err, t) });
     }
   });
 

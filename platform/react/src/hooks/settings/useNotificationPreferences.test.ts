@@ -34,6 +34,8 @@ vi.mock('../../i18n/context', () => ({
       'settings.notifications.updateSuccess': 'Notification settings updated.',
       'settings.notifications.pushSubscribeFailed':
         'Could not enable push notifications on this device.',
+      'settings.notifications.updateSuccessPushFailed':
+        'Notification settings updated, but push on this device failed: {{detail}}',
     };
     return (translations[key] ?? key).replace(
       /\{\{(\w+)\}\}/g,
@@ -138,17 +140,17 @@ describe('useNotificationPreferences.save', () => {
   let captured: ReturnType<typeof useNotificationPreferences> | undefined;
   let updateSettings: ReturnType<typeof vi.fn>;
 
-  const Host = () => {
-    captured = useNotificationPreferences();
+  const Host = ({ ensurePush }: { ensurePush?: () => Promise<void> }) => {
+    captured = useNotificationPreferences({ ensurePush });
     return null;
   };
 
-  const renderHook = () => {
+  const renderHook = (ensurePush?: () => Promise<void>) => {
     container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);
     act(() => {
-      root?.render(createElement(Host));
+      root?.render(createElement(Host, { ensurePush }));
     });
   };
 
@@ -215,6 +217,49 @@ describe('useNotificationPreferences.save', () => {
     expect(captured!.dirty).toBe(false);
   });
 
+  it('maps a message-less push wire body to the fallback copy in the warning detail', async () => {
+    let ensurePush: () => Promise<void>;
+    renderHook(() => ensurePush());
+    ensurePush = vi.fn(() => Promise.reject({ status: 503 }));
+    act(() => {
+      captured!.setTypeSettings('reply', { ...reply, push: true });
+    });
+    await act(async () => {
+      await captured!.save();
+    });
+    // The settings still saved; the push failure only degrades the copy.
+    // A message-less wire body maps to the localized fallback copy (the
+    // mapper's `fallback` arg beats the status copy for empty candidates),
+    // not a blank detail.
+    expect(updateSettings).toHaveBeenCalledTimes(1);
+    expect(captured!.status).toEqual({
+      type: 'success',
+      message:
+        'Notification settings updated, but push on this device failed: Could not enable push notifications on this device.',
+    });
+  });
+
+  it('maps a push failure carrying a message through the mapper (detail interpolation)', async () => {
+    let ensurePush: () => Promise<void>;
+    renderHook(() => ensurePush());
+    ensurePush = vi.fn(() =>
+      Promise.reject({ status: 500, message: 'Push service unavailable' }),
+    );
+    act(() => {
+      captured!.setTypeSettings('reply', { ...reply, push: true });
+    });
+    await act(async () => {
+      await captured!.save();
+    });
+    expect(captured!.status).toEqual({
+      type: 'success',
+      // {{detail}} interpolation is pinned by the real i18next template
+      // (the fake t renders the defaultValue).
+      message:
+        'Notification settings updated, but push on this device failed: Push service unavailable',
+    });
+  });
+
   it('a refetch while edits exist keeps the edits (no clobber)', () => {
     renderHook();
     act(() => {
@@ -229,7 +274,7 @@ describe('useNotificationPreferences.save', () => {
       refetch: () => Promise.resolve(),
     });
     act(() => {
-      root?.render(createElement(Host));
+      root?.render(createElement(Host, {}));
     });
     expect(captured!.dirty).toBe(true);
     expect(captured!.settings.notifications?.reply).toEqual({

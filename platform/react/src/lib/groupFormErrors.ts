@@ -5,6 +5,7 @@ import {
   isForbiddenHandle,
 } from '@openpeepshq/common/types';
 import type { TFunction } from 'i18next';
+import { apiErrorKey } from './apiErrorMessage';
 
 export type GroupFormFieldErrors = {
   displayName?: string;
@@ -66,27 +67,9 @@ export const groupFormFieldErrors = (
   return errors;
 };
 
-const apiErrorCandidate = (err: unknown): string => {
-  if (typeof err !== 'object' || err === null) {
-    return '';
-  }
-  const record = err as Record<string, unknown>;
-  const nested =
-    typeof record.error === 'object' && record.error !== null
-      ? (record.error as Record<string, unknown>)
-      : undefined;
-  const candidate =
-    record.errorKey ??
-    record.key ??
-    nested?.key ??
-    nested?.message ??
-    record.message;
-  return typeof candidate === 'string' ? candidate : '';
-};
-
 /** Server conflict when a group/profile handle is already taken. */
 export const isDuplicateHandleError = (err: unknown): boolean => {
-  const candidate = apiErrorCandidate(err);
+  const candidate = apiErrorKey(err);
   return (
     candidate === 'groups.handleExists' ||
     candidate.endsWith('.handleExists') ||

@@ -25,6 +25,7 @@ import { ComposeAttachments } from './ComposeAttachments';
 import { ComposePreviewLinks } from './ComposePreviewLinks';
 import { OpenpeepsRichMarkdownInput } from './OpenpeepsRichMarkdownInput';
 import { PollComposerFields, pollOptionLabel } from './PollComposerFields';
+import { apiErrorMessage } from '../../../lib/apiErrorMessage';
 
 export interface EditPostModalProps {
   post: PublicPost;
@@ -80,7 +81,7 @@ export function EditPostModal({ post, onClose }: EditPostModalProps) {
       await updatePost(payload);
       onClose();
     } catch (err) {
-      setError((err as Error).message);
+      setError(apiErrorMessage(err, t));
     } finally {
       setSubmitting(false);
     }

@@ -9,6 +9,7 @@ import {
 } from '@openpeepshq/common/types';
 import { useT, useSetPageHeader, useOpenpeeps } from '../../../index';
 import { Button, Input, Toast } from '@openpeepshq/react-ui';
+import { apiErrorMessage } from '../../../lib/apiErrorMessage';
 
 const sameHandles = (left: readonly string[], right: readonly string[]) =>
   left.length === right.length &&
@@ -100,7 +101,7 @@ export function AdminConfigurationCommunityForbiddenUsernames() {
         }),
       });
     } catch (err) {
-      setStatus({ type: 'error', message: (err as Error).message });
+      setStatus({ type: 'error', message: apiErrorMessage(err, t) });
     } finally {
       setSaving(false);
     }

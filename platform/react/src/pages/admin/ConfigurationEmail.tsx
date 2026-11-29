@@ -26,6 +26,7 @@ import {
   Input,
   Toast,
 } from '@openpeepshq/react-ui';
+import { apiErrorMessage } from '../../lib/apiErrorMessage';
 
 type EmailConfig = CoreConfig['email'];
 const emailFormSchema = coreConfigSanitizedSchema.shape.email;
@@ -87,7 +88,7 @@ export function AdminConfigurationEmail() {
         message: t('configuration.email.updateSuccess'),
       });
     } catch (err) {
-      setStatus({ type: 'error', message: (err as Error).message });
+      setStatus({ type: 'error', message: apiErrorMessage(err, t) });
     }
   });
 
@@ -112,7 +113,7 @@ export function AdminConfigurationEmail() {
         message: t('configuration.email.testSuccess'),
       });
     } catch (err) {
-      const detail = (err as Error).message;
+      const detail = apiErrorMessage(err, t);
       setStatus({
         type: 'error',
         message: detail

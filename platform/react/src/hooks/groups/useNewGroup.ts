@@ -15,7 +15,7 @@ import { useNavigate } from '../../contexts/router';
 import { useT } from '../../i18n/context';
 import { useCurrentProfile } from '../../components/layout/IdentityContext';
 import { useServerInfo } from '../../components/server-data/context';
-import { apiErrorMessage } from '../../lib/apiErrorMessage';
+import { apiErrorKey, apiErrorMessage } from '../../lib/apiErrorMessage';
 import {
   duplicateHandleMessage,
   groupFormFieldErrors,
@@ -89,7 +89,7 @@ export const useNewGroup = () => {
       };
       navigate({ type: 'group', handle: group.handle });
     } catch (err) {
-      if ((err as Error).message === HANDLE_RESERVED_MESSAGE) {
+      if (apiErrorKey(err) === HANDLE_RESERVED_MESSAGE) {
         const msg = t('profile.form.handleReserved', {
           defaultValue: 'That handle is reserved. Please choose another.',
         });

@@ -11,6 +11,7 @@ import {
   Label,
 } from '@openpeepshq/react-ui';
 import { DAY_MS, EXPIRY_OPTIONS, UNLIMITED_USES } from './InviteWithLinkModal';
+import { apiErrorMessage } from '../../../lib/apiErrorMessage';
 
 export function InviteWithEmailModal({ onClose }: { onClose: () => void }) {
   const t = useT();
@@ -58,7 +59,7 @@ export function InviteWithEmailModal({ onClose }: { onClose: () => void }) {
       });
       setSent(true);
     } catch (err) {
-      setError((err as Error).message);
+      setError(apiErrorMessage(err, t));
     } finally {
       setSubmitting(false);
     }

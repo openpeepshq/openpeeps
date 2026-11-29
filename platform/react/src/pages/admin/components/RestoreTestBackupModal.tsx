@@ -7,6 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@openpeepshq/react-ui';
+import { apiErrorMessage } from '../../../lib/apiErrorMessage';
 
 export interface RestoreTestBackupModalProps {
   onClose: () => void;
@@ -32,7 +33,7 @@ export function RestoreTestBackupModal({
       await restoreBackup(file);
       onClose();
     } catch (err) {
-      setError((err as Error).message);
+      setError(apiErrorMessage(err, t));
     } finally {
       setSubmitting(false);
     }
