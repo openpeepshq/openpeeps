@@ -3,12 +3,14 @@ export * from './edges';
 export * from './analytics';
 export * from './calendarFeedTokens';
 export * from './auditLogs';
+export * from './oauth';
 
 import * as documents from './documents';
 import * as edges from './edges';
 import * as analytics from './analytics';
 import * as calendarFeedTokens from './calendarFeedTokens';
 import * as auditLogs from './auditLogs';
+import * as oauth from './oauth';
 
 export const schema = {
   ...documents,
@@ -16,6 +18,7 @@ export const schema = {
   ...analytics,
   ...calendarFeedTokens,
   ...auditLogs,
+  ...oauth,
 };
 
 export type Schema = typeof schema;
