@@ -290,6 +290,16 @@ export const transformPost = async (
         await Promise.all(post.audience.map((p) => loadPublicProfile(p.id)))
       ).filter((profile): profile is ProfileWithMeta => !!profile)
     : [];
+  // Hydrate co-organizer profiles (event posts only) so `FullEvent` can render
+  // the co-organizer management tab without an extra query — mirroring the
+  // `audience` hydration above.
+  const coOrganizerIds =
+    post.data?.type === 'event' ? (post.data.coOrganizers ?? []) : [];
+  const coOrganizers = coOrganizerIds.length
+    ? (
+        await Promise.all(coOrganizerIds.map((id) => loadPublicProfile(id)))
+      ).filter((profile): profile is ProfileWithMeta => !!profile)
+    : undefined;
   const mentions = post.mentions
     ? await Promise.all(post.mentions.map(addProfileForMention))
     : [];
@@ -351,6 +361,7 @@ export const transformPost = async (
       })),
     audience,
     mentions,
+    coOrganizers,
     profile: profile!,
     entries,
     reactions,

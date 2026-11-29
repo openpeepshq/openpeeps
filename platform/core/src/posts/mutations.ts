@@ -35,6 +35,7 @@ import {
   transformPost,
 } from './helpers';
 import { postsMapping, repostRelation } from './mapping';
+import { validateEventCoOrganizers } from './eventCollaborators';
 import { bumpConversationActivity } from './activity';
 import { findGroup } from '../groups/finders';
 import {
@@ -184,6 +185,32 @@ export const createPost = async (
       profile.roles,
     );
   }
+  // The audience edge that will be linked below (a reply inherits the
+  // parent's audience when it carries none of its own) — computed here so
+  // the co-organizer validation below checks against exactly that set.
+  const audienceToLink = relations.audience?.length
+    ? relations.audience
+    : repliedToPost?.audience;
+  if (data.type === 'event') {
+    // Co-organizer ids are a grant of power: validate them (local + can see
+    // the event) before the post is written. For direct events the audience
+    // edge is [creator + audienceToLink], so a co-organizer can always see
+    // the event. Jam moderators are admitted on the same authority as RSVP
+    // management, so `jam.moderators` is threaded through.
+    data.coOrganizers = await validateEventCoOrganizers({
+      caller: profile,
+      organizerId: profile.id,
+      post: {
+        id: 'new',
+        visibility: postData.visibility,
+        group,
+        audienceIds: [profile.id, ...(audienceToLink ?? []).map((m) => m.id)],
+        jamModeratorIds: data.jam?.moderators ?? [],
+      },
+      previous: [],
+      next: data.coOrganizers,
+    });
+  }
   const hashtags = extractHashtags(data);
   const id = uuidv7();
   const domain = (await config()).activityPub.defaultDomain;
@@ -242,9 +269,6 @@ export const createPost = async (
     );
   }
 
-  const audienceToLink = relations.audience?.length
-    ? relations.audience
-    : repliedToPost?.audience;
   if (audienceToLink?.length) {
     await Promise.all(
       audienceToLink.map(async (member) => {
@@ -320,7 +344,8 @@ export const updatePost = async (
   data: PostDataUnion,
 ) => {
   const previousEvent = post.data?.type === 'event' ? post.data : undefined;
-  const normalized =
+  const previousCoOrganizers = previousEvent?.coOrganizers ?? [];
+  let normalized: PostDataUnion =
     data.type === 'event'
       ? withoutCommunityJamNotifyEveryone(
           normalizeEventDataForSave(data),
@@ -330,6 +355,39 @@ export const updatePost = async (
       : data.type === 'article'
         ? applyArticleSlugPolicy(data, profile)
         : data;
+  if (normalized.type === 'event') {
+    // Co-organizer ids are a grant of power: validate the change (who may
+    // edit the list, and that every added target is local + can see the
+    // event) before it is written. Field-presence semantics: a payload that
+    // omits `coOrganizers` keeps the stored list — a partial update must not
+    // revoke co-organizer rights. The audience edge is never changed by an
+    // update, so `post.audience` is the set a new co-organizer can see by.
+    normalized = {
+      ...normalized,
+      coOrganizers: await validateEventCoOrganizers({
+        caller: profile,
+        organizerId: post.profile?.id ?? post.creatorId,
+        post: {
+          id: post.id,
+          visibility: post.visibility,
+          group: post.group ?? undefined,
+          audienceIds: [
+            post.profile?.id ?? post.creatorId,
+            ...(post.audience ?? []).map((a) => a.id),
+          ],
+          // Jam moderators are admitted on the same authority as RSVP
+          // management (`canManageEventRsvps`), so the incoming list is
+          // authoritative: the PUT payload may change `jam.moderators`.
+          jamModeratorIds: normalized.jam?.moderators ?? [],
+        },
+        previous: previousCoOrganizers,
+        next:
+          'coOrganizers' in normalized
+            ? normalized.coOrganizers
+            : previousCoOrganizers,
+      }),
+    };
+  }
   const dataForDb =
     normalized.type === 'event'
       ? eventDataForDbUpdate(previousEvent, normalized)
@@ -380,7 +438,15 @@ export const updatePost = async (
     await cancelPollEnd(post.id);
   }
 
-  hub.emit('postUpdated', newPost, previousEvent?.jam?.moderators ?? []);
+  hub.emit(
+    'postUpdated',
+    newPost,
+    previousEvent?.jam?.moderators ?? [],
+    previousCoOrganizers,
+    // Acting caller: the removal-notify handler excludes this id so a
+    // co-organizer stepping down is not notified about their own removal.
+    profile.id,
+  );
 
   return newPost!;
 };

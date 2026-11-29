@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as eventCollaborators from './eventCollaborators';
 import { defaultRoles } from '@openpeepshq/common';
 import type {
   PostData,
@@ -40,6 +41,12 @@ vi.mock('./eventOccurrences', () => ({
 vi.mock('./pollEndJobs', () => ({
   schedulePollEnd: vi.fn().mockResolvedValue(undefined),
   cancelPollEnd: vi.fn().mockResolvedValue(undefined),
+}));
+// Mocked so the co-organizer scoping tests can assert the validator is
+// (not) invoked for a given post type without loading the real capability
+// machinery.
+vi.mock('./eventCollaborators', () => ({
+  validateEventCoOrganizers: vi.fn(),
 }));
 
 const PARENT_ID = '01970000-0000-7000-8000-000000000001';
@@ -102,6 +109,156 @@ const mockDependencies = () => {
   vi.spyOn(postsMapping, 'deleteRelations').mockResolvedValue(undefined);
   vi.spyOn(postsMapping, 'delete').mockResolvedValue(undefined);
 };
+
+describe('co-organizer validator scoping (event-only, create + update)', () => {
+  // Review round 2 asked for coverage that `coOrganizers` handling is scoped
+  // to event posts and is not a general bypass that runs for every post type.
+  // The scoping is a call-site gate in `mutations.ts` — the validator itself
+  // never looks at the post type — so this pins the gate at the mutation
+  // layer. The validator is mocked (not the real capability machinery) so
+  // each case only asserts whether the gate fires.
+  const validator = vi.mocked(eventCollaborators.validateEventCoOrganizers);
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    // `validateEventCoOrganizers` is a module-level `vi.fn()`, so it is NOT
+    // reset by `restoreAllMocks` (that only restores `vi.spyOn` spies): the
+    // event-create tests would otherwise leak their calls into the
+    // non-event / later tests and the call-count assertions would be
+    // shard-order dependent. Clear it explicitly for isolation.
+    validator.mockClear();
+  });
+
+  const runCreate = async (data: PostDataUnion) => {
+    mockDependencies();
+    validator.mockResolvedValue([]);
+    vi.spyOn(postsMapping, 'find').mockResolvedValue(undefined);
+    const create = vi.fn().mockResolvedValue(reply);
+    vi.spyOn(postsMapping, 'removeDefaultFilter').mockReturnValue({
+      create,
+    } as never);
+    vi.spyOn(helpers, 'groupConnector').mockResolvedValue({} as never);
+    vi.spyOn(eventOccurrences, 'rebuildEventOccurrences').mockResolvedValue(
+      undefined,
+    );
+    await createPost(data, moderatorProfile, localNotePostData(), {});
+  };
+
+  const runUpdate = async (data: PostDataUnion, storedData: unknown) => {
+    mockDependencies();
+    validator.mockResolvedValue([]);
+    vi.spyOn(eventOccurrences, 'rebuildEventOccurrences').mockResolvedValue(
+      undefined,
+    );
+    vi.spyOn(pollEndJobs, 'cancelPollEnd').mockResolvedValue(undefined);
+    vi.spyOn(pollEndJobs, 'schedulePollEnd').mockResolvedValue(undefined);
+    vi.spyOn(postsMapping, 'update').mockResolvedValue(reply as never);
+    vi.spyOn(postsMapping, 'find').mockResolvedValue(reply);
+    await updatePost(
+      {
+        id: REPLY_ID,
+        visibility: 'public',
+        profile: { id: 'creator-1' },
+        creatorId: 'creator-1',
+        // `updatePost` iterates `post.tags` (hashtag disconnect); the stored
+        // fixture must carry it or the real code throws on `undefined.forEach`.
+        tags: [],
+        data: storedData,
+      } as unknown as PostWithMeta,
+      moderatorProfile,
+      data,
+    );
+  };
+
+  it('validates co-organizers on event create (organizer = creator, empty previous)', async () => {
+    await runCreate({
+      type: 'event',
+      name: 'Standup',
+      start: '2026-01-01T09:00:00.000Z',
+      coOrganizers: ['target'],
+    } as unknown as PostDataUnion);
+    expect(validator).toHaveBeenCalledTimes(1);
+    expect(validator).toHaveBeenCalledWith(
+      expect.objectContaining({
+        organizerId: 'creator-1',
+        previous: [],
+        next: ['target'],
+      }),
+    );
+  });
+
+  it('does not run the validator when a non-event post is created', async () => {
+    await runCreate(note);
+    expect(validator).not.toHaveBeenCalled();
+  });
+
+  it('validates co-organizer changes on event update against the stored list', async () => {
+    await runUpdate(
+      {
+        type: 'event',
+        name: 'Standup',
+        start: '2026-01-01T09:00:00.000Z',
+        coOrganizers: ['target'],
+      } as unknown as PostDataUnion,
+      { type: 'event', name: 'Standup', start: '2026-01-01T09:00:00.000Z' },
+    );
+    expect(validator).toHaveBeenCalledTimes(1);
+    expect(validator).toHaveBeenCalledWith(
+      expect.objectContaining({
+        previous: [],
+        next: ['target'],
+      }),
+    );
+  });
+
+  it('does not run the validator when a non-event post is updated', async () => {
+    await runUpdate(note, { type: 'note', content: 'old' });
+    expect(validator).not.toHaveBeenCalled();
+  });
+
+  it('threads the incoming jam.moderators into the validator on event create', async () => {
+    await runCreate({
+      type: 'event',
+      name: 'Standup',
+      start: '2026-01-01T09:00:00.000Z',
+      coOrganizers: ['target'],
+      jam: { moderators: ['mod-1'] },
+    } as unknown as PostDataUnion);
+    expect(validator).toHaveBeenCalledTimes(1);
+    expect(validator).toHaveBeenCalledWith(
+      expect.objectContaining({
+        post: expect.objectContaining({ jamModeratorIds: ['mod-1'] }),
+      }),
+    );
+  });
+
+  it('threads the incoming jam.moderators into the validator on event update (not the stored list)', async () => {
+    await runUpdate(
+      {
+        type: 'event',
+        name: 'Standup',
+        start: '2026-01-01T09:00:00.000Z',
+        coOrganizers: ['target'],
+        jam: { moderators: ['mod-2'] },
+      } as unknown as PostDataUnion,
+      {
+        type: 'event',
+        name: 'Standup',
+        start: '2026-01-01T09:00:00.000Z',
+        jam: { moderators: ['stale-mod'] },
+      },
+    );
+    expect(validator).toHaveBeenCalledTimes(1);
+    // The PUT payload is authoritative: a caller may change
+    // `jam.moderators` and `coOrganizers` in the same write, so the stored
+    // (pre-update) moderator list must not gate the change.
+    expect(validator).toHaveBeenCalledWith(
+      expect.objectContaining({
+        post: expect.objectContaining({ jamModeratorIds: ['mod-2'] }),
+      }),
+    );
+  });
+});
 
 describe('createPost reply validation', () => {
   afterEach(() => {
@@ -906,14 +1063,20 @@ describe('reactToPost idempotency (one reaction per emoji per profile)', () => {
 });
 
 describe('vote draft guard', () => {
-  const entryConnector = vi.spyOn(helpers, 'entryConnector');
-  const emit = vi.spyOn(hub, 'emit');
-
+  // Spies are created inside the test, not at the describe level: a
+  // describe-level `vi.spyOn` installs the spy at collection time, so the
+  // earlier create/update tests' `vi.spyOn(helpers, 'entryConnector')` returns
+  // the same MockInstance and their calls are recorded on it. `restoreAllMocks`
+  // un-spies (restoring the implementation) but does not clear call history,
+  // leaving `entryConnector` with a leaked call — a shard-order-dependent
+  // `not.toHaveBeenCalled()` failure.
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
   it('rejects a poll vote on a draft (no entry write, no emit)', async () => {
+    const entryConnector = vi.spyOn(helpers, 'entryConnector');
+    const emit = vi.spyOn(hub, 'emit');
     const draft = {
       id: REPLY_ID,
       creatorId: 'creator-1',
