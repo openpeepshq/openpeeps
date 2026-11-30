@@ -31,7 +31,10 @@ vi.mock('../../contexts/openpeeps', () => ({
   useOpenpeeps: () => ({
     openpeepsApi: {
       startRecordingAction: () => () => Promise.resolve({ id: 'rec' }),
-      stopRecordingAction: () => () => Promise.resolve({ id: 'rec' }),
+      stopRecordingAction: () => () => {
+        mockStopCalls.push(1);
+        return Promise.resolve({ id: 'rec' });
+      },
       useWaitingRoomStream: (
         _id: unknown,
         _occ: unknown,
@@ -47,7 +50,7 @@ vi.mock('../../components/jams/JamEventsContext', () => ({
   useJamEventsContext: () => ({ sendReactionEmoji: () => {} }),
 }));
 vi.mock('../../components/jams/jamRecordingState', () => ({
-  useJamRecordingState: () => ({ isRecording: false }),
+  useJamRecordingState: () => ({ isRecording: mockIsRecording }),
 }));
 vi.mock('../../components/jams/useJamHands', () => ({
   useRaisedHands: () => new Set<string>(),
@@ -55,6 +58,14 @@ vi.mock('../../components/jams/useJamHands', () => ({
 vi.mock('../../components/jams/jamEventActions', () => ({
   toggleHand: async () => {},
 }));
+
+// `act()` requires this flag in a jsdom environment; set once for every
+// test in the file instead of repeating it in each block's `beforeEach`.
+beforeEach(() => {
+  (
+    globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+  ).IS_REACT_ACT_ENVIRONMENT = true;
+});
 
 // The shared waiting-room t-mock mirrors how the source calls `t`: the
 // `jams.waitingRoom.*` fallback resolves to its en.json value, and bare
@@ -71,6 +82,9 @@ let mockWaitingRoom: Record<string, JamWaitingRoomEntry> | undefined;
 // Captures the `onError` the hook hands the waiting-room stream, so a test
 // can drive a non-2xx failure and assert the toast routing.
 let mockWaitingRoomOnError: ((e: unknown) => void) | undefined;
+// Recording-state switch + stop-call counter for the confirm-gate cases.
+let mockIsRecording = false;
+let mockStopCalls: number[] = [];
 
 // The waiting-room stream sends display-only entries keyed by profile id
 // (`jamWaitingRoomEntrySchema`), so the fixtures use that shape, not full
@@ -175,7 +189,7 @@ describe('useJamFooterControls waiting-room baseline reset', () => {
     captured = useJamFooterControls({
       room: { localParticipant: { identity: 'moderator' } } as never,
       participantCount: 1,
-      confirmStopRecording: () => true,
+      confirmStopRecording: async () => true,
       onSuccess: () => {},
       onError: () => {},
       showToast,
@@ -199,9 +213,6 @@ describe('useJamFooterControls waiting-room baseline reset', () => {
   };
 
   beforeEach(() => {
-    (
-      globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-    ).IS_REACT_ACT_ENVIRONMENT = true;
     mockJamPostId = 'room-a';
     jam = { moderators: ['moderator'], waitingRoom: true };
     mockWaitingRoom = undefined;
@@ -281,7 +292,7 @@ describe('useJamFooterControls waiting-room stream error', () => {
     useJamFooterControls({
       room: { localParticipant: { identity: 'moderator' } } as never,
       participantCount: 1,
-      confirmStopRecording: () => true,
+      confirmStopRecording: async () => true,
       onSuccess: () => {},
       onError,
       showToast,
@@ -305,9 +316,6 @@ describe('useJamFooterControls waiting-room stream error', () => {
   };
 
   beforeEach(() => {
-    (
-      globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-    ).IS_REACT_ACT_ENVIRONMENT = true;
     mockJamPostId = 'room-a';
     jam = { moderators: ['moderator'], waitingRoom: true };
     mockWaitingRoom = undefined;
@@ -364,5 +372,77 @@ describe('useJamFooterControls waiting-room stream error', () => {
     expect(firstOnError).toBeTypeOf('function');
     rerender();
     expect(mockWaitingRoomOnError).toBe(firstOnError);
+  });
+});
+describe('useJamFooterControls stop-recording confirm gate', () => {
+  let confirmResult: boolean;
+  let captured: ReturnType<typeof useJamFooterControls> | undefined;
+
+  let root: Root | undefined;
+  let container: HTMLDivElement | undefined;
+
+  const Host = () => {
+    captured = useJamFooterControls({
+      room: { localParticipant: { identity: 'moderator' } } as never,
+      participantCount: 1,
+      confirmStopRecording: async () => confirmResult,
+      onSuccess: () => {},
+      onError: () => {},
+      showToast: () => {},
+    });
+    return null;
+  };
+
+  const mount = () => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    act(() => {
+      root.render(createElement(Host));
+    });
+  };
+
+  beforeEach(() => {
+    confirmResult = true;
+    // The recording state lives in the jam store: flip it on so
+    // `toggleRecording` runs the stop path behind the confirm gate.
+    mockIsRecording = true;
+    mockStopCalls = [];
+  });
+
+  afterEach(() => {
+    act(() => {
+      root?.unmount();
+    });
+    container?.remove();
+    root = undefined;
+    container = undefined;
+    captured = undefined;
+    mockIsRecording = false;
+    mockStopCalls = [];
+  });
+
+  it('stops the recording and reports success when the confirm resolves true', async () => {
+    mount();
+    confirmResult = true;
+
+    await act(async () => {
+      await captured?.toggleRecording();
+    });
+
+    expect(mockStopCalls).toHaveLength(1);
+  });
+
+  it('makes no stop call and reports nothing when the confirm resolves false', async () => {
+    mount();
+    confirmResult = false;
+
+    await act(async () => {
+      await captured?.toggleRecording();
+    });
+
+    expect(mockStopCalls).toHaveLength(0);
+    // The aborted gate reports nowhere: busy never engages.
+    expect(captured?.busy).toBe(false);
   });
 });

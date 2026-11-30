@@ -75,7 +75,7 @@ export function GroupOptionsMenu({ group }: GroupOptionsMenuProps) {
 
   const handleLeave = () => {
     if (isLastOwner) {
-      window.alert(
+      toastError(
         t('groups.leave.lastOwnerError', {
           defaultValue:
             'You are the last owner. Assign another owner before leaving.',

@@ -12,6 +12,8 @@ export type { JamRequestJoinProps } from './JamRequestJoin';
 export { JamConference } from './JamConference';
 export { JamParticipantConference } from './JamParticipantConference';
 export { JamFooter } from './JamFooter';
+export { StopRecordingConfirmDialog } from './StopRecordingConfirmDialog';
+export type { StopRecordingConfirmDialogProps } from './StopRecordingConfirmDialog';
 export { JamVideoLayout } from './JamVideoLayout';
 export { JamCallParticipant } from './JamCallParticipant';
 export { JamPeopleDrawer } from './JamPeopleDrawer';

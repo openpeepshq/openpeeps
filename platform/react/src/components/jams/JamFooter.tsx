@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   useParticipants,
   useRoomContext,
@@ -37,6 +37,7 @@ import {
 import { JamReactionMenu } from './JamReactionMenu';
 import { JamToolbarButton } from './JamToolbarButton';
 import { LeaveCloseButton } from './LeaveCloseButton';
+import { StopRecordingConfirmDialog } from './StopRecordingConfirmDialog';
 
 export interface JamFooterProps {
   chatOpen: boolean;
@@ -53,7 +54,7 @@ export interface JamFooterProps {
   onToggleBlur: () => void;
 }
 
-/** Web wrapper: push subscription + `window.confirm`, toasts via provider. */
+/** Web wrapper: push subscription + in-app stop-confirm, toasts via provider. */
 const useFooterControls = () => {
   const t = useT();
   const room = useRoomContext();
@@ -65,6 +66,24 @@ const useFooterControls = () => {
     error: toastError,
     info: toastInfo,
   } = useToast();
+
+  // The shared hook awaits `confirmStopRecording` before stopping; web builds
+  // the promise from the in-app dialog below (native builds it from
+  // `Alert.alert`), keeping the gate behind one platform-agnostic contract.
+  const [stopConfirmOpen, setStopConfirmOpen] = useState(false);
+  const stopConfirmResolver = useRef<((confirmed: boolean) => void) | null>(
+    null,
+  );
+  const confirmStopRecording = () =>
+    new Promise<boolean>((resolve) => {
+      stopConfirmResolver.current = resolve;
+      setStopConfirmOpen(true);
+    });
+  const settleStopConfirm = (confirmed: boolean) => {
+    stopConfirmResolver.current?.(confirmed);
+    stopConfirmResolver.current = null;
+    setStopConfirmOpen(false);
+  };
 
   // Waiting-room joins are neutral info (distinct from recording feedback,
   // which stays success-colored via onSuccess). Stable identity: the hook
@@ -86,13 +105,13 @@ const useFooterControls = () => {
   const controls = useJamFooterControls({
     room,
     participantCount: participants.length,
-    confirmStopRecording: () => window.confirm(t('jams.recording.stopConfirm')),
+    confirmStopRecording,
     onSuccess: toastSuccess,
     onError: toastError,
     showToast,
   });
 
-  return { t, room, ...controls };
+  return { t, room, stopConfirmOpen, settleStopConfirm, ...controls };
 };
 
 /** Record control mirroring `RecordSwitch.svelte` (always red, Disc / SquareStop). */
@@ -350,6 +369,8 @@ export const JamFooter = ({
     sendReactionEmoji,
     toggleRecording,
     raiseHand,
+    stopConfirmOpen,
+    settleStopConfirm,
   } = useFooterControls();
   const { jamEvent } = useJamContext();
 
@@ -362,6 +383,14 @@ export const JamFooter = ({
 
   return (
     <>
+      {stopConfirmOpen ? (
+        <StopRecordingConfirmDialog
+          open={stopConfirmOpen}
+          onSettle={settleStopConfirm}
+          t={t}
+        />
+      ) : null}
+
       {/* Desktop toolbar */}
       <div className="hidden w-full flex-none items-center justify-between px-4 py-3 md:flex">
         <h1 className="truncate pr-2">{jamEvent.name}</h1>
