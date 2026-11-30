@@ -234,6 +234,9 @@ export const startRecording = async (
     status: 'active',
   })) as JamRecording;
 
+  // Durable state the UI keys off: without a persisted recordStart event the
+  // recording would read as "not recording" after a reload (issue #2345), so
+  // this stays on the strict path — a genuine failure here still 500s.
   const jamEvent = await createJamEvent({
     id: uuidv7(),
     jamId,
@@ -242,16 +245,30 @@ export const startRecording = async (
     recurrenceId,
   });
 
-  await roomService().then(async (rs) =>
-    rs?.sendData(
-      roomName,
-      encoder.encode(JSON.stringify(jamEvent)),
-      DataPacket_Kind.LOSSY,
-      {},
-    ),
-  );
+  // The take is live from here: egress is running, the recording row is
+  // active, and the recordStart event is persisted. The two trailing
+  // steps are independent best-effort operations — a failure in one must
+  // not turn a started recording into a 500 that makes the UI show
+  // "Failed to start recording" (issue #2345), and it must not skip the
+  // other. Each guards itself.
+  try {
+    await roomService().then(async (rs) =>
+      rs?.sendData(
+        roomName,
+        encoder.encode(JSON.stringify(jamEvent)),
+        DataPacket_Kind.LOSSY,
+        {},
+      ),
+    );
+  } catch (e) {
+    log.warn(
+      `Recording ${persistedRecordingId} started, but the participant ` +
+        `notification failed: ${e instanceof Error ? e.message : String(e)}`,
+    );
+  }
 
   // BullMQ delayed job survives API/worker restarts (unlike setTimeout).
+  // scheduleRecordingAutoStop swallows its own enqueue failures.
   await scheduleRecordingAutoStop(jamId, persistedRecordingId);
 
   return recording;
