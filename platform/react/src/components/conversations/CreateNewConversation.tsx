@@ -120,8 +120,6 @@ export const CreateNewConversation = ({
               <div className="min-h-0 flex-1 space-y-2 overflow-y-auto">
                 {compose.previews}
                 <OpenpeepsComposerInput
-                  rows={5}
-                  blockOverflow={false}
                   value={message}
                   onChange={setMessage}
                   maxLength={POST_MAX_VISIBLE_LENGTH}

@@ -88,7 +88,6 @@ export const ArticleForm = ({
         <OpenpeepsComposerInput
           rows={16}
           maxLength={10000}
-          previewButton={false}
           value={article.content ?? ''}
           onChange={(content) => patchArticle({ content })}
           placeholder={t('articles.form.contentPlaceholder', {

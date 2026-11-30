@@ -27,8 +27,6 @@ export { ComposeAttachments } from './post-form/ComposeAttachments';
 export { useComposeAttachments } from './post-form/ComposeAttachments';
 export { DescriptionEditModal } from './post-form/DescriptionEditModal';
 export type { DescriptionEditModalProps } from './post-form/DescriptionEditModal';
-export { OpenpeepsMarkdownInput } from './post-form/OpenpeepsMarkdownInput';
-export type { OpenpeepsMarkdownInputProps } from './post-form/OpenpeepsMarkdownInput';
 export { OpenpeepsRichMarkdownInput } from './post-form/OpenpeepsRichMarkdownInput';
 export type { OpenpeepsRichMarkdownInputProps } from './post-form/OpenpeepsRichMarkdownInput';
 export { OpenpeepsComposerInput } from './post-form/OpenpeepsComposerInput';

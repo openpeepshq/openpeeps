@@ -3221,11 +3221,6 @@
       "processing": "Verarbeiten"
     },
     "preview": "Vorschau",
-    "markdownHelp": "Formatierungshilfe",
-    "composerMode": {
-      "markdown": "Markdown",
-      "richText": "Rich Text"
-    },
     "richMarkdown": {
       "parseError": "Dieser Inhalt konnte im visuellen Editor nicht angezeigt werden. Bearbeiten Sie ihn im Quelltextmodus.",
       "linkText": "Link",
@@ -3312,7 +3307,6 @@
         "uploading": "Bild wird hochgeladen…"
       }
     },
-    "edit": "Zurück zur Bearbeitung",
     "uploadEditModal": {
       "description": {
         "altText": "Fügen Sie eine Beschreibung Ihres Dokuments hinzu",

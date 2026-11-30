@@ -17,8 +17,8 @@ export interface OpenpeepsRichMarkdownInputProps {
    * Character budget; the counter turns red once exceeded. Defaults to 10000
    * as a safety net for future callers: every shipped long-form page
    * (Article/Event/Resource) and CommunityMarkdownPage passes its own budget
-   * explicitly, and the short post and message composers pass
-   * `POST_MAX_VISIBLE_LENGTH` (500).
+   * explicitly, and the short post composer plus the shared DM /
+   * create-conversation composer pass `POST_MAX_VISIBLE_LENGTH` (500).
    */
   maxLength?: number;
   placeholder?: string;
@@ -77,16 +77,6 @@ export const OpenpeepsRichMarkdownInput = ({
 
   return (
     <div className="w-full">
-      <div className="pb-2">
-        <a
-          href="/docs/user/markdown"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="op-anchor text-sm"
-        >
-          {t('form.markdownHelp', { defaultValue: 'Formatting help' })}
-        </a>
-      </div>
       <Suspense
         fallback={
           <div

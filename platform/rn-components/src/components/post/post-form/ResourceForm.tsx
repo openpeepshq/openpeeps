@@ -263,7 +263,6 @@ export const ResourceForm = ({
         <OpenpeepsComposerInput
           rows={8}
           maxLength={4000}
-          previewButton={false}
           value={resource.content ?? ''}
           onChange={(content) => patchResource({ content })}
           placeholder={t('resources.form.descriptionPlaceholder', {

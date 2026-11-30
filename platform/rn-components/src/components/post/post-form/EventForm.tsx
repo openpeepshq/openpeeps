@@ -166,7 +166,6 @@ export const EventForm = ({
         <OpenpeepsComposerInput
           rows={6}
           maxLength={5000}
-          previewButton={false}
           value={event.content ?? ''}
           onChange={(content) => patchEvent({ content })}
           placeholder={t('events.form.descriptionPlaceholder')}

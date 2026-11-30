@@ -3227,11 +3227,6 @@
       "processing": "Processing"
     },
     "preview": "Preview",
-    "markdownHelp": "Formatting help",
-    "composerMode": {
-      "markdown": "Markdown",
-      "richText": "Rich text"
-    },
     "richMarkdown": {
       "parseError": "This content could not be shown in the visual editor. Use source mode to keep editing it.",
       "linkText": "link",
@@ -3318,7 +3313,6 @@
         "uploading": "Uploading image…"
       }
     },
-    "edit": "Back to Editing",
     "uploadEditModal": {
       "description": {
         "altText": "Add a description of your document",

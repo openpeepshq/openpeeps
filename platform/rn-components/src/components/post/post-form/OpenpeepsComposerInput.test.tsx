@@ -1,9 +1,8 @@
 /**
- * Round-15 review (issue #136) item 1: the RN `OpenpeepsComposerInput` toggle
- * routes every RN long-form form and both conversation surfaces, but only the
- * toolbar logic beneath it was tested. This suite pins the routing itself:
- * plain mode is the default and renders no toolbar, pressing "Rich text"
- * mounts the formatting toolbar, pressing "Markdown" removes it, and every
+ * Issue #2364: the RN `OpenpeepsComposerInput` no longer offers a
+ * Markdown / Rich text toggle — it always renders the formatting toolbar
+ * (the native "rich text" surface). This suite pins that routing: the
+ * toolbar is present on first render, no mode toggle exists, and every
  * typed value still reaches the parent `onChange` unchanged.
  */
 const React = require('react');
@@ -16,7 +15,6 @@ jest.mock('react-native', () => ({
     React.createElement('Pressable', props, props.children),
   ScrollView: (props: Record<string, unknown>) =>
     React.createElement('ScrollView', null, props.children),
-  Linking: { openURL: jest.fn() },
 }));
 
 jest.mock('react-i18next', () => ({
@@ -36,18 +34,7 @@ jest.mock('../../../lib/utils', () => ({
   cn: (...a: unknown[]) => a.filter(Boolean).join(' '),
   maxContentLength: 500,
 }));
-jest.mock('../../../lib/media-url', () => ({
-  toAbsoluteMediaUrl: (u?: string) => (u ? `https://x${u}` : undefined),
-}));
-jest.mock('../../markdown/index', () => ({ OpenpeepsMarkdown: () => null }));
 jest.mock('../../profile/Avatar', () => ({ ProfileAvatar: () => null }));
-// The toggle finder below locates the two mode toggles by `accessibilityState`,
-// so the mock must keep that prop — not just the sibling toolbar tests' bare
-// children pass-through.
-jest.mock('../../ui/button', () => ({
-  Button: (props: Record<string, unknown>) =>
-    React.createElement('Button', props, props.children),
-}));
 jest.mock('../../ui/textarea', () => ({
   Textarea: React.forwardRef(
     (props: Record<string, unknown>, _ref: React.Ref) =>
@@ -63,56 +50,41 @@ import { OpenpeepsComposerInput } from './OpenpeepsMarkdownInput';
 
 type TestRendererInstance = {
   root: {
-    findAllByProps: (p: Record<string, unknown>) => Array<{
-      type: unknown;
-      props: Record<string, unknown>;
-    }>;
+    findAll: (
+      pred: (n: unknown) => boolean
+    ) => Array<{ type?: unknown; props?: Record<string, unknown> }>;
   };
 };
 
-// The composer renders each toggle as the component's own `Button` (the only
-// ones carrying `accessibilityState`) wrapping a `ThemedText` label.
-// `findAllByProps({ accessibilityLabel })` cannot match elements whose prop
-// values are elements, so the toggles are located by type name + label text.
-type ComposerTreeNode = {
-  type?: { name?: string };
-};
-
-const toggleButton = (root: TestRendererInstance['root'], label: string) => {
-  const node = root
-    .findAll(
-      (n) =>
-        (n as unknown as ComposerTreeNode).type?.name === 'Button' &&
-        (n as unknown as { props: Record<string, unknown> }).props
-          ?.accessibilityState !== undefined
-    )
-    .find(
-      (n) =>
-        String(
-          (
-            React.Children.toArray(
-              (n as unknown as { props: { children?: unknown } }).props.children
-            )[0] as { props?: { children?: unknown } }
-          )?.props?.children
-        ) === label
-    );
-  if (!node) throw new Error(`toggle button "${label}" not rendered`);
-  return node;
-};
-
-const pressToggle = (root: TestRendererInstance['root'], label: string) => {
+const renderComposer = (
+  onChange: jest.Mock,
+  extraProps: Record<string, unknown> = {}
+) => {
+  let tree: TestRendererInstance;
   ReactTestRenderer.act(() => {
-    (
-      toggleButton(root, label) as { props: { onPress: () => void } }
-    ).props.onPress();
+    tree = ReactTestRenderer.create(
+      React.createElement(OpenpeepsComposerInput, {
+        value: '',
+        onChange,
+        testId: 'composer',
+        ...extraProps,
+      } as never)
+    );
   });
+  return (tree as TestRendererInstance).root;
 };
 
-// The component forwards `testId` to the Textarea as `testID`.
+const composerField = (root: TestRendererInstance['root']) => {
+  // The component forwards `testId` to the Textarea as `testID`.
+  return root.findAll(
+    (n) =>
+      (n as { type?: unknown }).type === 'Textarea' &&
+      (n as { props?: Record<string, unknown> }).props?.testID === 'composer'
+  )[0];
+};
+
 const typeInField = (root: TestRendererInstance['root'], text: string) => {
-  const field = root
-    .findAllByProps({ testID: 'composer' })
-    .find((el) => el.type === 'Textarea');
+  const field = composerField(root);
   if (!field) throw new Error('markdown field not rendered');
   ReactTestRenderer.act(() => {
     (
@@ -121,65 +93,43 @@ const typeInField = (root: TestRendererInstance['root'], text: string) => {
   });
 };
 
-// The toolbar buttons are the only `Pressable` `accessibilityRole="button"`
-// elements on the tree (the toggles are `Button`s, not host tags).
-const toolbarButtonCount = (root: TestRendererInstance['root']) =>
+// The toolbar buttons are the only `accessibilityRole="button"` elements in
+// the composer tree (no other buttons exist anymore).
+const toolbarButtons = (root: TestRendererInstance['root']) =>
   root
-    .findAllByProps({ accessibilityRole: 'button' })
-    .filter((el) => el.type === 'Pressable').length;
+    .findAll(
+      (n) => (n as { props?: unknown }).props?.accessibilityRole === 'button'
+    )
+    .filter((el) => el.type === 'Pressable');
 
-describe('OpenpeepsComposerInput mode toggle (RN)', () => {
-  // Create inside act, read `.root` after act completes (same shape as the
-  // sibling toolbar tests), so the tree is stable.
-  const renderComposer = (onChange: jest.Mock) => {
-    let tree: TestRendererInstance;
-    ReactTestRenderer.act(() => {
-      tree = ReactTestRenderer.create(
-        React.createElement(OpenpeepsComposerInput, {
-          value: '',
-          onChange,
-          testId: 'composer',
-        } as never)
-      );
-    });
-    return (tree as TestRendererInstance).root;
-  };
-
-  it('defaults to plain markdown mode without the formatting toolbar', () => {
+describe('OpenpeepsComposerInput (RN)', () => {
+  it('always renders the formatting toolbar, with no mode toggle', () => {
     const root = renderComposer(jest.fn());
-    expect(toolbarButtonCount(root)).toBe(0);
+    // The full toolbar (bold, italic, heading, list, quote, link, code).
+    expect(toolbarButtons(root)).toHaveLength(7);
+    // No mode toggle: nothing carries a `selected` accessibility state.
+    expect(
+      root.findAll((n) => (n as { props?: unknown }).props?.accessibilityState)
+    ).toHaveLength(0);
   });
 
-  it('mounts the formatting toolbar in rich mode and unmounts it again', () => {
+  it('pushes typed text to onChange unchanged', () => {
     const onChange = jest.fn();
     const root = renderComposer(onChange);
-
-    pressToggle(root, 'Rich text');
-    // Deliberately not a fixed count: a button added to or removed from the
-    // toolbar would fail this routing test. Assert the toolbar renders at
-    // least one button plus the named bold button.
-    expect(toolbarButtonCount(root)).toBeGreaterThan(0);
-    const boldButton = root
-      .findAllByProps({ accessibilityRole: 'button' })
-      .find(
-        (el) =>
-          el.type === 'Pressable' && el.props.accessibilityLabel === 'Bold'
-      );
-    expect(boldButton).toBeDefined();
-
-    pressToggle(root, 'Markdown');
-    expect(toolbarButtonCount(root)).toBe(0);
-  });
-
-  it('keeps pushing typed text to onChange in both modes', () => {
-    const onChange = jest.fn();
-    const root = renderComposer(onChange);
-
     typeInField(root, 'plain **text**');
     expect(onChange).toHaveBeenLastCalledWith('plain **text**');
+  });
 
-    pressToggle(root, 'Rich text');
-    typeInField(root, 'plain **text** and rich');
-    expect(onChange).toHaveBeenLastCalledWith('plain **text** and rich');
+  it('enforces the hard cap with blockOverflow and leaves it off without', () => {
+    // maxContentLength (the mocked default) is 500.
+    const withBlock = composerField(
+      renderComposer(jest.fn(), { blockOverflow: true })
+    );
+    expect(withBlock.props.maxLength).toBe(500);
+
+    const withoutBlock = composerField(
+      renderComposer(jest.fn(), { blockOverflow: false })
+    );
+    expect(withoutBlock.props.maxLength).toBeUndefined();
   });
 });

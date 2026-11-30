@@ -80,15 +80,13 @@ const ConversationComposer = ({
     <footer className="shrink-0 space-y-2 border-t p-3">
       {compose.previews}
       <OpenpeepsComposerInput
-        rows={3}
-        blockOverflow={false}
-        className="max-h-40"
         value={text}
         onChange={setText}
         maxLength={POST_MAX_VISIBLE_LENGTH}
         placeholder={t('conversations.placeholder', {
           defaultValue: 'Write a message…',
         })}
+        className="max-h-40"
       />
       <div className="flex items-center justify-between">
         <Button
