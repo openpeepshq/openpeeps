@@ -15,6 +15,7 @@ import {
 } from 'livekit-client';
 import { useTranslation } from 'react-i18next';
 import {
+  apiErrorMessage,
   type JamJoinParams,
   useJamLobby,
   useJamLocalSettings,
@@ -135,7 +136,7 @@ export const JamLobby = ({ onJoin }: JamLobbyProps) => {
         setError(
           denied
             ? t('jams.device.mic.lobbyProbeFailed')
-            : t('jams.device.mic.enableFailed')
+            : apiErrorMessage(err, t, t('jams.device.mic.enableFailed'))
         );
         if (firstDenial) {
           Alert.alert(
