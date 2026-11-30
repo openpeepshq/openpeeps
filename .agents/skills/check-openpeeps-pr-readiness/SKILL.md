@@ -109,6 +109,7 @@ list, previous head).
 | i18n parity | `node scripts/check-i18n-parity.mjs --strict` | Missing en↔de keys (the CI `i18n-check` job) |
 | i18n usage | `node scripts/i18n-usage-scan.mjs --strict --diff main` | `t('…')` keys your diff introduced that do not exist in en.json (the missing-key-without-defaultValue class) |
 | Frozen lockfile | `pnpm install --frozen-lockfile` (any PR touching `package.json` / `pnpm-workspace.yaml`) | Lockfile regenerated from a dirty/stale tree (step 1 of the CI lint job) |
+| npm drift | `sh scripts/check-npm-drift.sh` on a **full clone** (any PR touching a published package) | A fix merged that is not in the published tarball — the CI `npm-drift-check` job (blocking, in merge-gate). A corrective bump per the delivery exception (§4) makes it pass: the bumped version is "not yet published", so delivery is pending, not drifted |
 | Branch shape | `node scripts/check-branch.mjs` **after** the final squash | Single commit ahead of main, conventional subject |
 | References | `node scripts/check-pr-references.mjs` | `Fixes #N` / `Closes #N` / `Resolves #N` in the commit message (auto-close) |
 
@@ -184,8 +185,11 @@ Rules:
   orphaned: npm version numbers are immutable, so nothing publishes it. In
   that case **bump despite the no-bump rule** (minor when the shipped change
   adds API surface) and treat the published version as consumed. The
-  `publish-packages` drift guard on main exists to make this class red
-  instead of waiting for a human re-test. This is a one-time corrective
+  `npm-drift-check` gate enforces this **pre-merge** (fanned into merge-gate):
+  it reds the PR if a closure package's shipped source or dependency
+  declarations postdate its last npm publish, so the orphaned-fix class is
+  caught before it lands on main, not after. `publish-packages` runs the same
+  check post-publish as a backstop on main. This is a one-time corrective
   bump, not a precedent that `fix:` bumps freely.
 - Before bumping, check open sibling PRs touching the same `package.json`
   and align on one target version.
@@ -300,8 +304,13 @@ On push (`.forgejo/workflows/build.yaml`), for feature branches:
    → `pnpm run -r lint`
 7. `publish-gate`: `node scripts/check-publish-gate.mjs --package <p>` for
    every published package whose `package.json` version changed
+8. `npm-drift-check`: `sh scripts/check-npm-drift.sh` — pre-merge run of the
+   publish-lag drift guard (issue #2147). Hard-fails when a closure package's
+   shipped source or dependency declarations postdate its last npm publish;
+   fanned into merge-gate, so it blocks the merge (skipped on release branches)
 
 Your local runs of `check-branch.mjs`, `check-pr-references.mjs`,
 `check-esbuild-patch.mjs`, the i18n scripts, `prettier --check .`, the
-per-package typechecks and `pnpm install --frozen-lockfile` mirror steps 4–7
+per-package typechecks, `pnpm install --frozen-lockfile`, and
+`sh scripts/check-npm-drift.sh` (on a full clone) mirror steps 4–8
 (see [Verifying the implementation round](#verifying-the-implementation-round-before-pushing)).

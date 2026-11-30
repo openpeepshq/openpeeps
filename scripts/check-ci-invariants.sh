@@ -102,6 +102,36 @@
 #      window-scoped by invariant 3; the acceptance side had no window pin of
 #      its own, so this anchors on the arch_list read line itself,
 #      independently of invariant 4's comparison anchors.
+#   11. The pre-merge npm-drift-check wiring must stay wired (issue
+#       #2147, 2026-11-25; incident: a no-bump fix(react) merged while
+#       0.47.0 was already published, and the drift guard — then only a
+#       post-publish step of publish-packages — first went red AFTER the
+#       merge landed on main). The check now runs twice: pre-merge as the
+#       `npm-drift-check` job (the blocking gate) and post-publish as a
+#       backstop step of `publish-packages`. A plain diff review does not
+#       observe any of the edges that keep the pre-merge run blocking, and
+#       each is mutation-verified:
+#       (a) the `npm-drift-check` job must exist in build.yaml — deleting
+#       it (or reverting the check to publish-packages only) re-orphans
+#       unpublished fixes on main;
+#       (b) the job must keep its release-branch skip
+#       (`if: ...is_release_branch == 'false'`) — without it the check
+#       runs on the default branch too, where a drifted closure reds
+#       merge-gate, and merge-gate gates publish-packages (its needs):
+#       the corrective bump could then never publish, deadlocking the
+#       default branch on its own guard. The post-publish backstop
+#       reports the default branch instead;
+#       (c) merge-gate must keep depending on npm-drift-check AND its
+#       detect-failures step must keep enumerating
+#       `needs.npm-drift-check.result == 'failure'` — dropping either
+#       lets the job fail (or be deleted) while merges proceed;
+#       (d) the job's checkout must keep fetch-depth: 0 (the shipped-
+#       source date needs real history — a shallow checkout truncates it
+#       and makes the gate permanently red with false drift) and its run
+#       line must keep invoking `sh scripts/check-npm-drift.sh` (a no-op
+#       run line leaves the job green and makes the gate advisory). The
+#       run block is window-scoped to the job (the publish-packages
+#       backstop step shares the step name and the same script).
 #
 # Usage (from a workflow step, repo root): sh scripts/check-ci-invariants.sh
 # Exits non-zero (failing the calling step / job) on any missing invariant.
@@ -357,5 +387,46 @@ sed -n "$((accept_read_n + 1)),$((accept_read_n + 4))p" "$WORKFLOW" \
   | grep -q 'could not read the raw manifest' \
   || fail "arm64 acceptance check's read-failure message is gone (the empty-set guard must fail with its own could-not-read message, distinct from the platform-set deviation)"
 echo "OK: arm64 acceptance raw-manifest read keeps its failure-hardening posture"
+
+# 11. The pre-merge npm-drift-check wiring must stay wired (see invariant
+# 11 above). The four edges are each anchored the same way the other
+# invariants are, and each is mutation-testable with the same scratch-copy
+# method.
+# (a) The npm-drift-check job must exist (a job line at workflow
+# top-level indentation — `  npm-drift-check:`).
+grep -q '^  npm-drift-check:' "$WORKFLOW" \
+  || fail "the npm-drift-check job is gone from build.yaml — the publish-lag drift check no longer runs pre-merge and unpublished fixes orphan on main again (issue #2147)"
+# (b) It must keep its release-branch skip: the `if:` must sit directly
+# below the job line (window: the next 5 lines, which cover the job header)
+# and test is_release_branch == 'false'. Without the skip the check runs on
+# the default branch too, where a drifted closure reds merge-gate and
+# merge-gate gates publish-packages — the corrective bump could never
+# publish, deadlocking the default branch on its own guard.
+job_n=$(grep -n '^  npm-drift-check:' "$WORKFLOW" | head -1 | cut -d: -f1)
+sed -n "$((job_n + 1)),$((job_n + 5))p" "$WORKFLOW" \
+  | grep -Eq "if: needs\.set-variables\.outputs\.is_release_branch == 'false'" \
+  || fail "the npm-drift-check job lost its release-branch skip (if: is_release_branch == 'false') — on the default branch a drifted closure would red merge-gate, which gates publish-packages, and the corrective bump could never publish"
+# (c) merge-gate must keep depending on npm-drift-check AND its
+# detect-failures step must keep enumerating it: dropping either lets the
+# job fail (or be deleted) while merges proceed.
+gate_needs_11=$(grep -n '^  merge-gate:' -A 15 "$WORKFLOW" | grep -m1 'needs:' || true)
+[ -n "$gate_needs_11" ] || fail "could not find a needs: line in the merge-gate job (npm-drift-check wiring check)"
+echo "$gate_needs_11" | grep -q 'npm-drift-check' \
+  || fail "merge-gate no longer depends on npm-drift-check — the publish-lag drift check would stop blocking merges (keep it in the gate)"
+grep -q "needs.npm-drift-check.result == 'failure'" "$WORKFLOW" \
+  || fail "merge-gate's detect-failures step no longer enumerates needs.npm-drift-check.result == 'failure' — a failed drift check would be reported as a green gate"
+# (d) The job's checkout must keep fetch-depth: 0 and its run line must
+# keep invoking the script. Window-scoped to the job: from the job line to
+# the next top-level job line (the publish-packages backstop step shares
+# the step name and the same script, so a file-global grep would pass even
+# if the pre-merge job's run line were neutered).
+job_end=$(grep -n '^  [a-z0-9-]*:' "$WORKFLOW" | awk -v start="$job_n" -F: '$1 > start{print $1; exit}')
+job_window=$(sed -n "$((job_n + 1)),$((job_end - 1))p" "$WORKFLOW")
+echo "$job_window" | grep -q 'fetch-depth: 0' \
+  || fail "the npm-drift-check job's checkout dropped fetch-depth: 0 — the shipped-source date would truncate to the shallowest fetched commit and the gate would be permanently red with false drift"
+echo "$job_window" | grep -q 'run: |' \
+  && echo "$job_window" | grep -q 'sh scripts/check-npm-drift.sh' \
+  || fail "the npm-drift-check job's run block no longer invokes: sh scripts/check-npm-drift.sh — the pre-merge gate is advisory now"
+echo "OK: npm-drift-check job keeps its wiring (release-branch skip, in merge-gate, full history, script invocation)"
 
 echo "ci-invariants: all checks passed"

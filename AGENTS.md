@@ -105,16 +105,17 @@ checks below. Run the exact same commands on the final (squashed) head before
 pushing; a CI failure on one of these is an implementation defect, not bad
 luck. The commands need no Docker, no database, no backing services.
 
-| Gate (CI job)   | Command to run locally before push                                                                                                                |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| commit-check    | `node scripts/check-branch.mjs && node scripts/check-pr-references.mjs && node scripts/check-esbuild-patch.mjs`                                   |
-| lint (prettier) | `pnpm exec prettier --check .` at repo root — CI is NOT scoped per-package                                                                        |
-| lint (eslint)   | `pnpm run -r lint`                                                                                                                                |
-| i18n-check      | `node scripts/check-i18n-parity.mjs --strict` (only if locale files changed)                                                                      |
-| publish-gate    | `node scripts/check-publish-gate.mjs --package <p>` for every bumped published package                                                            |
-| frozen lockfile | `pnpm install --frozen-lockfile` (only if `package.json` / `pnpm-workspace.yaml` / `pnpm-lock.yaml` changed)                                      |
-| test-unit       | `pnpm --filter @openpeepshq/<pkg> exec vitest run` per touched package (rn-components uses jest: `pnpm --filter @openpeepshq/rn-components test`) |
-| typecheck       | `pnpm --filter <pkg> typecheck` for touched packages and their dependents (build `common` → `core` first)                                         |
+| Gate (CI job)   | Command to run locally before push                                                                                                                                                                                                       |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| commit-check    | `node scripts/check-branch.mjs && node scripts/check-pr-references.mjs && node scripts/check-esbuild-patch.mjs`                                                                                                                          |
+| lint (prettier) | `pnpm exec prettier --check .` at repo root — CI is NOT scoped per-package                                                                                                                                                               |
+| lint (eslint)   | `pnpm run -r lint`                                                                                                                                                                                                                       |
+| i18n-check      | `node scripts/check-i18n-parity.mjs --strict` (only if locale files changed)                                                                                                                                                             |
+| publish-gate    | `node scripts/check-publish-gate.mjs --package <p>` for every bumped published package                                                                                                                                                   |
+| npm-drift-check | `sh scripts/check-npm-drift.sh` — always run on a full clone when your PR touches a published package or its dependency closure (see below); CI runs it automatically in the `npm-drift-check` job, so the local run is a pre-push check |
+| frozen lockfile | `pnpm install --frozen-lockfile` (only if `package.json` / `pnpm-workspace.yaml` / `pnpm-lock.yaml` changed)                                                                                                                             |
+| test-unit       | `pnpm --filter @openpeepshq/<pkg> exec vitest run` per touched package (rn-components uses jest: `pnpm --filter @openpeepshq/rn-components test`)                                                                                        |
+| typecheck       | `pnpm --filter <pkg> typecheck` for touched packages and their dependents (build `common` → `core` first)                                                                                                                                |
 
 Note on the publish-gate row: `core` and `i18n` are published to npm as well,
 but are intentionally not gated by `scripts/check-publish-gate.mjs` — they have
@@ -122,6 +123,18 @@ no per-package `typecheck` script (the gate's first step) and their packed
 source is a `dist/` build, so adding them would fail on both. The CI publish
 job ships them on version bumps without the gate; closing that coverage gap is
 tracked as a separate item.
+
+Note on the npm-drift-check row: `scripts/check-npm-drift.sh` is the
+publish-lag drift guard (issue #2147). It hard-fails when a version-locked
+package in the mobile app's published dependency closure (`react`,
+`rn-components`, `client`, `common`, `fetch-client`, `react-ui`,
+`greenscreen`) has shipped source or dependency declarations that moved after
+its last npm publish — i.e. a fix merged that is not in the published
+tarball. The CI `npm-drift-check` job runs it pre-merge (the blocking gate)
+and `publish-packages` runs it post-publish as a backstop on `main`. It reads
+the last commit date of the shipped source, so it needs a full clone
+(`fetch-depth: 0`) — run it locally on a full clone, not a shallow one. See
+the delivery-exception rule below.
 
 Rules behind the gates, each tied to a real failure class:
 
@@ -163,7 +176,14 @@ Rules behind the gates, each tied to a real failure class:
   `check-openpeeps-pr-readiness` skill: `feat:` → minor in every touched
   published package; `fix:` without new API surface → no bump; never private
   packages; check open sibling PRs touching the same `package.json` before
-  choosing the number.
+  choosing the number. **Delivery exception:** the no-bump rule assumes the
+  fix ships on its next regular publish. If the package's current version is
+  already published and the merged code is not in that tarball, the fix is
+  orphaned (npm versions are immutable) — bump despite the no-bump rule and
+  treat the published version as consumed. The CI `npm-drift-check` gate
+  enforces this pre-merge: `sh scripts/check-npm-drift.sh` reds the merge if
+  a closure package's shipped content postdates its publish, so run it on the
+  final head (full clone) when your PR touches a published package.
 
 ## Environment & dependency changes (automation worktrees)
 
