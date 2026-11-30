@@ -3,7 +3,6 @@ import { act } from 'react';
 import { createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';
-import { ToastProvider } from '../components/layout/ToastProvider';
 import { I18nProvider } from '../i18n/I18nProvider';
 import { CredentialsStoreProvider } from '../contexts/credentialsStore';
 import type { CredentialsStore } from '../auth/credentials/types';
@@ -137,7 +136,7 @@ describe('logoutAction push cleanup', () => {
           createElement(
             I18nProvider,
             { instance: fakeI18n } as never,
-            createElement(ToastProvider, null, createElement(Probe)),
+            createElement(Probe),
           ),
         ),
       );
@@ -199,12 +198,11 @@ describe('logoutAction push cleanup', () => {
     });
 
     expect(store.cleared).toBe(1);
-    expect(result).toEqual({ pushCleanup: 'failed' });
-    expect(
-      document.body.textContent?.includes(
+    expect(result).toEqual({
+      pushCleanup: 'failed',
+      pushCleanupMessage:
         'Could not remove push notifications for this device.',
-      ),
-    ).toBe(true);
+    });
   });
 
   it('skips the browser flow on React Native', async () => {

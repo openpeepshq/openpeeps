@@ -46,6 +46,7 @@ import {
   useCurrentProfile,
   useServerInfo,
   useSidebarNavClose,
+  useToast,
 } from '@openpeepshq/react/components';
 import { TooltipProvider } from '@openpeepshq/react-ui';
 import {
@@ -363,6 +364,7 @@ export function AppSideBarMainMenu() {
 
 function LogoutRow() {
   const t = useT();
+  const toast = useToast();
   const navigate = useNavigate();
   const { openpeepsApi } = useOpenpeeps();
   const logout = openpeepsApi.logoutAction();
@@ -372,7 +374,10 @@ function LogoutRow() {
       danger
       tooltip={t('navigation.tooltips.logOut')}
       onClick={async () => {
-        await logout();
+        const result = await logout();
+        if (result.pushCleanup === 'failed' && result.pushCleanupMessage) {
+          toast.error(result.pushCleanupMessage);
+        }
         navigate(href({ type: 'auth', mode: 'login' }));
       }}
     >

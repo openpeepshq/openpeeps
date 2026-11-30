@@ -9,18 +9,19 @@ import type { ProfileWithMeta, PublicAccount } from '@openpeepshq/common';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCredentialsStore } from '../../credentialsStore';
 import { apiErrorMessage } from '../../../lib/apiErrorMessage';
-// Import the ToastProvider file, not the `components/layout` barrel: the
-// barrel eagerly loads `Root` → `navigation` → `sideBarNavLinkClass`, which
-// imports `cn` from `@openpeepshq/react-ui` at module scope. authHooks is
-// wired into every consumer via buildOpenpeepsApi, so that edge would drag
-// the react-ui dependency into every test that only partial-mocks it.
-import { useToast } from '../../../components/layout/ToastProvider';
 import { useT } from '../../../i18n/context';
 import { isReactNative, unsubscribePushNotifications } from '../../../push';
 
 export interface LogoutResult {
   /** Outcome of the best-effort server-side push cleanup. */
   pushCleanup: 'ok' | 'failed';
+  /**
+   * User-facing copy for a failed push cleanup, surfaced by the caller.
+   * The hook cannot toast itself: it is shared with React Native, whose
+   * provider tree has no web ToastProvider (`@openpeepshq/react-ui` must
+   * stay out of the RN entry graph — see `react-native.entry.test.ts`).
+   */
+  pushCleanupMessage?: string;
 }
 
 export const authHooks = (
@@ -40,15 +41,6 @@ export const authHooks = (
     const { credentialsStore } = useCredentialsStore();
     const queryClient = useQueryClient();
     const t = useT();
-    // ToastProvider is web-only (the RN provider tree never mounts one) and
-    // useToast() throws outside it, so resolve it defensively — the shared
-    // hook must stay safe for both consumers (RN surfaces failures itself).
-    let toastError: ((message: string) => void) | undefined;
-    try {
-      toastError = useToast().error;
-    } catch {
-      // No toast host: failures stay visible through the LogoutResult.
-    }
     return async (): Promise<LogoutResult> => {
       // Push cleanup must run while the auth token still exists: it removes
       // this device's subscription server-side, so the logged-out device
@@ -72,13 +64,14 @@ export const authHooks = (
       if (pushCleanupError === undefined) {
         return { pushCleanup: 'ok' };
       }
-      // Reported after the local reset so cleanup can never prevent logout,
-      // but still surfaces to the user and the caller.
-      // The mapper's `fallback` is a *display copy* (used verbatim, not
-      // re-translated), so it must be passed as an already-translated string —
-      // hence the `t(...)` here rather than a raw i18n key.
-      toastError?.(
-        apiErrorMessage(
+      // Returned after the local reset so cleanup can never prevent logout;
+      // the caller (web / native) decides how to surface it. The mapper's
+      // `fallback` is a *display copy* (used verbatim, not re-translated),
+      // so it must be passed as an already-translated string — hence the
+      // `t(...)` here rather than a raw i18n key.
+      return {
+        pushCleanup: 'failed',
+        pushCleanupMessage: apiErrorMessage(
           pushCleanupError,
           t,
           t('settings.notifications.pushCleanupFailed', {
@@ -86,8 +79,7 @@ export const authHooks = (
               'Could not remove push notifications for this device.',
           }),
         ),
-      );
-      return { pushCleanup: 'failed' };
+      };
     };
   },
   registerAction: updateCredentialsWrapper(
