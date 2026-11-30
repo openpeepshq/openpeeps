@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { CopyPlus, Pencil, Trash } from 'lucide-react';
 import type { PublicPost } from '@openpeepshq/common/types';
+import { canEditPostOrEvent } from '@openpeepshq/common/lib';
 import { PopupMenu, PopupMenuButton } from '@openpeepshq/react-ui';
 import { useT } from '../../../i18n';
+import { useCurrentProfile } from '../../layout/IdentityContext';
 import { useEventMenu } from '../../../hooks/events/useEventMenu';
 import { DeletePostModal } from './modals/DeletePostModal';
 
@@ -14,16 +16,14 @@ export interface EventMenuProps {
 
 export function EventMenu({ post, occurrence, menuButton }: EventMenuProps) {
   const t = useT();
+  const profile = useCurrentProfile();
   const [showDelete, setShowDelete] = useState(false);
-  const {
-    isOwner,
-    canDeletePost,
-    thisOccurrence,
-    duplicate,
-    deleteThisOccurrence,
-  } = useEventMenu(post, occurrence, () => window.history.back());
+  const { canDeletePost, thisOccurrence, duplicate, deleteThisOccurrence } =
+    useEventMenu(post, occurrence, () => window.history.back());
 
-  if (!isOwner) return null;
+  // Edit surface for primary organizer + co-organizers (issue #383); the
+  // delete rows stay gated on `canDeletePost` (owner-only).
+  if (!canEditPostOrEvent(profile, post)) return null;
 
   return (
     <>

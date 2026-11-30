@@ -56,11 +56,12 @@ import Toast from 'react-native-toast-message';
 import { useNewConversationStore } from '../../../../stores/useNewConversationStore';
 import { BottomSheetModal } from '@gorhom/bottom-sheet';
 import { useTranslation } from 'react-i18next';
-import { canManageEventRsvps } from '../../../../lib/utils';
 import { bottomSheetPresent } from '../../../../lib/bottom-sheet-ref';
 import {
   availableSpots,
   canAccessJamRecordings,
+  canEditPostOrEvent,
+  canManageEventRsvps,
   canModerateJam,
   canViewJamAttendees,
   effectiveEventTimes,
@@ -112,6 +113,10 @@ export const FullEvent: React.FC<FullEventProps> = ({ post, occurrence }) => {
   const event = useMemo(() => post?.data as Event, [post]);
 
   const canManageRsvps = canManageEventRsvps(currentProfile, post);
+  // Edit menu + live-jam "Join Jam" surface: primary organizer or
+  // co-organizer (issue #383). The server re-checks `core-posts-update` on
+  // the update call.
+  const canEdit = canEditPostOrEvent(currentProfile, post);
   // The public post surface hydrates the stored co-organizer UUIDs into full
   // profile objects at `post.coOrganizers` (web FullEvent reads the same
   // field); `post.data.coOrganizers` is the raw `string[]` and unusable here.
@@ -213,7 +218,6 @@ export const FullEvent: React.FC<FullEventProps> = ({ post, occurrence }) => {
 
   const serverInfo = useServerInfo();
   const livekitEnabled = serverInfo.jams.livekit.enabled;
-  const myEvent = currentProfile?.id === post?.profile?.id;
   const iAmModerator = canModerateJam(currentProfile, post);
   const canExportAttendees = canViewJamAttendees(currentProfile, post);
   const canViewRecordings = canAccessJamRecordings(currentProfile, post);
@@ -463,7 +467,16 @@ export const FullEvent: React.FC<FullEventProps> = ({ post, occurrence }) => {
         recurrenceId={occurrence}
         jamActive={!!jamState?.active}
       />
-      {event.jam && (myEvent || iAmModerator) ? (
+      {/*
+        The inactive (start) state is gated on `iAmModerator ||
+        isPrimaryOrganizer`: only a `jam.moderators` member can open the room
+        (`createJamToken` rejects a non-moderator with `error.jamNotOpen`), and
+        a co-organizer is not auto-added to `jam.moderators`. The organizer's
+        start button is intentionally preserved (pre-#383); making it work by
+        auto-adding the organizer to `jam.moderators` is a separate follow-up.
+        The active (join) state stays on `canEdit || iAmModerator`.
+      */}
+      {event.jam && (canEdit || iAmModerator) ? (
         livekitEnabled ? (
           jamState?.active ? (
             <Button
@@ -479,7 +492,7 @@ export const FullEvent: React.FC<FullEventProps> = ({ post, occurrence }) => {
                 {t('jam.join.submit', { defaultValue: 'Join Jam' })}
               </ThemedText>
             </Button>
-          ) : (
+          ) : iAmModerator || isPrimaryOrganizer ? (
             <Button
               className="mt-2 w-full"
               onPress={() =>
@@ -493,7 +506,7 @@ export const FullEvent: React.FC<FullEventProps> = ({ post, occurrence }) => {
                 {t('events.jam.start', { defaultValue: 'Start jam' })}
               </ThemedText>
             </Button>
-          )
+          ) : null
         ) : (
           <ThemedText className="mt-2 text-sm text-destructive">
             {t('jams.unavailable.message', {
@@ -503,7 +516,12 @@ export const FullEvent: React.FC<FullEventProps> = ({ post, occurrence }) => {
           </ThemedText>
         )
       ) : null}
-      {!myEvent && !iAmModerator && canJoinLiveJam ? (
+      {/*
+        The `!canEdit` term keeps this attendee CTA mutually exclusive with the
+        host-side active join CTA above, so a co-organizer or jam moderator on a
+        live jam sees exactly one CTA (#1815 parity, issue #383).
+      */}
+      {!isPrimaryOrganizer && !iAmModerator && !canEdit && canJoinLiveJam ? (
         <Button
           className="mt-2 w-full"
           onPress={() =>
@@ -1005,7 +1023,8 @@ export const FullEventActions: React.FC<{
   const { currentProfile } = useOpenpeeps();
   const reportPostModalRef = useRef<BottomSheetModal>(null);
   const { t } = useTranslation();
-  const myEvent = currentProfile?.id === post?.profile?.id;
+  // Edit menu for primary organizer + co-organizers (issue #383).
+  const canEdit = canEditPostOrEvent(currentProfile, post);
 
   return (
     <View className="flex-row items-center">
@@ -1023,7 +1042,7 @@ export const FullEventActions: React.FC<{
           </Pressable>
         }
       />
-      {myEvent ? (
+      {canEdit ? (
         <EventMenu post={post} occurrence={occurrence} />
       ) : (
         <>

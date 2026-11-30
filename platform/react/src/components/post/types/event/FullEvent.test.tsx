@@ -29,6 +29,8 @@ let mockProfile: {
 } | null = { id: 'u-1', displayName: 'Att', handle: 'att' };
 let mockUpdatePostAction: () => Promise<unknown> = async () => ({});
 let mockToastError: ((message: string) => void) | null = null;
+// Jam liveness, read by the `useJamState` mock (jam CTA tests below).
+let mockJamState: { active: boolean } | undefined;
 
 // --- openpeeps context + server info --------------------------------------
 vi.mock('../../../../contexts/openpeeps', () => ({
@@ -36,7 +38,7 @@ vi.mock('../../../../contexts/openpeeps', () => ({
     openpeepsApi: {
       usePostContext: () => ({ data: undefined, isLoading: false }),
       useJamAttendance: () => ({ isSuccess: false, data: [] }),
-      useJamState: () => ({ data: undefined }),
+      useJamState: () => ({ data: mockJamState }),
       usePostRecordings: () => ({ data: [] }),
       rsvpManageAction: () => () => Promise.resolve({}),
       updatePostAction: () => mockUpdatePostAction,
@@ -96,7 +98,16 @@ vi.mock('../../../../hooks/events/useEventDisplayTimeZone', () => ({
 
 // --- sibling pieces (render inert) ----------------------------------------
 vi.mock('../../pieces/EventLocation', () => ({ EventLocation: () => null }));
-vi.mock('../../pieces/EventMenu', () => ({ EventMenu: () => null }));
+// Spy: records each rendered `post` so the co-organizer menu-visibility
+// contract (EventMenu rendered only when `canEditPostOrEvent` is true) can be
+// asserted directly (round-12 review suggestion #5).
+const mockEventMenuPosts: unknown[] = [];
+vi.mock('../../pieces/EventMenu', () => ({
+  EventMenu: (props: { post?: unknown }) => {
+    mockEventMenuPosts.push(props.post);
+    return null;
+  },
+}));
 vi.mock('../../pieces/EventOccurrenceList', () => ({
   EventOccurrenceList: () => null,
 }));
@@ -257,6 +268,30 @@ const selfCoOrganizerPost = {
   data: { ...BASE_POST.data, coOrganizers: ['u-1'] },
 };
 
+// --- jam CTA fixtures (web twin of RN 6b-6f, issue #383) ------------------
+// A plain jam event (no co-organizers, no jam moderators).
+const jamPost = {
+  ...BASE_POST,
+  data: { ...BASE_POST.data, jam: true },
+};
+// The viewer 'u-1' is a co-organizer (not the owner, not a jam moderator).
+const coOrganizerJamPost = {
+  ...BASE_POST,
+  coOrganizers: [{ id: 'u-1', displayName: 'Me', handle: 'me' }],
+  data: { ...BASE_POST.data, jam: true, coOrganizers: ['u-1'] },
+};
+// The viewer 'u-1' is a jam moderator (not the owner, not a co-organizer).
+const moderatorJamPost = {
+  ...BASE_POST,
+  data: { ...BASE_POST.data, jam: { moderators: ['u-1'] } },
+};
+// The viewer 'u-1' is the primary organizer of the jam event.
+const ownerJamPost = {
+  ...BASE_POST,
+  data: { ...BASE_POST.data, jam: true },
+  profile: { id: 'u-1', displayName: 'Me', handle: 'me' },
+};
+
 let container: HTMLDivElement;
 let root: Root;
 
@@ -289,6 +324,8 @@ beforeEach(() => {
   mockProfile = { id: 'u-1', displayName: 'Att', handle: 'att' };
   mockUpdatePostAction = async () => ({});
   mockToastError = null;
+  mockJamState = undefined;
+  mockEventMenuPosts.length = 0;
 });
 
 afterEach(() => {
@@ -368,5 +405,74 @@ describe('co-organizer save error surfacing (issue #383, review S4)', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(toasts).toEqual(['This profile cannot see this event.']);
+  });
+});
+
+describe('jam CTA gating (web twin of RN 6b-6f, issue #383, round-12 review #1/#4)', () => {
+  it('co-organizer, jam not started -> no Start jam (a co-organizer cannot open the room)', () => {
+    mockJamState = { active: false };
+    const el = render(coOrganizerJamPost);
+    // canEdit is true, so the host-side block renders, but the inactive state
+    // is gated on `iAmModerator || isPrimaryOrganizer` — the co-organizer is
+    // neither, so they see neither Start (no room-open authority) nor Join
+    // (not live).
+    expect(el.textContent).not.toContain('Start jam');
+    expect(el.textContent).not.toContain('Join Jam');
+  });
+
+  it('co-organizer, live jam -> Join Jam shown', () => {
+    mockJamState = { active: true };
+    const el = render(coOrganizerJamPost);
+    expect(el.textContent).toContain('Join Jam');
+    expect(el.textContent).not.toContain('Start jam');
+  });
+
+  it('jam moderator, jam not started -> Start jam unchanged', () => {
+    mockJamState = { active: false };
+    const el = render(moderatorJamPost);
+    expect(el.textContent).toContain('Start jam');
+    expect(el.textContent).not.toContain('Join Jam');
+  });
+
+  it('primary organizer, jam not started -> Start jam unchanged (pre-#383)', () => {
+    mockJamState = { active: false };
+    const el = render(ownerJamPost);
+    expect(el.textContent).toContain('Start jam');
+    expect(el.textContent).not.toContain('Join Jam');
+  });
+
+  it('plain attendee, jam not started -> no Start jam', () => {
+    mockJamState = { active: false };
+    const el = render(jamPost);
+    // canEdit and iAmModerator are both false for a plain attendee, so the
+    // host-side block does not render at all.
+    expect(el.textContent).not.toContain('Start jam');
+    expect(el.textContent).not.toContain('Join Jam');
+  });
+});
+
+describe('EventMenu visibility contract (issue #383, round-12 review #5)', () => {
+  it('co-organizer -> EventMenu is rendered (canEditPostOrEvent is true)', () => {
+    const el = render(coOrganizerJamPost);
+    // The viewer 'u-1' is a co-organizer: `canEditPostOrEvent` is true, so the
+    // Edit menu surfaces to them.
+    expect(mockEventMenuPosts.length).toBeGreaterThanOrEqual(1);
+    const seen = mockEventMenuPosts.find(
+      (p) => (p as { id?: string })?.id === 'post-1',
+    );
+    expect(
+      seen,
+      'EventMenu should be rendered for the co-organizer',
+    ).toBeTruthy();
+    expect(el).toBeTruthy();
+  });
+
+  it('plain attendee -> EventMenu is not rendered (canEditPostOrEvent is false)', () => {
+    render(jamPost);
+    // 'u-1' is not the owner and not a co-organizer, so no Edit menu.
+    const seen = mockEventMenuPosts.find(
+      (p) => (p as { id?: string })?.id === 'post-1',
+    );
+    expect(seen).toBeUndefined();
   });
 });

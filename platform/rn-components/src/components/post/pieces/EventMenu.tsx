@@ -5,6 +5,7 @@ import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { BottomSheetModal } from '@gorhom/bottom-sheet';
 import type { PublicPost } from '@openpeepshq/common';
+import { canEditPostOrEvent } from '@openpeepshq/common/lib';
 import {
   apiErrorMessage,
   useEventMenu,
@@ -36,20 +37,17 @@ export interface EventMenuProps {
 
 export const EventMenu = ({ post, occurrence, menuButton }: EventMenuProps) => {
   const { t } = useTranslation();
-  const { openpeepsApi } = useOpenpeeps();
+  const { openpeepsApi, currentProfile } = useOpenpeeps();
   const navigation =
     useNavigation<NativeStackNavigationProp<MainStackParamList>>();
   const deleteEventRef = useRef<BottomSheetModal>(null);
   const deletePost = openpeepsApi.deletePostAction({ id: post.id });
-  const {
-    isOwner,
-    canDeletePost,
-    thisOccurrence,
-    duplicate,
-    deleteThisOccurrence,
-  } = useEventMenu(post, occurrence, () => navigation.goBack());
+  const { canDeletePost, thisOccurrence, duplicate, deleteThisOccurrence } =
+    useEventMenu(post, occurrence, () => navigation.goBack());
 
-  if (!isOwner) return null;
+  // Edit surface for primary organizer + co-organizers (issue #383); the
+  // delete rows stay gated on `canDeletePost` (owner-only).
+  if (!canEditPostOrEvent(currentProfile, post)) return null;
 
   const handleDelete = async () => {
     try {

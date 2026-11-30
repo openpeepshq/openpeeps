@@ -666,6 +666,31 @@ export const canManageEventRsvps = (
         post.data.coOrganizers?.includes(profile.id)))
   );
 
+/**
+ * Who sees the post's edit affordances (the "Edit" menu on an event, and the
+ * Start/Join jam button) on web and native. On events, the primary organizer
+ * and co-organizers hold `core-posts-update` via the `self` / `collaborator`
+ * relationships — the same gate the server applies to `PUT /posts/:id` and the
+ * jam token endpoint — so the UI only surfaces the controls those calls will
+ * actually accept. On non-event posts it matches the author, whose edit
+ * affordances are gated by the same `core-posts-update` (self relationship)
+ * check server-side.
+ *
+ * Deliberately narrower than {@link canManageEventRsvps}: a non-owner jam
+ * moderator can start a live jam but does not edit the event, so they keep the
+ * read-only Start/Join button but no edit menu (per issue #383 scope).
+ */
+export const canEditPostOrEvent = (
+  profile: Pick<PublicProfile, 'id'> | undefined,
+  post: PublicPost,
+) =>
+  !!(
+    profile &&
+    (post.profile.id === profile.id ||
+      (post.data?.type === 'event' &&
+        post.data.coOrganizers?.includes(profile.id)))
+  );
+
 export type JamCapacityJoinBlock =
   | { blocked: false }
   | {

@@ -11,6 +11,7 @@ import {
   buildThreads,
   canAccessJamRecordings,
   canManageEventRsvps,
+  canEditPostOrEvent,
   canModerateJam,
   canViewJamAttendees,
   availableSpots,
@@ -101,9 +102,11 @@ export function FullEvent({ post, occurrence }: FullEventProps) {
   const displayTz = useEventDisplayTimeZone(event.timeZone);
 
   const group = post.group;
-  const myEvent = post.profile?.id === profile?.id;
   const iAmModerator = canModerateJam(profile, post);
   const canManageRsvps = canManageEventRsvps(profile, post);
+  // Edit menu + live-jam "Join Jam" surface: primary organizer or
+  // co-organizer. The server re-checks `core-posts-update` on the update call.
+  const canEdit = canEditPostOrEvent(profile, post);
   const coOrganizerProfiles = post.coOrganizers ?? [];
   const isPrimaryOrganizer = post.profile?.id === profile?.id;
   const isCoOrganizer =
@@ -248,7 +251,7 @@ export function FullEvent({ post, occurrence }: FullEventProps) {
             text={t('posts.footer.share', { defaultValue: 'Share' })}
             menuButton={<Share className="size-4" />}
           />
-          {myEvent ? (
+          {canEdit ? (
             <EventMenu
               post={post}
               occurrence={occurrenceId}
@@ -272,7 +275,7 @@ export function FullEvent({ post, occurrence }: FullEventProps) {
         >
           {t('events.hostedBy', {
             defaultValue: 'Hosted by {{profileName}}',
-            profileName: `${profileName(post.profile)}${myEvent ? ' · You' : ''}`,
+            profileName: `${profileName(post.profile)}${isPrimaryOrganizer ? ' · You' : ''}`,
           })}
         </a>
       </div>
@@ -312,17 +315,26 @@ export function FullEvent({ post, occurrence }: FullEventProps) {
         jamActive={!!jamState?.active}
       />
 
-      {event.jam && (myEvent || iAmModerator) ? (
+      {/*
+        The inactive (Start) state is gated on `iAmModerator ||
+        isPrimaryOrganizer`: only a `jam.moderators` member can open the room
+        (`createJamToken` rejects a non-moderator with `error.jamNotOpen`), and
+        a co-organizer is not auto-added to `jam.moderators`. The organizer's
+        Start button is intentionally preserved (pre-#383); making it work by
+        auto-adding the organizer to `jam.moderators` is a separate follow-up.
+        The active (Join) state stays on `canEdit || iAmModerator`.
+      */}
+      {event.jam && (canEdit || iAmModerator) ? (
         livekitEnabled ? (
           jamState?.active ? (
             <Button variant="default" className="mt-2 w-full" action={jamLink}>
               {t('jam.join.submit', { defaultValue: 'Join Jam' })}
             </Button>
-          ) : (
+          ) : iAmModerator || isPrimaryOrganizer ? (
             <Button variant="default" className="mt-2 w-full" action={jamLink}>
               {t('events.jam.start', { defaultValue: 'Start jam' })}
             </Button>
-          )
+          ) : null
         ) : (
           <p role="status" className="text-destructive mt-2 text-sm">
             {t('jams.unavailable.message', {

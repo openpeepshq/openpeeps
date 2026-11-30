@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AuthorizationData, PublicPostInput, PublicPost } from '../types';
 import { getPostRelationships } from './capabilitiesHelpers';
-import { canManageEventRsvps } from './postHelpers';
+import { canManageEventRsvps, canEditPostOrEvent } from './postHelpers';
 
 const event = (coOrganizers?: string[], extra: Record<string, unknown> = {}) =>
   ({
@@ -65,5 +65,57 @@ describe('canManageEventRsvps for co-organizers', () => {
 
   it('keeps a stranger out', () => {
     expect(canManageEventRsvps({ id: 'stranger' }, base(['co']))).toBe(false);
+  });
+});
+
+describe('canEditPostOrEvent (edit menu + start-jam gate, issue #383)', () => {
+  const base = (coOrganizers?: string[]) =>
+    ({
+      profile: { id: 'organizer' },
+      data: { type: 'event', coOrganizers },
+    }) as unknown as PublicPost;
+
+  it('lets the primary organizer edit', () => {
+    expect(canEditPostOrEvent({ id: 'organizer' }, base(['co']))).toBe(true);
+  });
+
+  it('lets a co-organizer edit', () => {
+    expect(canEditPostOrEvent({ id: 'co' }, base(['co']))).toBe(true);
+  });
+
+  it('keeps a stranger out', () => {
+    expect(canEditPostOrEvent({ id: 'stranger' }, base(['co']))).toBe(false);
+  });
+
+  it('grants jam start (canManageEventRsvps) but not edit (canEditPostOrEvent) to a non-owner jam moderator', () => {
+    // A moderator can start a live jam (canManageEventRsvps) but does not
+    // edit the event, so the two predicates deliberately disagree here.
+    const post = {
+      profile: { id: 'organizer' },
+      data: {
+        type: 'event',
+        coOrganizers: [],
+        jam: { moderators: ['mod'] },
+      },
+    } as unknown as PublicPost;
+    expect(canManageEventRsvps({ id: 'mod' }, post)).toBe(true);
+    expect(canEditPostOrEvent({ id: 'mod' }, post)).toBe(false);
+  });
+
+  it('on non-event posts, matches the author only (the UI owner-check surface)', () => {
+    const post = {
+      profile: { id: 'organizer' },
+      data: { type: 'post', body: 'hi' },
+    } as unknown as PublicPost;
+    // The predicate is broader than events on purpose: on non-event posts it
+    // returns true for the author, matching the owner-only `isOwner` gate the
+    // post UI uses. Non-event posts have no co-organizer list, so anyone else
+    // is out.
+    expect(canEditPostOrEvent({ id: 'organizer' }, post)).toBe(true); // author
+    expect(canEditPostOrEvent({ id: 'co' }, post)).toBe(false); // no co-org on posts
+  });
+
+  it('handles a missing profile safely', () => {
+    expect(canEditPostOrEvent(undefined, base(['co']))).toBe(false);
   });
 });

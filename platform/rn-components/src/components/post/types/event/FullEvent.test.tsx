@@ -21,6 +21,7 @@ let mockJamState: { active: boolean } | undefined;
 let mockProfile: { id: string; displayName?: string; handle?: string } | null =
   { id: 'u-1', displayName: 'Att', handle: 'att' };
 let mockCanManageRsvps = false;
+let mockCanModerateJam = false;
 const mockNavigate = jest.fn();
 const mockClient = { posts: { exportRsvps: jest.fn() } };
 const mockUseServerInfo = jest.fn(() => ({
@@ -113,8 +114,17 @@ jest.mock('@openpeepshq/common', () => ({
 jest.mock('@openpeepshq/common/lib', () => ({
   availableSpots: () => null,
   canAccessJamRecordings: () => false,
-  canModerateJam: () => false,
+  canModerateJam: () => mockCanModerateJam,
+  canManageEventRsvps: () => mockCanManageRsvps,
   canViewJamAttendees: () => false,
+  // Real predicate (issue #383): primary organizer or a co-organizer may edit
+  // the event / start its jam. `requireActual` loads the actual source (bypassing
+  // this mock) so the tests exercise the real implementation rather than a copy
+  // that would silently diverge. The ESM `dist` barrel can't be parsed under
+  // Jest's CJS runtime, so the real `postHelpers` source file is required.
+  canEditPostOrEvent: jest.requireActual(
+    '../../../../../../common/src/lib/postHelpers'
+  ).canEditPostOrEvent,
   normalizeEventDataForSave: (event?: unknown) => event,
   effectiveEventTimes: (event?: { start?: string }) =>
     event?.start ? { start: event.start } : {},
@@ -363,6 +373,7 @@ beforeEach(() => {
   mockProfileSettingsTimeZone = undefined;
   mockCommunityDefaultTimeZone = undefined;
   mockCanManageRsvps = false;
+  mockCanModerateJam = false;
   mockUpdatePostAction.mockClear();
   mockUseServerInfo.mockReset();
   mockUseServerInfo.mockReturnValue({ jams: { livekit: { enabled: true } } });
@@ -457,6 +468,99 @@ test('7. button is a pure navigation trigger — capacity gated in JamSession, n
     jamId: 'post-1',
     occurrence: undefined,
   });
+  tree.unmount();
+});
+
+// Issue #383: a co-organizer (not the post owner, not a moderator) has
+// `core-posts-update` via the `collaborator` relationship, so the host-side
+// Join jam button must surface to them on a live jam — the defect was that
+// only the primary owner saw the host-side button. The inactive "Start jam"
+// state is deliberately NOT surfaced to a co-organizer: they are not in
+// `jam.moderators`, so `createJamToken` would reject them with
+// `error.jamNotOpen` (round-12 review suggestion #1).
+test('6b. co-organizer, jam not started -> no Start jam (a co-organizer cannot open the room)', () => {
+  mockJamState = { active: false };
+  const coPost = {
+    ...BASE_POST,
+    data: { ...BASE_POST.data, coOrganizers: ['u-1'] },
+  };
+  const tree = render(coPost);
+  const json = JSON.stringify(tree.toJSON());
+  // Co-organizer sees neither Start (no room-open authority) nor Join (not live).
+  expect(json).not.toContain('Start jam');
+  expect(json).not.toContain('Join Jam');
+  tree.unmount();
+
+  // The same event, but the viewer is *not* the co-organizer: no jam controls.
+  const otherPost = {
+    ...BASE_POST,
+    data: { ...BASE_POST.data, coOrganizers: ['co-1'] },
+  };
+  const otherTree = render(otherPost);
+  const otherJson = JSON.stringify(otherTree.toJSON());
+  expect(otherJson).not.toContain('Start jam');
+  expect(otherJson).not.toContain('Join Jam');
+  otherTree.unmount();
+});
+
+test('6c. co-organizer, live jam -> exactly one Join Jam (host-side; attendee block gated off)', () => {
+  mockJamState = { active: true };
+  const coPost = {
+    ...BASE_POST,
+    data: { ...BASE_POST.data, coOrganizers: ['u-1'] },
+  };
+  const tree = render(coPost);
+  const json = JSON.stringify(tree.toJSON());
+  // The host-side block (canEdit) shows the Join Jam; the attendee block is
+  // mutually exclusive via `!canEdit`, so exactly one CTA renders (round-12
+  // review suggestion #2).
+  expect(json).toContain('Join Jam');
+  expect(json.match(/Join Jam/g)).toHaveLength(1);
+  expect(json).not.toContain('Start jam');
+  const button = joinButton(tree.toJSON() as unknown as TreeNode);
+  expect(button).toBeDefined();
+  tree.unmount();
+});
+
+test('6d. co-organizer, livekit disabled -> unavailable notice (no Start/Join button)', () => {
+  mockJamState = { active: false };
+  mockUseServerInfo.mockReturnValue({ jams: { livekit: { enabled: false } } });
+  const coPost = {
+    ...BASE_POST,
+    data: { ...BASE_POST.data, coOrganizers: ['u-1'] },
+  };
+  const tree = render(coPost);
+  const json = JSON.stringify(tree.toJSON());
+  // canEdit is true, so the co-organizer still sees the host-side block, which
+  // degrades to the LiveKit-unavailable notice when jams are off.
+  expect(json).toContain('LiveKit is not connected');
+  expect(json).not.toContain('Join Jam');
+  expect(json).not.toContain('Start jam');
+  tree.unmount();
+});
+
+test('6e. primary organizer, jam not started -> Start jam unchanged (pre-#383 behavior)', () => {
+  mockJamState = { active: false };
+  // Host: currentProfile.id === post.profile.id. The Start branch is gated on
+  // `iAmModerator || isPrimaryOrganizer`, so the organizer keeps their
+  // existing Start button (round-12 review: owner behavior unchanged).
+  const hostPost = { ...BASE_POST, profile: { id: 'u-1', displayName: 'Me' } };
+  const tree = render(hostPost);
+  const json = JSON.stringify(tree.toJSON());
+  expect(json).toContain('Start jam');
+  expect(json).not.toContain('Join Jam');
+  tree.unmount();
+});
+
+test('6f. jam moderator (not organizer), jam not started -> Start jam unchanged', () => {
+  mockJamState = { active: false };
+  mockCanModerateJam = true;
+  // A jam moderator who is neither the organizer nor a co-organizer: the Start
+  // branch is gated on `iAmModerator`, so their Start button is unchanged.
+  const tree = render(BASE_POST);
+  const json = JSON.stringify(tree.toJSON());
+  expect(json).toContain('Start jam');
+  expect(json).not.toContain('Join Jam');
   tree.unmount();
 });
 
