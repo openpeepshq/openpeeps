@@ -41,6 +41,14 @@ export const convertToFormData = (source: FormDataSource): FormData => {
   return formData;
 };
 
-export const stringifyValues = (source?: Record<string, string | number>) =>
+export const stringifyValues = (
+  source?: Record<string, string | number | undefined>,
+) =>
   source &&
-  Object.fromEntries(Object.entries(source).map(([k, v]) => [k, String(v)]));
+  Object.fromEntries(
+    // Omit unset (undefined) entries: URLSearchParams would otherwise send
+    // the literal "undefined", and the endpoint's query schema rejects it.
+    Object.entries(source)
+      .filter(([, v]) => v !== undefined)
+      .map(([k, v]) => [k, String(v)]),
+  );
