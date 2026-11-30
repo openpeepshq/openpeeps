@@ -164,6 +164,13 @@
       "breakpoints": true
     },
     {
+      "idx": 23,
+      "version": "7",
+      "when": 1795764520899,
+      "tag": "0023_atproto",
+      "breakpoints": true
+    },
+    {
       "idx": 26,
       "version": "7",
       "when": 1795770000000,
@@ -175,6 +182,13 @@
       "version": "7",
       "when": 1795986978609,
       "tag": "0027_add_oauth_provider",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1795999325486,
+      "tag": "0028_atproto",
       "breakpoints": true
     }
   ]

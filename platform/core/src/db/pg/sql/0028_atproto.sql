@@ -1,0 +1,1 @@
+ALTER TABLE "at_records" ADD COLUMN "source" text DEFAULT 'local' NOT NULL;

@@ -22,3 +22,4 @@ export * from './admin-db';
 export * from './admin-performance';
 export * from './admin-livekit';
 export * from './auditLog';
+export * from './atproto';

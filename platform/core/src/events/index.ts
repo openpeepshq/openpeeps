@@ -34,6 +34,11 @@ export type CoreEvents = {
     post: PostWithMeta,
     data: ReactionData,
   ) => void;
+  reactionDeleted: (
+    profile: Profile,
+    post: PostWithMeta,
+    data: { reaction: string },
+  ) => void;
   entryCreated: (profile: Profile, post: PostWithMeta, data: EntryData) => void;
   rsvpCreated: (
     profile: Profile,
@@ -67,6 +72,7 @@ const validEventKeyMap = {
   followDeleted: true,
   notificationCreated: true,
   reactionCreated: true,
+  reactionDeleted: true,
   entryCreated: true,
   rsvpCreated: true,
   postAnnounced: true,

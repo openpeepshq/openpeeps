@@ -10,6 +10,12 @@ linkWorkspacePackages: deep
 overrides:
   # --- Dependency-constraint note (not an override) ---
   # react-native-audio-recorder-player is deliberately not overridden here — the recorded .m4a/audio/mp4 trust in `uploadMedia` depends on this lib's defaults; see record-audio-sheet.tsx (onStartRecord) for the full rationale.
+  # @atproto/identity is the only @atproto leg declared by two packages
+  # (platform/core and platform/tests, both ^0.4.12). Keep those two ranges
+  # in lockstep — a divergent range makes pnpm resolve two copies, and
+  # IdResolver instances produced by one copy no longer type-check / behave
+  # against the other (see #2122). pnpm does not warn about this drift, so
+  # bump one and bump the other in the same commit.
   # eslint and vite declare jiti only as an optional peer. With release-it@19's
   # c12@3 (whose config loader hard-depends on jiti ^2 — it calls createJiti,
   # which jiti 1 does not export) in the tree, pnpm's shared peer resolution
@@ -390,6 +396,7 @@ allowBuilds:
   sharp: true
   web-audio-api: true
 
+
 # Supply-chain policy: keep newly published versions (any version whose
 # publish time is newer than this window, in minutes) out of resolution.
 # Fresh resolutions read this from pnpm-workspace.yaml at install time
@@ -419,3 +426,16 @@ minimumReleaseAgeExclude:
   - '@opentelemetry/sdk-metrics'
   - '@opentelemetry/core'
   - '@opentelemetry/resources'
+  # AT Protocol ingest/sync (issue #2122): same name-only rule as above — a
+  # freshly released patch of any @atproto leg (or multiformats) resolves
+  # immediately even when it publishes inside the 24h window.
+  - '@atproto/api'
+  - '@atproto/common'
+  - '@atproto/crypto'
+  - '@atproto/identity'
+  - '@atproto/lexicon'
+  - '@atproto/repo'
+  - '@atproto/sync'
+  - '@atproto/syntax'
+  - multiformats
+
