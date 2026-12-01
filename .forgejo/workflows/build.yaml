@@ -327,64 +327,81 @@ jobs:
             exit 0
           fi
 
-          # Register the QEMU user-mode handlers on the runner host so the
-          # persistent buildkitd can emulate arm64. No-op when already
-          # registered (binfmt mounts persist in /sys). Runs once per host,
-          # idempotent per job.
-          #
-          # This step's `docker` reaches the *host* daemon (the buildkitd
-          # container below is started host-side the same way), so the
-          # binfmt registration lands on the host kernel. Reaching the host
-          # /sys from this job *container* requires the privileged path the
-          # buildkitd container already relies on — the same assumption that
-          # makes the shared privileged builder work. A `workflow_dispatch`
-          # smoke run on a release ref verifies the whole path before the
-          # first real merge to main.
-          docker run --privileged --rm tonistiigi/binfmt:qemu-v10.2.3 --install arm64
+          # Same-commit dedup, complementing the multi-arch guard above (which
+          # only fires once a full re-run has assembled the multi-arch tag).
+          # A re-run of a commit whose arm64 leg already pushed its image —
+          # e.g. the first run was cancelled or failed mid-arm64-build,
+          # leaving :SHA amd64-only — skips the ~1h QEMU build here and reuses
+          # the existing image for the assembly below. That is the same-commit
+          # re-build parity the amd64 build-images job gets from its persistent
+          # registry cache. Only the cheap registry-side assembly + acceptance
+          # check still run. The guard is existence-only on purpose: the
+          # assembly re-merges the amd64 manifest with the existing arm64 image
+          # and the acceptance check re-validates the result, so a stale or
+          # partial :SHA-arm64 is repaired by the re-assembly rather than
+          # mistaken for a finished build.
+          if docker manifest inspect "${arm64_tag}" >/dev/null 2>&1; then
+            echo "${arm64_tag} already exists; reusing it for the assembly (skipping the arm64 build)."
+          else
+            # Register the QEMU user-mode handlers on the runner host so the
+            # persistent buildkitd can emulate arm64. No-op when already
+            # registered (binfmt mounts persist in /sys). Runs once per host,
+            # idempotent per job.
+            #
+            # This step's `docker` reaches the *host* daemon (the buildkitd
+            # container below is started host-side the same way), so the
+            # binfmt registration lands on the host kernel. Reaching the host
+            # /sys from this job *container* requires the privileged path the
+            # buildkitd container already relies on — the same assumption that
+            # makes the shared privileged builder work. A `workflow_dispatch`
+            # smoke run on a release ref verifies the whole path before the
+            # first real merge to main.
+            docker run --privileged --rm tonistiigi/binfmt:qemu-v10.2.3 --install arm64
 
-          # Shared buildkitd + buildx bootstrap (see scripts/docker-bootstrap.sh),
-          # also sourced by build-images — one source of truth.
-          . "$(git rev-parse --show-toplevel)/scripts/docker-bootstrap.sh"
-          docker_ensure_builder ci || exit 1
+            # Shared buildkitd + buildx bootstrap (see scripts/docker-bootstrap.sh),
+            # also sourced by build-images — one source of truth.
+            . "$(git rev-parse --show-toplevel)/scripts/docker-bootstrap.sh"
+            docker_ensure_builder ci || exit 1
 
-          # arm64 legs only: app, never test (its glibc apt layers are the
-          # slowest thing to emulate and its only consumer runs on amd64
-          # runners). Naming the `app` target positionally selects exactly
-          # that target — bake builds the `default` group (app + test) only
-          # when no target is given, and `docker buildx bake` has no
-          # --filter flag. The cache goes to a separate registry tag so the
-          # two jobs' cache records never mix. VERSION/ENVIRONMENT reach
-          # bake through the step env (same mechanism as build-images), so
-          # the app stage bakes the same metadata the amd64 image does.
-          # Cache export is scoped to release refs — the job's own scope
-          # (is_release_branch), not just the default branch — so staging and
-          # stable also export to buildcache-arm64 instead of re-emulating
-          # from scratch on their first arm64 build. (build-images keeps its
-          # pre-existing DEFAULT_BRANCH-scoped cache block.)
-          cache_args="--set app.cache-from=type=registry,ref=${IMAGE}:buildcache-arm64"
-          if [ "${{ needs.set-variables.outputs.is_release_branch }}" = "true" ]; then
-            cache_args="$cache_args --set app.cache-to=type=registry,ref=${IMAGE}:buildcache-arm64,mode=max"
-          fi
-
-          # Transient Docker errors (layer blob, network, QEMU flakiness on
-          # long g++ runs) cause build failures; retry up to 3 times. With
-          # the persistent builder a retry reuses the layer cache for fast
-          # recovery.
-          for attempt in 1 2 3; do
-            if docker buildx bake -f docker-bake.hcl --builder ci \
-                app --push \
-                ${cache_args} \
-                --set app.platforms=linux/arm64 \
-                --set "app.tags=${arm64_tag}"; then
-              break
-            elif [ "$attempt" -eq 3 ]; then
-              echo "arm64 build/push failed after 3 attempts"
-              exit 1
-            else
-              echo "arm64 build attempt $attempt failed, retrying in 10s..."
-              sleep 10
+            # arm64 legs only: app, never test (its glibc apt layers are the
+            # slowest thing to emulate and its only consumer runs on amd64
+            # runners). Naming the `app` target positionally selects exactly
+            # that target — bake builds the `default` group (app + test) only
+            # when no target is given, and `docker buildx bake` has no
+            # --filter flag. The cache goes to a separate registry tag so the
+            # two jobs' cache records never mix. VERSION/ENVIRONMENT reach
+            # bake through the step env (same mechanism as build-images), so
+            # the app stage bakes the same metadata the amd64 image does.
+            # Cache export is scoped to release refs — the job's own scope
+            # (is_release_branch), not just the default branch — so staging and
+            # stable also export to buildcache-arm64 instead of re-emulating
+            # from scratch on their first arm64 build. (build-images keeps its
+            # pre-existing DEFAULT_BRANCH-scoped cache block.)
+            cache_args="--set app.cache-from=type=registry,ref=${IMAGE}:buildcache-arm64"
+            if [ "${{ needs.set-variables.outputs.is_release_branch }}" = "true" ]; then
+              cache_args="$cache_args --set app.cache-to=type=registry,ref=${IMAGE}:buildcache-arm64,mode=max"
             fi
-          done
+
+            # Transient Docker errors (layer blob, network, QEMU flakiness on
+            # long g++ runs) cause build failures; retry up to 3 times. With
+            # the persistent builder a retry reuses the layer cache for fast
+            # recovery.
+            for attempt in 1 2 3; do
+              if docker buildx bake -f docker-bake.hcl --builder ci \
+                  app --push \
+                  ${cache_args} \
+                  --set app.platforms=linux/arm64 \
+                  --set "app.tags=${arm64_tag}"; then
+                break
+              elif [ "$attempt" -eq 3 ]; then
+                echo "arm64 build/push failed after 3 attempts"
+                exit 1
+              else
+                echo "arm64 build attempt $attempt failed, retrying in 10s..."
+                sleep 10
+              fi
+            done
+          fi
 
           # Assemble the multi-arch tag: imagetools merges the amd64
           # manifest (source 1, already pushed by build-images) and the
