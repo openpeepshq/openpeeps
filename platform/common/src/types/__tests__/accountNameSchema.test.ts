@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { accountNameSchema, profileDataSchema } from '../models';
+import { ZOD_MESSAGE_CODES } from '../../i18n/zodMessageCodes';
 
 describe('accountNameSchema', () => {
   it('accepts alphanumeric handles with underscores and hyphens', () => {
@@ -12,7 +13,9 @@ describe('accountNameSchema', () => {
     const result = accountNameSchema.safeParse('Orron (Lord Osky)');
     expect(result.success).toBe(false);
     if (!result.success) {
-      expect(result.error.issues[0]?.message).toMatch(/letters, numbers/i);
+      expect(result.error.issues[0]?.message).toBe(
+        ZOD_MESSAGE_CODES.handleInvalid,
+      );
     }
   });
 

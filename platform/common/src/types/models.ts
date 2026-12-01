@@ -2,6 +2,7 @@ import { z, util, ZodObject, ZodRawShape } from 'zod';
 import validator from 'validator';
 import ISO6391 from 'iso-639-1';
 import { extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi';
+import { ZOD_MESSAGE_CODES } from '../i18n/zodMessageCodes';
 import { isEndBeforeStart } from '../lib/eventTime';
 import { hasVisibleText, postContentWithinBudget } from '../lib/contentLength';
 import {
@@ -234,8 +235,7 @@ export const accountNameSchema = z
     message: HANDLE_RESERVED_MESSAGE,
   })
   .refine((value: string) => handleRegex.test(value ?? ''), {
-    message:
-      'Handle must be 1–16 characters: letters, numbers, underscores, or hyphens (no spaces or punctuation)',
+    message: ZOD_MESSAGE_CODES.handleInvalid,
   })
   .openapi({
     type: 'string',

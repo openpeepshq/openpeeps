@@ -4277,6 +4277,26 @@
       "filter": "Filter your drafts…"
     }
   },
+  "validation": {
+    "password": {
+      "min": "Password must be at least 8 characters",
+      "mismatch": "Passwords do not match",
+      "requiredOld": "You must provide your old password to change your password or email"
+    },
+    "email": {
+      "invalid": "Enter a valid email address"
+    },
+    "handle": {
+      "invalid": "Handle must be 1–16 characters: letters, numbers, underscores, or hyphens (no spaces or punctuation)"
+    },
+    "privacy": {
+      "agree": "You must agree to the privacy policy"
+    },
+    "focus": {
+      "coordinates": "Focus must be \"<integer>,<integer>\""
+    },
+    "required": "This field is required"
+  },
   "oauth": {
     "consent": {
       "title": "{{client}} wants to access your account",

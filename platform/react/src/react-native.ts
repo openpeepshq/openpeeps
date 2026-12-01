@@ -22,6 +22,7 @@ export * from './lib/groupFormErrors';
 export * from './lib/passwordStrength';
 export { isSubscriptionNotFound, handleResult } from './push';
 export { apiErrorKey, apiErrorMessage } from './lib/apiErrorMessage';
+export { localizingZodResolver } from './lib/zodMessages';
 export {
   performLogin,
   performRegister,

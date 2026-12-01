@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ZOD_MESSAGE_CODES } from '../i18n/zodMessageCodes';
 import {
   notificationStatsSchema,
   pushNotificationSchema,
@@ -494,8 +495,11 @@ export interface AudienceSetting {
 }
 
 export const guestPassRequestSchema = z.object({
-  displayName: z.string().max(30),
-  email: z.string().email(),
+  displayName: z
+    .string()
+    .min(1, { message: ZOD_MESSAGE_CODES.required })
+    .max(30),
+  email: z.string().email({ message: ZOD_MESSAGE_CODES.emailInvalid }),
   resource: resourceSchema,
 });
 export type GuestPassRequest = z.infer<typeof guestPassRequestSchema>;
@@ -540,8 +544,10 @@ export const fetchUrlReponseSchema = z.object({
 export type FetchUrlResponse = z.infer<typeof fetchUrlReponseSchema>;
 
 export const loginRequestSchema = z.object({
-  email: z.email(),
-  password: z.string().min(8),
+  email: z.email({ message: ZOD_MESSAGE_CODES.emailInvalid }),
+  password: z.string().min(8, {
+    message: ZOD_MESSAGE_CODES.passwordMin,
+  }),
 });
 export type LoginRequest = z.infer<typeof loginRequestSchema>;
 
@@ -549,10 +555,8 @@ export type FetchUrlRequest = z.infer<typeof fetchUrlRequestSchema>;
 
 export const registerRequestSchema = z.object({
   handle: accountNameSchema,
-  email: z.email(),
-  password: z
-    .string()
-    .min(8, { message: 'Your password should be at least 8 characters long' }),
+  email: z.email({ message: ZOD_MESSAGE_CODES.emailInvalid }),
+  password: z.string().min(8, { message: ZOD_MESSAGE_CODES.passwordMin }),
   displayName: profileDataSchema.shape.displayName,
   confirmPassword: z.string().optional(),
   privacyPolicyAccepted: z.boolean(),
@@ -563,11 +567,11 @@ export type RegisterRequest = z.infer<typeof registerRequestSchema>;
 
 export const registerFormSchema = registerRequestSchema
   .refine((data) => data.password === data.confirmPassword, {
-    message: 'Passwords do not match',
+    message: ZOD_MESSAGE_CODES.passwordMismatch,
     path: ['confirmPassword'],
   })
   .refine((data) => data.privacyPolicyAccepted, {
-    message: 'You must agree to the privacy policy',
+    message: ZOD_MESSAGE_CODES.privacyAgree,
     path: ['privacyPolicyAccepted'],
   });
 export const createGroupRequestSchema = groupDataSchema.extend({
@@ -576,14 +580,14 @@ export const createGroupRequestSchema = groupDataSchema.extend({
 export type CreateGroupRequest = z.infer<typeof createGroupRequestSchema>;
 
 export const requestResetPasswordRequestSchema = z.object({
-  email: z.string().email(),
+  email: z.string().email({ message: ZOD_MESSAGE_CODES.emailInvalid }),
 });
 export type RequestResetPasswordRequest = z.infer<
   typeof requestResetPasswordRequestSchema
 >;
 
 export const resetPasswordRequestSchema = z.object({
-  password: z.string().min(8),
+  password: z.string().min(8, { message: ZOD_MESSAGE_CODES.passwordMin }),
   confirmPassword: z.string().optional(),
 });
 export type ResetPasswordRequest = z.infer<typeof resetPasswordRequestSchema>;
@@ -591,7 +595,7 @@ export type ResetPasswordRequest = z.infer<typeof resetPasswordRequestSchema>;
 export const resetPasswordFormSchema = resetPasswordRequestSchema.refine(
   (data) => data.password === data.confirmPassword,
   {
-    message: 'Passwords do not match',
+    message: ZOD_MESSAGE_CODES.passwordMismatch,
     path: ['confirmPassword'],
   },
 );
@@ -677,7 +681,7 @@ export const mediaStorageRequestSchema = z.object({
   usage: z.string(),
   focus: z
     .string()
-    .regex(focusCoordinatesPattern, 'focus must be "<integer>,<integer>"')
+    .regex(focusCoordinatesPattern, ZOD_MESSAGE_CODES.focusCoordinates)
     .optional(),
 });
 export type MediaStorageRequest = z.infer<typeof mediaStorageRequestSchema>;
@@ -752,12 +756,12 @@ export const updateAccountPasswordRequestSchema = z.object({
   email: z.string().email().optional(),
   newPassword: z.preprocess(
     (s) => s || undefined,
-    z.string().min(8).optional(),
+    z.string().min(8, { message: ZOD_MESSAGE_CODES.passwordMin }).optional(),
   ),
-  oldPassword: z.string().min(8),
+  oldPassword: z.string().min(8, { message: ZOD_MESSAGE_CODES.passwordMin }),
   confirmPassword: z.preprocess(
     (s) => s || undefined,
-    z.string().min(8).optional(),
+    z.string().min(8, { message: ZOD_MESSAGE_CODES.passwordMin }).optional(),
   ),
 });
 export type UpdateAccountPasswordRequest = z.infer<
@@ -766,18 +770,17 @@ export type UpdateAccountPasswordRequest = z.infer<
 export const updateAccountPasswordFormSchema =
   updateAccountPasswordRequestSchema
     .refine((data) => data.newPassword === data.confirmPassword, {
-      message: 'Passwords do not match',
+      message: ZOD_MESSAGE_CODES.passwordMismatch,
       path: ['confirmPassword'],
     })
     .refine((data) => data.oldPassword, {
-      message:
-        'You must provide your old password to change your password or email',
+      message: ZOD_MESSAGE_CODES.passwordRequiredOld,
       path: ['__form__'],
     });
 
 export const updateAccountEmailRequestSchema = z.object({
-  newEmail: z.email(),
-  oldEmail: z.email(),
+  newEmail: z.email({ message: ZOD_MESSAGE_CODES.emailInvalid }),
+  oldEmail: z.email({ message: ZOD_MESSAGE_CODES.emailInvalid }),
 });
 
 export type UpdateAccountEmailRequest = z.infer<

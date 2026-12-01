@@ -38,13 +38,20 @@ export function AccountSettings() {
   const submit = async () => {
     setStatus(null);
     if (newPassword && newPassword !== confirmPassword) {
-      setStatus({ type: 'error', message: 'Passwords do not match' });
+      setStatus({
+        type: 'error',
+        message: t('validation.password.mismatch', {
+          defaultValue: 'Passwords do not match',
+        }),
+      });
       return;
     }
     if (!oldPassword) {
       setStatus({
         type: 'error',
-        message: 'You must provide your old password',
+        message: t('settings.account.oldPasswordRequired', {
+          defaultValue: 'Current password is required',
+        }),
       });
       return;
     }

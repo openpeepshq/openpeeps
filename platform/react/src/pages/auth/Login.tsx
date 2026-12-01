@@ -2,7 +2,6 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
 import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
 import {
   LOCAL_LOGIN_PARAM,
   resolveOnlySsoView,
@@ -26,6 +25,7 @@ import {
 } from '@openpeepshq/react-ui';
 import {
   apiErrorMessage,
+  localizingZodResolver,
   useT,
   useNavigate,
   useSearchParams,
@@ -45,7 +45,7 @@ export function Login() {
   const { login, error, clearError } = usePasswordLogin();
 
   const form = useForm<LoginRequest>({
-    resolver: zodResolver(loginRequestSchema),
+    resolver: localizingZodResolver(loginRequestSchema, t),
     defaultValues: { email: '', password: '' },
   });
   const [showPassword, setShowPassword] = useState(false);

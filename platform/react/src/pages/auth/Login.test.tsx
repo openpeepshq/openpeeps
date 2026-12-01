@@ -35,6 +35,11 @@ const { loginState, t } = vi.hoisted(() => {
     'common.errors.error': 'Error',
     'error.emailAlreadyTaken': 'That email is already in use.',
     'auth.register.error': 'Registration failed',
+    // Schema-borne validation codes (see zodMessageCodes): the resolver maps
+    // them to localized copy, so the display-path cases below pin the exact
+    // user-facing text a login failure surfaces under each field.
+    'validation.email.invalid': 'Enter a valid email address',
+    'validation.password.min': 'Password must be at least 8 characters',
   };
   let fixed: TFunction | undefined;
   const t = ((
@@ -301,5 +306,92 @@ describe('RN surface: registerApiErrorMessage re-export pins the same copy', () 
     expect(registerApiErrorMessage({ status: 500 }, t)).toBe(
       'Registration failed',
     );
+  });
+});
+// #1995 (slice E): schema-borne field-validation copy previously rendered as
+// hardcoded English. These cases submit the real form with invalid values and
+// assert the *localized* copy (via the localizingZodResolver -> FormMessage
+// path) renders under each field — so a resolver that bypassed `t()` or a
+// schema that regressed to a hardcoded string fails CI.
+describe('Login field validation copy (display path)', () => {
+  let root: Root | undefined;
+  let container: HTMLDivElement | undefined;
+
+  beforeEach(() => {
+    (
+      globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+    ).IS_REACT_ACT_ENVIRONMENT = true;
+  });
+
+  afterEach(() => {
+    act(() => {
+      root?.unmount();
+    });
+    container?.remove();
+    root = undefined;
+    container = undefined;
+  });
+
+  const renderLogin = async () => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => {
+      root?.render(createElement(Login));
+    });
+  };
+
+  const submitForm = async () => {
+    await act(async () => {
+      container?.querySelector('form')?.requestSubmit();
+    });
+    // RHF updates `errors` on a microtask after the async resolver settles,
+    // so tick a few times before asserting the re-rendered copy.
+    for (let i = 0; i < 5; i += 1) {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+    }
+  };
+
+  it('shows localized copy for an invalid email and a short password', async () => {
+    await renderLogin();
+    // Leave both fields empty; the password is also under 8 chars.
+    await submitForm();
+
+    const text = container?.textContent ?? '';
+    expect(text).toContain('Enter a valid email address');
+    expect(text).toContain('Password must be at least 8 characters');
+    // The messages are localized copy, not raw i18n keys leaking through.
+    expect(text).not.toContain('validation.email.invalid');
+    expect(text).not.toContain('validation.password.min');
+  });
+
+  it('shows no field errors for a valid email and a long-enough password', async () => {
+    await renderLogin();
+    const email = container?.querySelector(
+      '[data-testid="auth-login-email"]',
+    ) as HTMLInputElement;
+    const password = container?.querySelector(
+      '[data-testid="auth-login-password"]',
+    ) as HTMLInputElement;
+    // Set through the native value setter so React's value tracker sees a real
+    // change and RHF's onChange fires — a direct `.value =` assignment is
+    // swallowed by the tracker and the resolver would re-validate the old value.
+    act(() => {
+      const setter = Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        'value',
+      )!.set!;
+      setter.call(email, 'ada@example.com');
+      email.dispatchEvent(new Event('input', { bubbles: true }));
+      setter.call(password, 'password123');
+      password.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await submitForm();
+
+    const text = container?.textContent ?? '';
+    expect(text).not.toContain('Enter a valid email address');
+    expect(text).not.toContain('Password must be at least 8 characters');
   });
 });

@@ -8,6 +8,7 @@ export * from './stores';
 export * from './push';
 export * from './lib/postViewCounter';
 export { apiErrorKey, apiErrorMessage } from './lib/apiErrorMessage';
+export { localizingZodResolver } from './lib/zodMessages';
 export * from './lib/analyticsClicks';
 export * from './lib/unseenCountsOptimistic';
 export * from './lib/notificationBadge';

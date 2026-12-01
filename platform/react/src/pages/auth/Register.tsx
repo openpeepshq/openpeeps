@@ -6,7 +6,6 @@ import {
 } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
 import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
 import {
   accountNameSchema,
   isForbiddenHandle,
@@ -25,7 +24,12 @@ import {
   Link,
   Toast,
 } from '@openpeepshq/react-ui';
-import { useT, useOpenpeeps, useHrefOf } from '../../index';
+import {
+  useT,
+  useOpenpeeps,
+  useHrefOf,
+  localizingZodResolver,
+} from '../../index';
 import { AuthLayout, useServerInfo, useToast } from '../../components';
 import type { TFunction } from 'i18next';
 
@@ -104,7 +108,7 @@ export function Register({ invite = false }: RegisterProps) {
   }, [paymentParam, success, toastError, t]);
 
   const form = useForm<RegisterRequest>({
-    resolver: zodResolver(registerFormSchema),
+    resolver: localizingZodResolver(registerFormSchema, t),
     defaultValues: {
       email: '',
       handle: '',

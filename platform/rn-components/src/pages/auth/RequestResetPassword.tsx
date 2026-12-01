@@ -12,22 +12,23 @@ import {
   type RequestResetPasswordRequest,
 } from '@openpeepshq/common';
 import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
 import { ActivityIndicator, View } from 'react-native';
 import { ArrowLeftIcon } from '../../components/icons/index';
-import { useOpenpeeps } from '@openpeepshq/react';
+import { localizingZodResolver, useOpenpeeps } from '@openpeepshq/react';
+import { useTranslation } from 'react-i18next';
 import Toast from 'react-native-toast-message';
 
 export const RequestResetPassword = ({
   navigation: { navigate, goBack },
 }: NativeStackScreenProps<AuthStackParamList, 'ForgotPassword'>) => {
+  const { t } = useTranslation();
   const { openpeepsApi } = useOpenpeeps();
   const [isLoading, setIsLoading] = React.useState(false);
 
   const requestPasswordReset = openpeepsApi.requestResetPasswordAction();
 
   const form = useForm<RequestResetPasswordRequest>({
-    resolver: zodResolver(requestResetPasswordRequestSchema),
+    resolver: localizingZodResolver(requestResetPasswordRequestSchema, t),
     defaultValues: {
       email: '',
     },

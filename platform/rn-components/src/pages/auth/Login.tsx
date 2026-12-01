@@ -9,7 +9,6 @@ import { ThemedText } from '../../components/ui/themed-text';
 import { Form, FormField, FormInput } from '../../components/ui/form';
 import { loginRequestSchema, type LoginRequest } from '@openpeepshq/common';
 import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
 import {
   ActivityIndicator,
   TouchableWithoutFeedback,
@@ -17,6 +16,7 @@ import {
 } from 'react-native';
 import {
   apiErrorMessage,
+  localizingZodResolver,
   useCredentialsStore,
   useOpenpeeps,
   usePasswordLogin,
@@ -51,7 +51,7 @@ export const Login = ({
     !!useServerInfo().communityConfig?.settings?.openRegistrations;
 
   const form = useForm<LoginRequest>({
-    resolver: zodResolver(loginRequestSchema),
+    resolver: localizingZodResolver(loginRequestSchema, t),
     defaultValues: {
       email: LOGIN_EMAIL ?? '',
       password: LOGIN_PASSWORD ?? '',

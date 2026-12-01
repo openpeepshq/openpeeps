@@ -3,7 +3,6 @@ import { Linking, Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
   accountNameSchema,
@@ -14,6 +13,7 @@ import {
 import {
   calculatePasswordStrength,
   getStrengthMessage,
+  localizingZodResolver,
   registerApiErrorMessage,
   useRegisterAccount,
   useServerInfo,
@@ -72,7 +72,7 @@ export const Register = ({
   );
 
   const form = useForm<RegisterRequest>({
-    resolver: zodResolver(registerFormSchema),
+    resolver: localizingZodResolver(registerFormSchema, t),
     defaultValues: {
       email: '',
       handle: '',
