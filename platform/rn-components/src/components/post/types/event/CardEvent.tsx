@@ -9,7 +9,7 @@ import React from 'react';
 import { ThemedText } from '../../../ui/themed-text';
 import { Event, PublicPost } from '@openpeepshq/common';
 import { truncateText } from '../../../../lib/utils';
-import { canModerateJam, formatEventRecurrence } from '@openpeepshq/common/lib';
+import { canStartJam, formatEventRecurrence } from '@openpeepshq/common/lib';
 import {
   useOpenpeeps,
   useCurrentProfile,
@@ -124,7 +124,7 @@ export const CardEvent = ({ post, showEventDate = true }: CardEventProps) => {
                   </ThemedText>
                 </Button>
               </View>
-            ) : canModerateJam(me, post) ? (
+            ) : canStartJam(me, post) ? (
               <Button
                 className="mt-2 w-full"
                 onPress={() =>

@@ -1,5 +1,6 @@
 import type { Event, PublicPost } from '@openpeepshq/common/types';
 import {
+  canStartJam,
   getJamUrl,
   truncateText,
   formatEventRecurrence,
@@ -129,7 +130,7 @@ export function CardEvent({ post, showEventDate = true }: CardEventProps) {
                 {t('jam.join.submit', { defaultValue: 'Join Jam' })}
               </Button>
             </div>
-          ) : jam.moderators.includes(me.id) ? (
+          ) : canStartJam(me, post) ? (
             <div>
               <Button action={jamLink} variant="default">
                 {t('jam.start.submit', { defaultValue: 'Start Jam' })}

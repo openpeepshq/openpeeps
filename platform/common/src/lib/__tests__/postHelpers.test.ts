@@ -1049,6 +1049,39 @@ describe('postHelpers', () => {
     });
   });
 
+  describe('getJamCapacityJoinBlock co-organizer exemption (issue #383)', () => {
+    // Organizers (primary or co-) are not attendees: they join unconditionally,
+    // regardless of capacity or their own RSVP (issue #383).
+    const event = (co?: string[], max = 1) =>
+      ({
+        profile: { id: 'organizer' },
+        data: { type: 'event', coOrganizers: co, maxAttendees: max, rsvps: [] },
+      }) as unknown as PublicPost;
+
+    it('exempts a co-organizer who has not RSVPed (no rsvp-required block)', () => {
+      expect(getJamCapacityJoinBlock(event(['co']), { id: 'co' })).toEqual({
+        blocked: false,
+      });
+    });
+
+    it('exempts the primary organizer regardless of capacity', () => {
+      expect(
+        getJamCapacityJoinBlock(event(['co']), { id: 'organizer' }),
+      ).toEqual({
+        blocked: false,
+      });
+    });
+
+    it('still blocks a plain attendee who has not RSVPed', () => {
+      expect(
+        getJamCapacityJoinBlock(event(['co']), { id: 'stranger' }),
+      ).toEqual({
+        blocked: true,
+        reason: 'rsvp-required',
+      });
+    });
+  });
+
   describe('rsvp cancellations', () => {
     const guest = { ...mockPublicProfile, id: 'guest' };
     const dateA = '2026-09-08T16:00:00.000Z';

@@ -6,9 +6,11 @@ import {
 } from '@openpeepshq/common/types';
 import {
   canModerateJam,
+  canStartJam,
   countYesRsvps,
   getEffectiveRsvp,
   isBlockedPair,
+  isEventOrganizer,
   jamRoomName,
   occurrenceForJamStart,
 } from '@openpeepshq/common/lib';
@@ -51,7 +53,8 @@ export const assertJamRsvpAllowed = (
     return;
   }
 
-  if (canModerateJam(profile, event)) {
+  // Organizers are not attendees — they never need to RSVP to get in (issue #383).
+  if (canModerateJam(profile, event) || isEventOrganizer(profile, event)) {
     return;
   }
 
@@ -160,7 +163,11 @@ export const createJamToken = async (
   }
   const jamOpen = rooms.length === 1;
 
-  if (!jamOpen && (reconnect || !jam?.moderators.includes(profile.id))) {
+  // A reconnect must never re-open an ended room (anyone who was in it), but a
+  // deliberate start is allowed for a `jam.moderators` member or the event's
+  // organizer / a co-organizer — even when not listed in `jam.moderators`
+  // (issue #383).
+  if (!jamOpen && (reconnect || !canStartJam(profile, event))) {
     throw forbidden({ errorKey: 'error.jamNotOpen' });
   }
 

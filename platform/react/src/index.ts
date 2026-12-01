@@ -18,4 +18,8 @@ export * from './navigation';
 export * from './hooks';
 export { resolveAdminConfigSchema } from './lib/configuration/resolveSchema';
 export { diffConfigTrees, equal } from './lib/configuration/helpers';
+// Event organizer / jam-start predicates (issue #383) re-exposed on the
+// container's public surface so consumers and test mocks use it instead of
+// reaching into `@openpeepshq/common/lib`'s subpath directly.
+export { canStartJam, isEventOrganizer } from '@openpeepshq/common/lib';
 export { pwa };

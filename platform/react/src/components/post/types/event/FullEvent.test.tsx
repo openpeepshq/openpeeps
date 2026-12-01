@@ -409,14 +409,13 @@ describe('co-organizer save error surfacing (issue #383, review S4)', () => {
 });
 
 describe('jam CTA gating (web twin of RN 6b-6f, issue #383, round-12 review #1/#4)', () => {
-  it('co-organizer, jam not started -> no Start jam (a co-organizer cannot open the room)', () => {
+  it('co-organizer, jam not started -> Start jam shown (a co-organizer can open the room)', () => {
     mockJamState = { active: false };
     const el = render(coOrganizerJamPost);
-    // canEdit is true, so the host-side block renders, but the inactive state
-    // is gated on `iAmModerator || isPrimaryOrganizer` — the co-organizer is
-    // neither, so they see neither Start (no room-open authority) nor Join
-    // (not live).
-    expect(el.textContent).not.toContain('Start jam');
+    // canEdit is true (host-side block renders) and `canStart` is true — the
+    // co-organizer is in `coOrganizers`, so `createJamToken` accepts them as a
+    // room opener even though they are not in `jam.moderators` (issue #383).
+    expect(el.textContent).toContain('Start jam');
     expect(el.textContent).not.toContain('Join Jam');
   });
 

@@ -40,3 +40,7 @@ export * from './lib/constants';
 
 export { credentialsStore } from './lib/credentialsStore';
 export { useStableLiveKitRoom } from './lib/livekit/useStableLiveKitRoom';
+// Event organizer / jam-start predicates (issue #383) re-exposed on the
+// container's public surface so consumers and test mocks use it instead of
+// reaching into `@openpeepshq/common/lib`'s subpath directly.
+export { canStartJam, isEventOrganizer } from '@openpeepshq/common/lib';

@@ -63,6 +63,7 @@ import {
   canEditPostOrEvent,
   canManageEventRsvps,
   canModerateJam,
+  canStartJam,
   canViewJamAttendees,
   effectiveEventTimes,
   eventTimeZoneOptions,
@@ -219,6 +220,9 @@ export const FullEvent: React.FC<FullEventProps> = ({ post, occurrence }) => {
   const serverInfo = useServerInfo();
   const livekitEnabled = serverInfo.jams.livekit.enabled;
   const iAmModerator = canModerateJam(currentProfile, post);
+  // May open (start) the jam room: a `jam.moderators` member or the event's
+  // organizer / a co-organizer (mirrors the server `createJamToken` gate).
+  const canStart = canStartJam(currentProfile, post);
   const canExportAttendees = canViewJamAttendees(currentProfile, post);
   const canViewRecordings = canAccessJamRecordings(currentProfile, post);
   const jamAttendeesQuery = openpeepsApi.useJamAttendance(post.id);
@@ -468,13 +472,11 @@ export const FullEvent: React.FC<FullEventProps> = ({ post, occurrence }) => {
         jamActive={!!jamState?.active}
       />
       {/*
-        The inactive (start) state is gated on `iAmModerator ||
-        isPrimaryOrganizer`: only a `jam.moderators` member can open the room
-        (`createJamToken` rejects a non-moderator with `error.jamNotOpen`), and
-        a co-organizer is not auto-added to `jam.moderators`. The organizer's
-        start button is intentionally preserved (pre-#383); making it work by
-        auto-adding the organizer to `jam.moderators` is a separate follow-up.
-        The active (join) state stays on `canEdit || iAmModerator`.
+        The inactive (start) state is gated on `canStart`: a `jam.moderators`
+        member, or the event's organizer / a co-organizer — the same gate the
+        server applies in `createJamToken`. A co-organizer is not auto-added to
+        `jam.moderators`, but can still start the room (issue #383). The active
+        (join) state stays on `canEdit || iAmModerator`.
       */}
       {event.jam && (canEdit || iAmModerator) ? (
         livekitEnabled ? (
@@ -492,7 +494,7 @@ export const FullEvent: React.FC<FullEventProps> = ({ post, occurrence }) => {
                 {t('jam.join.submit', { defaultValue: 'Join Jam' })}
               </ThemedText>
             </Button>
-          ) : iAmModerator || isPrimaryOrganizer ? (
+          ) : canStart ? (
             <Button
               className="mt-2 w-full"
               onPress={() =>

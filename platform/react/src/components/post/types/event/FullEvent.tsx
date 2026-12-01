@@ -13,6 +13,7 @@ import {
   canManageEventRsvps,
   canEditPostOrEvent,
   canModerateJam,
+  canStartJam,
   canViewJamAttendees,
   availableSpots,
   effectiveEventTimes,
@@ -109,6 +110,9 @@ export function FullEvent({ post, occurrence }: FullEventProps) {
   const canEdit = canEditPostOrEvent(profile, post);
   const coOrganizerProfiles = post.coOrganizers ?? [];
   const isPrimaryOrganizer = post.profile?.id === profile?.id;
+  // May open (start) the jam room: a `jam.moderators` member or the event's
+  // organizer / a co-organizer (mirrors the server `createJamToken` gate).
+  const canStart = canStartJam(profile, post);
   const isCoOrganizer =
     !!profile && coOrganizerProfiles.some((p) => p.id === profile.id);
   // Same authority as RSVP management: primary organizer, co-organizer, or a
@@ -316,13 +320,11 @@ export function FullEvent({ post, occurrence }: FullEventProps) {
       />
 
       {/*
-        The inactive (Start) state is gated on `iAmModerator ||
-        isPrimaryOrganizer`: only a `jam.moderators` member can open the room
-        (`createJamToken` rejects a non-moderator with `error.jamNotOpen`), and
-        a co-organizer is not auto-added to `jam.moderators`. The organizer's
-        Start button is intentionally preserved (pre-#383); making it work by
-        auto-adding the organizer to `jam.moderators` is a separate follow-up.
-        The active (Join) state stays on `canEdit || iAmModerator`.
+        The inactive (Start) state is gated on `canStart`: a `jam.moderators`
+        member, or the event's organizer / a co-organizer — the same gate the
+        server applies in `createJamToken`. A co-organizer is not auto-added to
+        `jam.moderators`, but can still start the room (issue #383). The active
+        (Join) state stays on `canEdit || iAmModerator`.
       */}
       {event.jam && (canEdit || iAmModerator) ? (
         livekitEnabled ? (
@@ -330,7 +332,7 @@ export function FullEvent({ post, occurrence }: FullEventProps) {
             <Button variant="default" className="mt-2 w-full" action={jamLink}>
               {t('jam.join.submit', { defaultValue: 'Join Jam' })}
             </Button>
-          ) : iAmModerator || isPrimaryOrganizer ? (
+          ) : canStart ? (
             <Button variant="default" className="mt-2 w-full" action={jamLink}>
               {t('events.jam.start', { defaultValue: 'Start jam' })}
             </Button>

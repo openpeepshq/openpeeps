@@ -111,6 +111,15 @@ jest.mock('@openpeepshq/react', () => {
 jest.mock('@openpeepshq/common', () => ({
   buildThreads: (posts: unknown[]) => (Array.isArray(posts) ? posts : []),
 }));
+// Real source (issue #383) for the two jam/event predicates the mocks must NOT
+// fake: `requireActual` bypasses the `@openpeepshq/common/lib` mock below and
+// loads the real `postHelpers` so the tests exercise the actual implementation
+// rather than a copy that would silently diverge. The ESM `dist` barrel can't be
+// parsed under Jest's CJS runtime, so the source file is required. Loaded once
+// (shared by both entries) so the deep relative path appears only once.
+const realPostHelpers = jest.requireActual(
+  '../../../../../../common/src/lib/postHelpers'
+);
 jest.mock('@openpeepshq/common/lib', () => ({
   availableSpots: () => null,
   canAccessJamRecordings: () => false,
@@ -118,13 +127,11 @@ jest.mock('@openpeepshq/common/lib', () => ({
   canManageEventRsvps: () => mockCanManageRsvps,
   canViewJamAttendees: () => false,
   // Real predicate (issue #383): primary organizer or a co-organizer may edit
-  // the event / start its jam. `requireActual` loads the actual source (bypassing
-  // this mock) so the tests exercise the real implementation rather than a copy
-  // that would silently diverge. The ESM `dist` barrel can't be parsed under
-  // Jest's CJS runtime, so the real `postHelpers` source file is required.
-  canEditPostOrEvent: jest.requireActual(
-    '../../../../../../common/src/lib/postHelpers'
-  ).canEditPostOrEvent,
+  // the event / start its jam.
+  canEditPostOrEvent: realPostHelpers.canEditPostOrEvent,
+  // Real predicate (issue #383): a `jam.moderators` member or the event's
+  // organizer / a co-organizer may open the room — same as the web twin.
+  canStartJam: realPostHelpers.canStartJam,
   normalizeEventDataForSave: (event?: unknown) => event,
   effectiveEventTimes: (event?: { start?: string }) =>
     event?.start ? { start: event.start } : {},
@@ -475,10 +482,10 @@ test('7. button is a pure navigation trigger — capacity gated in JamSession, n
 // `core-posts-update` via the `collaborator` relationship, so the host-side
 // Join jam button must surface to them on a live jam — the defect was that
 // only the primary owner saw the host-side button. The inactive "Start jam"
-// state is deliberately NOT surfaced to a co-organizer: they are not in
-// `jam.moderators`, so `createJamToken` would reject them with
-// `error.jamNotOpen` (round-12 review suggestion #1).
-test('6b. co-organizer, jam not started -> no Start jam (a co-organizer cannot open the room)', () => {
+// state is also surfaced: a co-organizer is a room opener, so `createJamToken`
+// accepts them even though they are not in `jam.moderators` (post-merge
+// rework of #383).
+test('6b. co-organizer, jam not started -> Start jam shown (a co-organizer can open the room)', () => {
   mockJamState = { active: false };
   const coPost = {
     ...BASE_POST,
@@ -486,8 +493,8 @@ test('6b. co-organizer, jam not started -> no Start jam (a co-organizer cannot o
   };
   const tree = render(coPost);
   const json = JSON.stringify(tree.toJSON());
-  // Co-organizer sees neither Start (no room-open authority) nor Join (not live).
-  expect(json).not.toContain('Start jam');
+  // Co-organizer sees Start (they can open the room) but not Join (not live).
+  expect(json).toContain('Start jam');
   expect(json).not.toContain('Join Jam');
   tree.unmount();
 
@@ -555,9 +562,15 @@ test('6e. primary organizer, jam not started -> Start jam unchanged (pre-#383 be
 test('6f. jam moderator (not organizer), jam not started -> Start jam unchanged', () => {
   mockJamState = { active: false };
   mockCanModerateJam = true;
-  // A jam moderator who is neither the organizer nor a co-organizer: the Start
-  // branch is gated on `iAmModerator`, so their Start button is unchanged.
-  const tree = render(BASE_POST);
+  // A jam moderator who is neither the organizer nor a co-organizer: their
+  // Start button comes from `canStartJam` reading `jam.moderators` (real data
+  // path, issue #383). `mockCanModerateJam` still drives the host-side block
+  // and the Join/Start surface.
+  const modPost = {
+    ...BASE_POST,
+    data: { ...BASE_POST.data, jam: { moderators: ['u-1'] } },
+  };
+  const tree = render(modPost);
   const json = JSON.stringify(tree.toJSON());
   expect(json).toContain('Start jam');
   expect(json).not.toContain('Join Jam');

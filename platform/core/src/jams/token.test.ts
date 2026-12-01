@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PostWithMeta, PublicProfile } from '@openpeepshq/common/types';
 import { listRsvpOccurrences } from '@openpeepshq/common/lib';
 import { findProfile } from '../profiles';
-import { createJamToken } from './token';
+import { createJamToken, assertJamRsvpAllowed } from './token';
 import { config } from '../config';
 import { createJamEvent } from './mutations';
 import { localInstanceDomain } from './helpers';
@@ -194,5 +194,82 @@ describe('createJamToken start-event occurrence stamping', () => {
     // so the emit's third argument stays undefined while the row keeps it.
     expect(hub.emit).toHaveBeenCalledTimes(1);
     expect(vi.mocked(hub.emit).mock.calls[0][3]).toBeUndefined();
+  });
+});
+
+describe('createJamToken co-organizer start gate (issue #383)', () => {
+  const CO_ID = '01970000-0000-7000-8000-000000000099';
+  const STRANGER_ID = '01970000-0000-7000-8000-000000000100';
+
+  // The room is not open (listRooms → []); a co-organizer is named in
+  // `coOrganizers` but deliberately absent from `jam.moderators`.
+  const coOrganizerEvent = (): PostWithMeta =>
+    ({
+      id: JAM_ID,
+      profile: { id: HOST_ID },
+      data: {
+        type: 'event',
+        coOrganizers: [CO_ID],
+        jam: { moderators: [HOST_ID], videoEnabled: true, type: 'video-call' },
+      },
+    }) as unknown as PostWithMeta;
+
+  beforeEach(() => {
+    vi.mocked(findProfile).mockResolvedValue(undefined);
+    vi.mocked(config).mockResolvedValue({
+      jams: { livekit: { apiKey: 'ak', apiSecret: 'sk' } },
+    } as never);
+    vi.mocked(localInstanceDomain).mockResolvedValue('peeps.test');
+    vi.mocked(createJamEvent).mockResolvedValue(undefined);
+    vi.mocked(roomService).mockResolvedValue({
+      listRooms: vi.fn().mockResolvedValue([]),
+      createRoom: vi.fn().mockResolvedValue(undefined),
+    } as never);
+  });
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('lets a co-organizer not in jam.moderators open the room', async () => {
+    await createJamToken(coOrganizerEvent(), profile(CO_ID));
+    // The room was opened (a start row is written), not rejected as not-open.
+    expect(createJamEvent).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(createJamEvent).mock.calls[0][0].type).toBe('start');
+  });
+
+  it('still 403s a non-organizer, non-moderator trying to open the room', async () => {
+    await expect(
+      createJamToken(coOrganizerEvent(), profile(STRANGER_ID)),
+    ).rejects.toMatchObject({ code: 403, errorKey: 'error.jamNotOpen' });
+  });
+});
+
+describe('assertJamRsvpAllowed co-organizer exemption (issue #383)', () => {
+  const CO_ID = '01970000-0000-7000-8000-000000000101';
+  const ATTENDEE_ID = '01970000-0000-7000-8000-000000000102';
+
+  const capacityEvent = (): PostWithMeta =>
+    ({
+      id: JAM_ID,
+      profile: { id: HOST_ID },
+      data: {
+        type: 'event',
+        maxAttendees: 1,
+        coOrganizers: [CO_ID],
+        jam: { moderators: [HOST_ID], type: 'video-call' },
+        rsvps: [],
+      },
+    }) as unknown as PostWithMeta;
+
+  it('exempts a co-organizer who has not RSVPed from the RSVP requirement', () => {
+    expect(() =>
+      assertJamRsvpAllowed(capacityEvent(), profile(CO_ID)),
+    ).not.toThrow();
+  });
+
+  it('still requires a plain attendee (no RSVP) to RSVP', () => {
+    expect(() =>
+      assertJamRsvpAllowed(capacityEvent(), profile(ATTENDEE_ID)),
+    ).toThrowError();
   });
 });

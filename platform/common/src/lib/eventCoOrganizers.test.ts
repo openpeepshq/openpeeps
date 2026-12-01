@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { AuthorizationData, PublicPostInput, PublicPost } from '../types';
 import { getPostRelationships } from './capabilitiesHelpers';
-import { canManageEventRsvps, canEditPostOrEvent } from './postHelpers';
+import {
+  canManageEventRsvps,
+  canEditPostOrEvent,
+  canStartJam,
+  isEventOrganizer,
+} from './postHelpers';
 
 const event = (coOrganizers?: string[], extra: Record<string, unknown> = {}) =>
   ({
@@ -117,5 +122,65 @@ describe('canEditPostOrEvent (edit menu + start-jam gate, issue #383)', () => {
 
   it('handles a missing profile safely', () => {
     expect(canEditPostOrEvent(undefined, base(['co']))).toBe(false);
+  });
+});
+
+describe('isEventOrganizer (issue #383)', () => {
+  const base = (coOrganizers?: string[]) =>
+    ({
+      profile: { id: 'organizer' },
+      data: { type: 'event', coOrganizers },
+    }) as unknown as PublicPost;
+
+  it('true for the primary organizer', () => {
+    expect(isEventOrganizer({ id: 'organizer' }, base(['co']))).toBe(true);
+  });
+
+  it('true for a named co-organizer', () => {
+    expect(isEventOrganizer({ id: 'co' }, base(['co']))).toBe(true);
+  });
+
+  it('false for a stranger', () => {
+    expect(isEventOrganizer({ id: 'stranger' }, base(['co']))).toBe(false);
+  });
+
+  it('false for an organizer of a different (non-event) post', () => {
+    const post = {
+      profile: { id: 'organizer' },
+      data: { type: 'post', body: 'hi' },
+    } as unknown as PublicPost;
+    expect(isEventOrganizer({ id: 'organizer' }, post)).toBe(false);
+  });
+
+  it('handles a missing profile safely', () => {
+    expect(isEventOrganizer(undefined, base(['co']))).toBe(false);
+  });
+});
+
+describe('canStartJam (issue #383)', () => {
+  const event = (co?: string[], mods?: string[]) =>
+    ({
+      profile: { id: 'organizer' },
+      data: {
+        type: 'event',
+        coOrganizers: co,
+        jam: { moderators: mods },
+      },
+    }) as unknown as PublicPost;
+
+  it('lets the primary organizer start (even when not a moderator)', () => {
+    expect(canStartJam({ id: 'organizer' }, event(['co']))).toBe(true);
+  });
+
+  it('lets a co-organizer start (even when not a moderator)', () => {
+    expect(canStartJam({ id: 'co' }, event(['co']))).toBe(true);
+  });
+
+  it('lets a jam moderator start (even without organizer rights)', () => {
+    expect(canStartJam({ id: 'mod' }, event(undefined, ['mod']))).toBe(true);
+  });
+
+  it('keeps a stranger out', () => {
+    expect(canStartJam({ id: 'stranger' }, event(['co'], ['mod']))).toBe(false);
   });
 });

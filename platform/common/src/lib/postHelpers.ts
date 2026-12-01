@@ -667,18 +667,19 @@ export const canManageEventRsvps = (
   );
 
 /**
- * Who sees the post's edit affordances (the "Edit" menu on an event, and the
- * Start/Join jam button) on web and native. On events, the primary organizer
- * and co-organizers hold `core-posts-update` via the `self` / `collaborator`
- * relationships — the same gate the server applies to `PUT /posts/:id` and the
- * jam token endpoint — so the UI only surfaces the controls those calls will
- * actually accept. On non-event posts it matches the author, whose edit
- * affordances are gated by the same `core-posts-update` (self relationship)
- * check server-side.
+ * Who sees the event's edit affordances (the "Edit" menu on an event) and the
+ * host-side jam block on web and native. On events, the primary organizer and
+ * co-organizers hold `core-posts-update` via the `self` / `collaborator`
+ * relationships — the same gate the server applies to `PUT /posts/:id` — so the
+ * UI only surfaces the controls those calls will actually accept. On non-event
+ * posts it matches the author, whose edit affordances are gated by the same
+ * `core-posts-update` (self relationship) check server-side.
  *
  * Deliberately narrower than {@link canManageEventRsvps}: a non-owner jam
  * moderator can start a live jam but does not edit the event, so they keep the
- * read-only Start/Join button but no edit menu (per issue #383 scope).
+ * read-only Start/Join button but no edit menu (per issue #383 scope). The
+ * inactive "Start jam" button specifically is gated by {@link canStartJam} —
+ * organizers can start the room even when absent from `jam.moderators`.
  */
 export const canEditPostOrEvent = (
   profile: Pick<PublicProfile, 'id'> | undefined,
@@ -690,6 +691,33 @@ export const canEditPostOrEvent = (
       (post.data?.type === 'event' &&
         post.data.coOrganizers?.includes(profile.id)))
   );
+
+/**
+ * Primary organizer or a named co-organizer of the event — the single
+ * "is staff on this event" predicate. Organizers are not attendees: they are
+ * never prompted to RSVP and are exempt from the jam's RSVP/capacity gates
+ * (issue #383).
+ */
+export const isEventOrganizer = (
+  profile: Pick<PublicProfile, 'id'> | undefined,
+  post: PublicPost,
+) =>
+  !!(
+    profile &&
+    post.data?.type === 'event' &&
+    (post.profile.id === profile.id ||
+      post.data.coOrganizers?.includes(profile.id))
+  );
+
+/**
+ * May open (start) the event's jam room: a `jam.moderators` member, or the
+ * event's primary organizer / a co-organizer — the latter even when not
+ * listed in `jam.moderators`. Mirrors the server gate in `createJamToken`.
+ */
+export const canStartJam = (
+  profile: Pick<PublicProfile, 'id'> | undefined,
+  post: PublicPost,
+) => canModerateJam(profile, post) || isEventOrganizer(profile, post);
 
 export type JamCapacityJoinBlock =
   | { blocked: false }
@@ -708,7 +736,9 @@ export const getJamCapacityJoinBlock = (
     return { blocked: false };
   }
 
-  if (canModerateJam(profile, post)) {
+  // Organizers (primary or co-) are not attendees: they join unconditionally,
+  // regardless of capacity or their own RSVP (issue #383).
+  if (canModerateJam(profile, post) || isEventOrganizer(profile, post)) {
     return { blocked: false };
   }
 

@@ -9,6 +9,7 @@ import {
   effectiveEventTimes,
   eventRsvpOpen,
   isCapacityEvent,
+  isEventOrganizer,
   isRecurringEvent,
   listRsvpOccurrences,
   occurrenceHasEnded,
@@ -103,7 +104,9 @@ export const useEventRsvp = ({
       ? !seriesHasClaimableOccurrence(post, profile.id)
       : !canClaimYesRsvp(post, profile.id, capacityRecurrenceId));
 
-  const myEvent = post.profile?.id === profile?.id;
+  // Organizers (primary or co-) are not attendees, so the RSVP prompt is
+  // suppressed for them too — issue #383.
+  const myEvent = isEventOrganizer(profile, post);
   const myRsvp = useMemo(
     () =>
       profile

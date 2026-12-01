@@ -19,7 +19,11 @@ const mockCommon = {
   occurrenceEnded: true,
 };
 
-vi.mock('@openpeepshq/common/lib', () => ({
+// Partial mock: spread the real module so a newly exported shared helper
+// (e.g. `isEventOrganizer`) cannot break this suite the way an explicit export
+// list did when the runner's `@openpeepshq/common` link was stale.
+vi.mock('@openpeepshq/common/lib', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@openpeepshq/common/lib')>()),
   canClaimYesRsvp: () => false,
   checkPostCapabilities: () => ({ success: true }),
   defaultRsvpRecurrenceId: () => undefined,
