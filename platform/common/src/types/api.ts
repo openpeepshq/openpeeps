@@ -869,8 +869,11 @@ export const excludeTypesQuerySchema = z
   .optional();
 
 export const offsetInfiniteQueryParamsSchema = z.object({
-  offset: z.coerce.number().optional(),
-  limit: z.coerce.number().optional(),
+  // Feed and search endpoints pass these straight into SQL LIMIT/OFFSET, so
+  // out-of-range values must fail validation here — a negative offset would
+  // otherwise reach Postgres and 500 (issue #2236).
+  offset: z.coerce.number().int().min(0).optional(),
+  limit: z.coerce.number().int().min(1).optional(),
 });
 export type OffsetInfiniteQueryParams =
   | z.infer<typeof offsetInfiniteQueryParamsSchema>
@@ -887,8 +890,9 @@ export const eventRangeQueryParamsSchema = z
   .object({
     from: z.string().datetime({ offset: true }),
     to: z.string().datetime({ offset: true }),
-    offset: z.coerce.number().optional(),
-    limit: z.coerce.number().optional(),
+    // Same SQL LIMIT/OFFSET exposure as the offset feeds (issue #2236).
+    offset: z.coerce.number().int().min(0).optional(),
+    limit: z.coerce.number().int().min(1).optional(),
   })
   .refine(
     (value) =>
