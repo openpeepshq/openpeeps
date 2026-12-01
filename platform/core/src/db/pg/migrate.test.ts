@@ -1,22 +1,29 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { existsSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const execute = vi.fn();
+const transaction = vi.fn();
 const resetPostgresSchemas = vi.fn();
-const migrate = vi.fn();
+
+const sqlFolder = join(dirname(fileURLToPath(import.meta.url)), 'sql');
 
 vi.mock('./client', () => ({
-  pgDb: () => ({ execute }),
+  pgDb: () => ({ execute, transaction }),
   resetPostgresSchemas: (...args: unknown[]) => resetPostgresSchemas(...args),
 }));
 
-vi.mock('drizzle-orm/node-postgres/migrator', () => ({
-  migrate: (...args: unknown[]) => migrate(...args),
-}));
-
 const {
+  applyMigrationsFrom,
   assertSchemaReady,
   getFirstSchemaVersion,
   getLatestSchemaVersion,
@@ -40,6 +47,44 @@ const sqlText = (statement: unknown): string => {
     .join('');
 };
 
+const journalEntries = (): { tag: string; when: number }[] => {
+  const journal = JSON.parse(
+    readFileSync(join(sqlFolder, 'meta', '_journal.json'), 'utf8'),
+  ) as { entries: { tag: string; when: number }[] };
+  return journal.entries;
+};
+
+const hashOf = (tag: string): string =>
+  createHash('sha256')
+    .update(readFileSync(join(sqlFolder, `${tag}.sql`), 'utf8'))
+    .digest('hex');
+
+const executedSql = (): string[] =>
+  execute.mock.calls.map((call) => sqlText(call[0]));
+
+/** Build a journal + sql folder subset containing only the given tags. */
+const buildSubsetFolder = (tags: string[]): string => {
+  const folder = mkdtempSync(join(tmpdir(), 'op-migrate-test-'));
+  mkdirSync(join(folder, 'meta'));
+  const journal = JSON.parse(
+    readFileSync(join(sqlFolder, 'meta', '_journal.json'), 'utf8'),
+  );
+  journal.entries = journal.entries.filter((e: { tag: string }) =>
+    tags.includes(e.tag),
+  );
+  writeFileSync(
+    join(folder, 'meta', '_journal.json'),
+    JSON.stringify(journal, null, 2),
+  );
+  for (const tag of tags) {
+    writeFileSync(
+      join(folder, `${tag}.sql`),
+      readFileSync(join(sqlFolder, `${tag}.sql`), 'utf8'),
+    );
+  }
+  return folder;
+};
+
 describe('schema version helpers', () => {
   it('lists journal tags in order', () => {
     const tags = listSchemaVersions();
@@ -50,18 +95,14 @@ describe('schema version helpers', () => {
   });
 
   it('keeps journal when timestamps strictly increasing', () => {
-    // drizzle-orm migrate() applies a file only when its `when` is greater
-    // than the latest row in drizzle.__drizzle_migrations.created_at.
-    const journalPath = join(
-      dirname(fileURLToPath(import.meta.url)),
-      'sql/meta/_journal.json',
-    );
-    const journal = JSON.parse(readFileSync(journalPath, 'utf8')) as {
-      entries: { tag: string; when: number }[];
-    };
-    for (let i = 1; i < journal.entries.length; i++) {
-      const prev = journal.entries[i - 1]!;
-      const next = journal.entries[i]!;
+    // Journal hygiene: `when` should stay monotonic so tooling that sorts by
+    // it behaves. The migrator itself no longer relies on this — it matches
+    // applied migrations by hash — but a non-monotonic journal was the setup
+    // that made the old timestamp rule skip migrations forever.
+    const journal = journalEntries();
+    for (let i = 1; i < journal.length; i++) {
+      const prev = journal[i - 1]!;
+      const next = journal[i]!;
       expect(
         next.when,
         `${next.tag} when (${next.when}) must be > ${prev.tag} (${prev.when})`,
@@ -76,19 +117,14 @@ describe('schema version helpers', () => {
     // and a future migration could regenerate/drop it. So for every pair of
     // consecutive journal entries that both have a snapshot, the later one's
     // `prevId` must equal the earlier one's `id`.
-    const journal = JSON.parse(
-      readFileSync(
-        join(dirname(fileURLToPath(import.meta.url)), 'sql/meta/_journal.json'),
-        'utf8',
-      ),
+    const all = JSON.parse(
+      readFileSync(join(sqlFolder, 'meta', '_journal.json'), 'utf8'),
     ) as { entries: { idx: number; tag: string }[] };
 
     const snapshotPath = (idx: number) =>
-      join(
-        dirname(fileURLToPath(import.meta.url)),
-        `sql/meta/${String(idx).padStart(4, '0')}_snapshot.json`,
-      );
-    const withSnapshots = journal.entries.filter((e) =>
+      join(sqlFolder, `meta/${String(idx).padStart(4, '0')}_snapshot.json`);
+
+    const withSnapshots = all.entries.filter((e) =>
       existsSync(snapshotPath(e.idx)),
     );
 
@@ -133,11 +169,10 @@ describe('schema version helpers', () => {
   });
 
   it('makes last_activity_at schema changes retry-safe', () => {
-    const sqlPath = join(
-      dirname(fileURLToPath(import.meta.url)),
-      'sql/0012_posts_last_activity_at.sql',
+    const sql = readFileSync(
+      join(sqlFolder, '0012_posts_last_activity_at.sql'),
+      'utf8',
     );
-    const sql = readFileSync(sqlPath, 'utf8');
     expect(sql).toContain('ADD COLUMN IF NOT EXISTS "last_activity_at"');
     expect(sql).toContain(
       'CREATE INDEX IF NOT EXISTS "posts_last_activity_id_idx"',
@@ -145,13 +180,156 @@ describe('schema version helpers', () => {
   });
 
   it('creates the unique directed blocks edge', () => {
-    const sqlPath = join(
-      dirname(fileURLToPath(import.meta.url)),
-      'sql/0013_add_blocks_edge.sql',
+    const sql = readFileSync(
+      join(sqlFolder, '0013_add_blocks_edge.sql'),
+      'utf8',
     );
-    const sql = readFileSync(sqlPath, 'utf8');
     expect(sql).toContain('CREATE TABLE "blocks"');
     expect(sql).toContain('CREATE UNIQUE INDEX "blocks_from_to_unique"');
+  });
+});
+
+describe('applyMigrationsFrom', () => {
+  beforeEach(() => {
+    execute.mockReset();
+    transaction.mockReset();
+    // Run the transaction body against the same execute mock.
+    transaction.mockImplementation(
+      async (fn: (tx: { execute: typeof execute }) => Promise<unknown>) =>
+        fn({ execute }),
+    );
+  });
+
+  it('applies migrations whose journal `when` predates an applied row', async () => {
+    // Regression: the fleet journal had 0022 applied with a created_at newer
+    // than 0019/0020/0021, so drizzle-orm's timestamp rule skipped them
+    // forever while the journal reported "migrations complete". Pending
+    // detection must be by hash, not by `when` vs. the latest created_at.
+    execute.mockImplementation(async (statement: unknown) => {
+      const text = sqlText(statement);
+      if (text.includes('SELECT hash FROM')) {
+        // Simulate a DB whose newest applied row is 0022 (newer when than
+        // 0019/0020/0021, exactly the fleet state before the repair).
+        return { rows: [{ hash: hashOf('0022_add_article_slug_indexes') }] };
+      }
+      return { rows: [] };
+    });
+
+    await applyMigrationsFrom(
+      buildSubsetFolder([
+        '0019_posts_published_at',
+        '0020_add_audit_logs',
+        '0021_jam_occurrence_recurrence_id',
+        '0022_add_article_slug_indexes',
+      ]),
+    );
+
+    const all = executedSql().join('\n');
+    // The previously-skipped migrations must have been applied.
+    expect(all).toContain('"published_at"'); // 0019
+    expect(all).toContain('"audit_logs"'); // 0020
+    expect(all).toContain('"recurrence_id"'); // 0021
+    // The already-applied 0022 must NOT be re-run.
+    expect(all).not.toContain(hashOf('0022_add_article_slug_indexes'));
+    // A journal row must be recorded for each applied migration.
+    expect(all).toContain(hashOf('0019_posts_published_at'));
+    expect(all).toContain(hashOf('0020_add_audit_logs'));
+    expect(all).toContain(hashOf('0021_jam_occurrence_recurrence_id'));
+  });
+
+  it('is a no-op when every migration is already applied', async () => {
+    const folder = buildSubsetFolder([
+      '0019_posts_published_at',
+      '0022_add_article_slug_indexes',
+    ]);
+    const allHashes = journalEntries()
+      .filter((e) =>
+        ['0019_posts_published_at', '0022_add_article_slug_indexes'].includes(
+          e.tag,
+        ),
+      )
+      .map((e) => hashOf(e.tag));
+    execute.mockImplementation(async (statement: unknown) => {
+      const text = sqlText(statement);
+      if (text.includes('SELECT hash FROM')) {
+        return { rows: allHashes.map((hash) => ({ hash })) };
+      }
+      return { rows: [] };
+    });
+
+    await applyMigrationsFrom(folder);
+
+    expect(transaction).not.toHaveBeenCalled();
+    const all = executedSql().join('\n');
+    expect(all).not.toContain('INSERT INTO "drizzle"."__drizzle_migrations"');
+  });
+
+  it('applies a fresh DB migration-by-migration, each in its own transaction', async () => {
+    const tags = ['0019_posts_published_at', '0022_add_article_slug_indexes'];
+    execute.mockImplementation(async () => ({ rows: [] }));
+
+    await applyMigrationsFrom(buildSubsetFolder(tags));
+
+    expect(transaction).toHaveBeenCalledTimes(tags.length);
+    const inserts = executedSql().filter((s) =>
+      s.includes('INSERT INTO "drizzle"."__drizzle_migrations"'),
+    );
+    expect(inserts.length).toBe(tags.length);
+    for (const tag of tags) {
+      expect(inserts.some((s) => s.includes(hashOf(tag)))).toBe(true);
+    }
+  });
+
+  it('resumes after a mid-run failure, re-applying only the remaining migrations', async () => {
+    const tags = [
+      '0019_posts_published_at',
+      '0020_add_audit_logs',
+      '0022_add_article_slug_indexes',
+    ];
+    const hashes = tags.map(hashOf);
+    const folder = buildSubsetFolder(tags);
+    // Stateful journal: hash rows accumulate as each migration's INSERT runs,
+    // so a re-run sees exactly what the crashed run committed.
+    const applied: string[] = [];
+    const statefulExecute = async (statement: unknown) => {
+      const text = sqlText(statement);
+      if (text.includes('SELECT hash FROM')) {
+        return { rows: applied.map((hash) => ({ hash })) };
+      }
+      if (text.includes('INSERT INTO "drizzle"."__drizzle_migrations"')) {
+        applied.push(hashes.find((hash) => text.includes(hash))!);
+      }
+      return { rows: [] };
+    };
+
+    // First run: 0019/0020 commit, then the run fails inside 0022's
+    // transaction (its journal row is rolled back with the statements).
+    execute.mockImplementation(async (statement: unknown) => {
+      const text = sqlText(statement);
+      if (text.includes('posts_slug_profile_unique')) {
+        throw new Error('simulated crash');
+      }
+      return statefulExecute(statement);
+    });
+    await expect(applyMigrationsFrom(folder)).rejects.toThrow(
+      'simulated crash',
+    );
+    expect(applied).toEqual([hashes[0], hashes[1]]);
+
+    // Second run: only 0022 is pending, and neither 0019 nor 0020 may re-run.
+    let secondRunSql = '';
+    execute.mockImplementation(async (statement: unknown) => {
+      const text = sqlText(statement);
+      if (text.includes('"published_at"') || text.includes('"audit_logs"')) {
+        throw new Error('already-applied migration was re-run');
+      }
+      secondRunSql += text;
+      return statefulExecute(statement);
+    });
+    await applyMigrationsFrom(folder);
+
+    expect(applied).toEqual(hashes);
+    expect(secondRunSql).toContain('posts_slug_profile_unique');
   });
 });
 
@@ -159,7 +337,7 @@ describe('assertSchemaReady', () => {
   beforeEach(() => {
     execute.mockReset();
     resetPostgresSchemas.mockReset();
-    migrate.mockReset();
+    transaction.mockReset();
   });
 
   it('passes when every app table exists', async () => {
@@ -197,12 +375,14 @@ describe('runMigrations', () => {
   beforeEach(() => {
     execute.mockReset();
     resetPostgresSchemas.mockReset().mockResolvedValue(undefined);
-    migrate.mockReset().mockResolvedValue(undefined);
+    transaction.mockReset();
+    transaction.mockImplementation(
+      async (fn: (tx: { execute: typeof execute }) => Promise<unknown>) =>
+        fn({ execute }),
+    );
   });
 
   it('refuses DROP SCHEMA heal when application data exists', async () => {
-    migrate.mockResolvedValue(undefined);
-
     execute.mockImplementation(async (statement: unknown) => {
       const text = sqlText(statement);
       if (text.includes('to_regclass')) {
@@ -227,9 +407,6 @@ describe('runMigrations', () => {
 
   it('heals empty incomplete schema by resetting', async () => {
     let healed = false;
-    migrate.mockImplementation(async () => {
-      // First apply leaves tables missing; remigrate after reset succeeds.
-    });
 
     execute.mockImplementation(async (statement: unknown) => {
       const text = sqlText(statement);
@@ -255,13 +432,14 @@ describe('runMigrations', () => {
   });
 
   it('continues when duplicate_column fires but app tables exist', async () => {
-    migrate.mockRejectedValue(
-      Object.assign(new Error('column already exists'), {
-        cause: { code: '42701' },
-      }),
-    );
     execute.mockImplementation(async (statement: unknown) => {
       const text = sqlText(statement);
+      // Simulate the migrate applied-hash read hitting a schema conflict.
+      if (text.includes('SELECT hash FROM')) {
+        throw Object.assign(new Error('column already exists'), {
+          cause: { code: '42701' },
+        });
+      }
       if (text.includes('to_regclass')) {
         const table = /public\.(\w+)/.exec(text)?.[1] ?? 'unknown';
         return { rows: [{ regclass: `public.${table}` }] };

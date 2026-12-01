@@ -1,10 +1,10 @@
+import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, readFileSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getTableName, sql, type Table } from 'drizzle-orm';
-import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { logger } from '../../log';
 import { pgDb, resetPostgresSchemas } from './client';
 import { getTableForCollection } from './map/registry';
@@ -115,12 +115,12 @@ const buildMigrationsFolderUpTo = async (tag: string): Promise<string> => {
   return folder;
 };
 
-/** Apply Drizzle migrations only through `tag` (inclusive). */
+/** Apply migrations only through `tag` (inclusive). */
 export const migrateToSchemaVersion = async (tag: string) => {
   const folder = await buildMigrationsFolderUpTo(tag);
   try {
     await ensurePublicSchema();
-    await migrate(pgDb(), { migrationsFolder: folder });
+    await applyMigrationsFrom(folder);
   } finally {
     await rm(folder, { recursive: true, force: true });
   }
@@ -198,9 +198,91 @@ const isSchemaConflictError = (err: unknown): boolean => {
   });
 };
 
+/**
+ * Pending migrations: the folder's own journal entries (may be a subset, as
+ * with restore/`migrateToSchemaVersion`), file content split on
+ * `--> statement-breakpoint`, each segment executed as one pg query (same as
+ * drizzle-orm).
+ */
+const readPendingMigrations = (
+  folder: string,
+): { tag: string; when: number; statements: string[]; hash: string }[] => {
+  const journal = JSON.parse(
+    readFileSync(join(folder, 'meta', '_journal.json'), 'utf8'),
+  ) as MigrationJournal;
+  return journal.entries.map((entry) => {
+    const raw = readFileSync(join(folder, `${entry.tag}.sql`), 'utf8');
+    return {
+      tag: entry.tag,
+      when: entry.when,
+      statements: raw
+        .split('--> statement-breakpoint')
+        .map((segment) => segment.trim())
+        .filter((segment) => segment.replace(/^--.*$/gm, '').trim().length > 0),
+      hash: createHash('sha256').update(raw).digest('hex'),
+    };
+  });
+};
+
+/**
+ * Apply pending schema migrations by their recorded sha256 hash.
+ *
+ * Hash-based instead of drizzle-orm's migrator, which only runs a migration
+ * when its journal `when` is newer than the newest row in
+ * `drizzle.__drizzle_migrations.created_at`. A migration committed with a
+ * `when` older than what the database already applied (the journal was
+ * reordered after other migrations shipped) is skipped forever by that rule
+ * — this is how 0019/0020/0021 were silently dropped on every upgraded
+ * instance while the journal still reported "migrations complete". Hashes
+ * match what drizzle-orm itself records, so databases migrated by the old
+ * migrator continue seamlessly.
+ *
+ * Each migration (statements + journal row) runs in one transaction so a
+ * failure mid-file leaves no half-applied state.
+ */
+export const applyMigrationsFrom = async (folder: string) => {
+  const db = pgDb();
+  await db.execute(sql.raw('CREATE SCHEMA IF NOT EXISTS "drizzle"'));
+  await db.execute(
+    sql.raw(
+      'CREATE TABLE IF NOT EXISTS "drizzle"."__drizzle_migrations" (id SERIAL PRIMARY KEY, hash text NOT NULL, created_at bigint)',
+    ),
+  );
+  const applied = new Set<string>(
+    (
+      await db.execute(
+        sql.raw('SELECT hash FROM "drizzle"."__drizzle_migrations"'),
+      )
+    ).rows.map((row) => row.hash as string),
+  );
+
+  const pending = readPendingMigrations(folder).filter(
+    (migration) => !applied.has(migration.hash),
+  );
+  for (const migration of pending) {
+    await db.transaction(async (tx) => {
+      for (const statement of migration.statements) {
+        await tx.execute(sql.raw(statement));
+      }
+      await tx.execute(
+        sql.raw(
+          `INSERT INTO "drizzle"."__drizzle_migrations" (hash, created_at) VALUES ('${migration.hash}', ${migration.when})`,
+        ),
+      );
+    });
+    log.info('Applied schema migration %s', migration.tag);
+  }
+
+  if (pending.length > 0) {
+    log.info('Postgres schema at %s', pending[pending.length - 1]!.tag);
+  } else {
+    log.debug('No pending schema migrations');
+  }
+};
+
 const applyMigrations = async () => {
   await ensurePublicSchema();
-  await migrate(pgDb(), { migrationsFolder });
+  await applyMigrationsFrom(migrationsFolder);
 };
 
 const postgresHasAppData = async (): Promise<boolean> => {
