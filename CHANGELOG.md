@@ -5,6 +5,9 @@ Changelog for OpenPeeps
 
 ### Features
 
+- **auth**: OpenPeeps as OIDC identity provider
+- **markdown**: allow layout HTML in posts, sanitize Node/email HTML, declare AP source
+- **events**: invite profiles as co-organizers
 - **posts**: convert article slug support from plugin to core
 - **errors**: shared localized API error mapper for auth flows
 - **analytics**: track profile views
@@ -62,6 +65,12 @@ Changelog for OpenPeeps
 
 ### Bug Fixes
 
+- **react**: keep react-ui out of the React Native entry graph
+- **react**: retire window.alert/confirm on web, use toast/in-app dialog
+- **jams**: don't fail recording start when post-start steps fail
+- **fetch-client**: omit undefined query params instead of sending "undefined"
+- **react**: center the avatar disc as a block-level flex (issue #1666)
+- **rn**: route jam lobby mic-probe fallback through apiErrorMessage
 - **rn**: show server-specific messages in RN error toasts via apiErrorMessage
 - **rn-components**: keep attendee count clear of participant avatars on the Live Jams card
 - **rn-components**: use a fresh LiveKit Room per jam join
@@ -183,6 +192,7 @@ Changelog for OpenPeeps
 
 ### Refactoring
 
+- **rn-components**: migrate voice-note audio from audio-recorder-player to nitro-sound
 - **i18n**: consolidate same-feature duplicate keys with divergent hierarchies (pass 3)
 - **participant**: replace parseParticipantMetadata with participantTileProfile for improved profile handling
 
