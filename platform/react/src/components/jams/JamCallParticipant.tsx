@@ -216,6 +216,7 @@ function JamParticipantOverlay({
 
   useEffect(() => {
     if (handUp) {
+      // Best-effort click sound — a blocked/failed play must never break the tile.
       void handRaiseSound.current?.play().catch(() => {});
     }
   }, [handUp]);

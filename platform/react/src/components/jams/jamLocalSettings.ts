@@ -40,6 +40,7 @@ const read = (): JamLocalSettings => {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     value = raw ? { ...defaults, ...JSON.parse(raw) } : defaults;
   } catch {
+    // localStorage unavailable or the stored value is corrupt — defaults are the safe fallback.
     value = defaults;
   }
   cache = value;

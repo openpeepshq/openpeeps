@@ -62,6 +62,9 @@ export default [
         'error',
         { allowShortCircuit: true, allowTernary: true },
       ],
+      // A deliberate swallow must say *why* in a comment (see
+      // scripts/audit-ui-silent-catches.mjs); a bare `catch {}` hides failures.
+      'no-empty': ['error', { allowEmptyCatch: false }],
       'no-console': "warn",
       'react-hooks/rules-of-hooks': "warn",
       'no-restricted-imports': ["error",{"patterns":[{"regex":"^@openpeepshq/[^/]+/[^/]+/.+","message":"Import from @openpeepshq/<pkg> or @openpeepshq/<pkg>/<segment> only (at most one subpath)."}]}],

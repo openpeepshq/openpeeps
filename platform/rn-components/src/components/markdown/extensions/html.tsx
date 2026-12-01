@@ -58,6 +58,8 @@ const renderHtmlContent = (
           try {
             embedOrigin = new URL(src).origin;
           } catch {
+            // Malformed iframe src — origin unknown, so in-frame interception
+            // is disabled; the link below still opens it in the browser.
             embedOrigin = undefined;
           }
           return (

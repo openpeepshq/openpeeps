@@ -105,6 +105,7 @@ export const installLateAudioDrop = (
             }
             forward();
           } catch {
+            // Deliver the frame on any timing-calibration failure — dropping would stall the call.
             forward();
           }
         },

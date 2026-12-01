@@ -27,6 +27,7 @@ export const useProfileView = (
 
     const timer = setTimeout(() => {
       firedFor.current = profileId;
+      // Fire-and-forget analytics ping — a lost "seen" must not affect viewing.
       void client.profiles.seen({ profileIds: [profileId] }).catch(() => {});
     }, PROFILE_VIEW_DELAY_MS);
 

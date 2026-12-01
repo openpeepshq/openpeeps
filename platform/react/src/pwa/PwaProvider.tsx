@@ -39,6 +39,7 @@ export function PwaProvider({
   try {
     navigate = useNavigate();
   } catch {
+    // No router above us (e.g. the app is embedded) — navigation features stay disabled.
     navigate = undefined;
   }
   const queryClient = useQueryClient();

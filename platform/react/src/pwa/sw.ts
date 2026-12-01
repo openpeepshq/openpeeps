@@ -170,7 +170,7 @@ self.addEventListener('notificationclick', (event) => {
                   url: routerPath,
                 });
               } catch {
-                // ignore
+                // The client may be mid-load or already gone — fall back to navigate/focus below.
               }
               if (client.url !== absoluteUrl && 'navigate' in client) {
                 const c = await (client as WindowClient)
@@ -180,7 +180,7 @@ self.addEventListener('notificationclick', (event) => {
               }
               return client.focus();
             } catch {
-              // try next candidate
+              // This candidate is gone or unreachable — the loop moves on to the next one.
             }
           }
         }
@@ -206,12 +206,12 @@ self.addEventListener('notificationclick', (event) => {
                   url: routerPath,
                 });
               } catch {
-                // ignore
+                // The client may have disappeared mid-handshake — focus is best-effort.
               }
               try {
                 await c.focus();
               } catch {
-                // ignore
+                // Focus is best-effort — the deep link already reached the client.
               }
               return;
             }

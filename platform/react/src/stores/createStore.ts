@@ -67,7 +67,7 @@ export function persistedStore<T>(
       try {
         if (typeof localStorage !== 'undefined') localStorage.removeItem(key);
       } catch {
-        // ignore
+        // localStorage may be unavailable — the in-memory reset below still applies.
       }
       store.set(initial);
     },

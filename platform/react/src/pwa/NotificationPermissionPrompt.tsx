@@ -79,7 +79,7 @@ export function NotificationPermissionPrompt({
             try {
               window.localStorage.setItem(storageKey, '1');
             } catch {
-              /* ignore */
+              // localStorage may be unavailable — the prompt still dismisses for this session.
             }
             setDismissed(true);
           }}

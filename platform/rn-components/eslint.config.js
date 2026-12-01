@@ -62,6 +62,9 @@ export default [
         'error',
         { allowShortCircuit: true, allowTernary: true },
       ],
+      // A deliberate swallow must say *why* in a comment (see
+      // scripts/audit-ui-silent-catches.mjs); a bare `catch {}` hides failures.
+      'no-empty': ['error', { allowEmptyCatch: false }],
       'react-hooks/rules-of-hooks': "warn",
       // React Native code resolves modules/assets with `require()` at runtime and
       // pairs a `const` with a same-named `interface` (TS declaration spaces); the

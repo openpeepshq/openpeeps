@@ -75,6 +75,7 @@ export function NotificationsList({
       }));
       await syncAppBadgeCount(0);
     } catch {
+      // Re-arm the seen marker so the next action retries; the badge is best-effort.
       markedSeenRef.current = false;
     }
   }, [markAllNotificationsAsSeen, queryClient, statsQueryKey]);
