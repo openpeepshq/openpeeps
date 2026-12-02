@@ -106,10 +106,14 @@ jest.mock('react-native-nitro-sound', () => {
 });
 
 jest.mock('../common', () => ({
-  BaseSheet: (props: { children?: unknown; onDismiss?: () => void }) =>
+  BaseSheet: (props: {
+    children?: unknown;
+    onDismiss?: () => void;
+    stackBehavior?: string;
+  }) =>
     React.createElement(
       'BaseSheet',
-      { onDismiss: props.onDismiss },
+      { onDismiss: props.onDismiss, stackBehavior: props.stackBehavior },
       props.children
     ),
   SheetFooter: (props: {
@@ -171,6 +175,9 @@ const findButtons = (tree: ReturnType<typeof ReactTestRenderer.create>) =>
 
 const findConfirm = (tree: ReturnType<typeof ReactTestRenderer.create>) =>
   tree.root.findAll((n) => n.type === 'ConfirmButton')[0];
+
+const findBaseSheet = (tree: ReturnType<typeof ReactTestRenderer.create>) =>
+  tree.root.findAll((n) => n.type === 'BaseSheet')[0];
 
 describe('RecordAudioSheet 90s cap', () => {
   beforeEach(() => {
@@ -703,5 +710,20 @@ describe('RecordAudioSheet 90s cap', () => {
       await flush();
     });
     expect(rec.removePlaybackEndListener).toHaveBeenCalledTimes(3);
+  });
+
+  it('presents as a nested "push" modal over the picker, not the default "switch"', async () => {
+    // The record sheet is only opened from inside the AudioPickerSheet's
+    // MicIcon while that sheet is already presented — a nested modal. @gorhom's
+    // default stack behavior ("switch") minimizes the still-animating parent
+    // and restores it on present; that minimize/restore cycle drops the
+    // freshly-presented sheet, so it pops up and dismisses ~1s later (the
+    // reported regression). "push" — the pattern the other nested-present
+    // sheets (ProfileSelector, FullEvent) use — keeps the picker mounted
+    // beneath instead. Pinning the prop here is the regression guard: a revert
+    // to the default would fail this assertion before anyone taps the mic.
+    const onComplete = jest.fn();
+    const tree = await ReactTestRenderer.act(async () => render(onComplete));
+    expect(findBaseSheet(tree).props.stackBehavior).toBe('push');
   });
 });
