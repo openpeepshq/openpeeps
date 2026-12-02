@@ -133,12 +133,15 @@ overrides:
   # joi: 6 advisories (patched >=17.13.9), consumers RN CLI config/types and
   # @hookform/resolvers (^17.2.1).
   "joi@<18": "17.13.9"
-  # ws: DoS family (4 advisories, patched >=6.2.4, >=7.5.11, >=8.21.0).
-  # Consumers: @react-native-community/cli-server-api (6.x), metro/RN
-  # dev-middleware/react-devtools-core (7.x), jsdom (8.x).
-  "ws@<7": "6.2.4"
-  "ws@>=7 <8": "7.5.11"
-  "ws@>=8": "8.21.0"
+  # ws: DoS family. The previous pins (6.2.4/7.5.11/8.21.0) are themselves
+  # vulnerable to GHSA-37g9-w4hg-h9qr (memory exhaustion via unbounded
+  # automatic pong responses, patched >=6.2.7, >=7.5.14, >=8.23.0). Bump each
+  # pin to the patched version — all in-range for their consumers:
+  # @react-native-community/cli-server-api (6.x, ^6.2.0), metro/RN
+  # dev-middleware/react-devtools-core (7.x, ^7.5.0), jsdom (8.x, ^8.18.0).
+  "ws@<7": "6.2.7"
+  "ws@>=7 <8": "7.5.14"
+  "ws@>=8": "8.23.0"
   # qs: 6 advisories (patched >=6.16.1). Consumers: stripe@18.4.0 (^6.11.0),
   # express@5.2.1 / body-parser@2.2.2 (^6.14.0+).
   "qs@<7": "6.16.1"
