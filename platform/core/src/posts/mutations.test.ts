@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as eventCollaborators from './eventCollaborators';
 import { defaultRoles } from '@openpeepshq/common';
 import type {
+  DbPost,
   PostData,
   PostDataUnion,
   PostWithMeta,
@@ -16,6 +17,7 @@ import * as activity from './activity';
 import * as helpers from './helpers';
 import * as eventOccurrences from './eventOccurrences';
 import * as pollEndJobs from './pollEndJobs';
+import * as oneToOneAudience from './oneToOneAudience';
 import {
   createPost,
   publishPost,
@@ -47,6 +49,9 @@ vi.mock('./pollEndJobs', () => ({
 // machinery.
 vi.mock('./eventCollaborators', () => ({
   validateEventCoOrganizers: vi.fn(),
+}));
+vi.mock('./oneToOneAudience', () => ({
+  resolveOneToOneAudience: vi.fn(),
 }));
 
 const PARENT_ID = '01970000-0000-7000-8000-000000000001';
@@ -1096,5 +1101,90 @@ describe('vote draft guard', () => {
     });
     expect(entryConnector).not.toHaveBeenCalled();
     expect(emit).not.toHaveBeenCalled();
+  });
+});
+
+describe('createPost 1:1 direct audience normalization', () => {
+  // The reply target as `postsMapping.find` returns it: a direct post whose
+  // audience holds the other participant only — the one-sided shape the
+  // composers produced before the author-in-audience fix.
+  const dmParent = {
+    id: PARENT_ID,
+    visibility: 'direct',
+    audience: [{ id: 'dm-partner' }],
+    publishedAt: '2026-01-01T00:00:00.000Z',
+  } as unknown as DbPost;
+
+  // `resolveOneToOneAudience` is a module-level `vi.fn()`, so it is NOT
+  // reset by `vi.restoreAllMocks()` (that only restores `vi.spyOn` spies) —
+  // clear it explicitly so its resolution cannot leak across tests.
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.mocked(oneToOneAudience.resolveOneToOneAudience).mockReset();
+  });
+
+  it('links the invariant-resolved audience for a direct reply', async () => {
+    mockDependencies();
+    vi.spyOn(postsMapping, 'find').mockResolvedValue(dmParent as never);
+    vi.mocked(oneToOneAudience.resolveOneToOneAudience).mockResolvedValueOnce([
+      profile,
+      { id: 'dm-partner' },
+    ] as unknown as Profile[]);
+    const create = vi.fn().mockResolvedValue(reply);
+    vi.spyOn(postsMapping, 'removeDefaultFilter').mockReturnValue({
+      create,
+    } as never);
+    const audienceConnector = vi
+      .spyOn(helpers, 'audienceConnector')
+      .mockResolvedValue({} as never);
+
+    await createPost(
+      note,
+      profile,
+      {
+        type: 'note',
+        visibility: 'direct',
+        creatorId: 'creator-1',
+      } as unknown as PostData,
+      {
+        inReplyToId: PARENT_ID,
+        audience: [{ id: 'dm-partner' }] as unknown as Profile[],
+      },
+    );
+
+    // The invariant is asked about exactly the edge that will be linked:
+    // the one-sided input audience plus the reply target.
+    expect(oneToOneAudience.resolveOneToOneAudience).toHaveBeenCalledWith(
+      {},
+      {
+        creator: profile,
+        baseAudience: [{ id: 'dm-partner' }] as unknown as Profile[],
+        inReplyToId: PARENT_ID,
+        repliedToPost: dmParent,
+        content: 'hi',
+      },
+    );
+    // Both participants get the edge — the resolved audience, not the
+    // one-sided input.
+    expect(audienceConnector).toHaveBeenCalledTimes(2);
+    expect(audienceConnector).toHaveBeenCalledWith({}, reply, profile);
+    expect(audienceConnector).toHaveBeenCalledWith({}, reply, {
+      id: 'dm-partner',
+    });
+  });
+
+  it('does not run the invariant for a non-direct reply', async () => {
+    mockDependencies();
+    vi.spyOn(postsMapping, 'find').mockResolvedValue(parent as never);
+    const create = vi.fn().mockResolvedValue(reply);
+    vi.spyOn(postsMapping, 'removeDefaultFilter').mockReturnValue({
+      create,
+    } as never);
+
+    await createPost(note, profile, localNotePostData(), {
+      inReplyToId: PARENT_ID,
+    });
+
+    expect(oneToOneAudience.resolveOneToOneAudience).not.toHaveBeenCalled();
   });
 });

@@ -23,6 +23,7 @@ export {
 } from './conversationQueries';
 export * from './helpers';
 export { bumpConversationActivity, findReplyRootId } from './activity';
+export { resolveOneToOneAudience } from './oneToOneAudience';
 export { registerRsvpConfirmationEmail } from './rsvpConfirmationEmail';
 export { exportEventRsvpsCsv } from './rsvpExport';
 export {

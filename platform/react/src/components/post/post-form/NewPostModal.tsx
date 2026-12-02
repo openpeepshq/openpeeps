@@ -40,6 +40,7 @@ import {
   defaultNewQuestion,
   useNewPostStores,
 } from '../../../stores/newPosts';
+import { withAuthorInAudience } from '../../../lib/audienceSetting';
 import { apiErrorMessage } from '../../../lib/apiErrorMessage';
 import { useComposeAttachments } from './ComposeAttachments';
 import { ComposePreviewLinks } from './ComposePreviewLinks';
@@ -280,7 +281,10 @@ export function NewPostModal({
           ...defaultNewQuestion(serverInfo.publicContent),
           visibility: group ? 'group' : visibility,
           groupId: targetGroupId,
-          audience: visibility === 'direct' ? audience : undefined,
+          audience:
+            visibility === 'direct'
+              ? withAuthorInAudience(audience, me)
+              : undefined,
           data: {
             type: 'question',
             content: trimmedContent,
@@ -300,7 +304,10 @@ export function NewPostModal({
           ...defaultNewNote(serverInfo.publicContent),
           visibility: group ? 'group' : visibility,
           groupId: targetGroupId,
-          audience: visibility === 'direct' ? audience : undefined,
+          audience:
+            visibility === 'direct'
+              ? withAuthorInAudience(audience, me)
+              : undefined,
           data: {
             type: 'note',
             content: trimmedContent,

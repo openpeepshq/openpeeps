@@ -17,6 +17,7 @@ import {
   toNote,
   toQuestion,
   useOpenpeeps,
+  withAuthorInAudience,
 } from '@openpeepshq/react';
 import {
   AudioPickerSheet,
@@ -158,7 +159,17 @@ export const NewPost = ({ route, navigation }: PostProps) => {
       setIsPosting(true);
 
       await handleGroupJoinIfNeeded();
-      const response = await createPost(postData as PostCreationData);
+      const finalPostData: PostCreationData =
+        postData.visibility === 'direct'
+          ? {
+              ...postData,
+              audience: withAuthorInAudience(
+                postData.audience ?? [],
+                currentProfile
+              ),
+            }
+          : postData;
+      const response = await createPost(finalPostData);
       if (notify && showNotify && response?.id) {
         await announcePost({ id: response.id });
       }

@@ -36,6 +36,7 @@ import {
 } from './helpers';
 import { postsMapping, repostRelation } from './mapping';
 import { validateEventCoOrganizers } from './eventCollaborators';
+import { resolveOneToOneAudience } from './oneToOneAudience';
 import { bumpConversationActivity } from './activity';
 import { findGroup } from '../groups/finders';
 import {
@@ -188,9 +189,22 @@ export const createPost = async (
   // The audience edge that will be linked below (a reply inherits the
   // parent's audience when it carries none of its own) — computed here so
   // the co-organizer validation below checks against exactly that set.
-  const audienceToLink = relations.audience?.length
+  const inheritedAudience = relations.audience?.length
     ? relations.audience
     : repliedToPost?.audience;
+  // 1:1 direct posts must reach both participants — one-sided edges hide the
+  // post from one side and make replies read as phantom leaves (see
+  // resolveOneToOneAudience; leave notes are exempt).
+  const audienceToLink =
+    postData.visibility === 'direct'
+      ? await resolveOneToOneAudience(db, {
+          creator: profile,
+          baseAudience: inheritedAudience,
+          inReplyToId: relations.inReplyToId,
+          repliedToPost: repliedToPost ?? null,
+          content: data.content ?? '',
+        })
+      : inheritedAudience;
   if (data.type === 'event') {
     // Co-organizer ids are a grant of power: validate them (local + can see
     // the event) before the post is written. For direct events the audience

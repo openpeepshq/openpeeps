@@ -14,16 +14,24 @@ export const applyAudienceSetting = <T extends PostCreationData>(
   me: PublicProfile | null | undefined,
 ): T => {
   const audience = settings.audience ?? undefined;
-  const includesMe = audience?.some((p) => p.id === me?.id);
   return {
     ...postData,
     visibility: settings.visibility,
     groupId: settings.groupId ?? undefined,
     audience:
       settings.visibility === 'direct'
-        ? includesMe
-          ? audience
-          : [...(audience ?? []), ...(me ? [me] : [])]
+        ? withAuthorInAudience(audience ?? [], me)
         : undefined,
   };
 };
+
+/**
+ * Ensure the author is in a direct post's audience. Composer pickers ban the
+ * author from selection, but a stored audience without the author makes the
+ * post unreadable by its author and renders as "left the conversation" in DMs.
+ */
+export const withAuthorInAudience = (
+  audience: PublicProfile[],
+  me: PublicProfile | null | undefined,
+): PublicProfile[] =>
+  me && !audience.some((p) => p.id === me.id) ? [...audience, me] : audience;
