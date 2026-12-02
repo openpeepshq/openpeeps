@@ -103,6 +103,17 @@ overrides:
   "minimatch@>=7": "11.0.9"
   # fast-uri: 10 advisories (patched >=3.1.9), only consumer ajv@8.20.0 (^3.0.1).
   "fast-uri@<4": "3.1.9"
+  # cross-spawn: GHSA-ghv9-86vm-4v8m (critical, Windows command injection when
+  # spawning .bat/.cmd batch files), vulnerable >=7.0.0 <7.1.0, patched in the
+  # 7.1.x line. The tree resolved 7.0.6 — the vulnerable pin — through every
+  # consumer's caret range: eslint ^7.0.6, execa@4/5/8, patch-package,
+  # @react-native/debugger-shell, react-native-builder-bob. 7.1.2 (published
+  # 2026-11-29, clearing the 24h minimumReleaseAge gate) is in-range for all of
+  # them, so a single tree-wide override reaches every leg without bumping
+  # eslint (the issue's "wait for an eslint release" blocker is moot — the
+  # existing ^7.0.6 already admits 7.1.x). Cross-spawn is dev-only lint/build
+  # tooling (eslint, patch-package, RN builder); it never ships at runtime.
+  cross-spawn: "7.1.2"
   # hono: 10 advisories (patched >=4.13.16), consumers @modelcontextprotocol/node
   # (^4.11.4) and @hono/node-server (^4).
   "hono@<5": "4.13.18"
