@@ -59,25 +59,26 @@ function MobileFooter() {
  */
 export function RootLayout({ children, sideBar }: RootLayoutProps) {
   return (
-    <div className="flex h-full w-full flex-col overflow-x-clip">
-      <div className="min-w-0 flex-grow">
-        <div className="flex min-h-full w-full flex-col overflow-y-auto overflow-x-clip">
-          <div className="mx-auto h-1 w-full min-w-0 flex-grow md:max-w-[950px]">
-            <div className="flex w-full min-w-0 flex-col md:flex-row">
-              {/* Stretch the rail to the main column so it continues past
-                  the viewport. Keep the nav viewport-tall and sticky.
-                  overflow-x: clip (not hidden) so Firefox still honors sticky. */}
-              <aside className="bg-background w-70 hidden shrink-0 border-r md:flex md:min-h-dvh">
-                <div className="w-full md:sticky md:top-0 md:h-screen">
+    <div className="flex h-dvh w-full flex-col overflow-hidden">
+      <div className="flex min-h-0 min-w-0 flex-grow flex-col">
+        <div className="flex min-h-0 w-full flex-grow flex-col overflow-hidden">
+          <div className="mx-auto flex min-h-0 w-full min-w-0 flex-grow flex-col md:max-w-[950px]">
+            <div className="flex min-h-0 w-full min-w-0 flex-grow flex-col md:flex-row">
+              {/* The row is exactly the shell's height and never scrolls, so the
+                  rail anchors by stretching (no sticky needed) and only <main>
+                  scrolls. overflow-x: clip (not hidden) so Firefox still
+                  honors sticky for any nested sticky children. */}
+              <aside className="bg-background w-70 hidden shrink-0 border-r md:flex">
+                <div className="h-full w-full">
                   <SideBar
                     mainMenu={sideBar?.mainMenu?.()}
                     profileMenu={sideBar?.profileMenu?.()}
                   />
                 </div>
               </aside>
-              <div className="bg-background flex min-h-dvh min-w-0 flex-1 flex-col border-r">
+              <div className="bg-background flex min-h-0 min-w-0 flex-1 flex-col border-r">
                 <HeaderMobile sideBar={sideBar} />
-                <main className="flex min-h-0 min-w-0 flex-1 flex-col">
+                <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
                   <ContentHeader />
                   <Breadcrumbs />
                   <Infos />

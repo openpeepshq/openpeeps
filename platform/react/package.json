@@ -1,6 +1,6 @@
 {
   "name": "@openpeepshq/react",
-  "version": "0.53.0",
+  "version": "0.53.1",
   "license": "MIT",
   "type": "module",
   "main": "./dist/index.js",
