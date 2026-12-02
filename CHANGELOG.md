@@ -5,6 +5,8 @@ Changelog for OpenPeeps
 
 ### Features
 
+- **i18n**: localize front-end Zod field validation messages (2·E)
+- **markdown**: default the composer to the rich editor, drop the mode switch
 - **auth**: OpenPeeps as OIDC identity provider
 - **markdown**: allow layout HTML in posts, sanitize Node/email HTML, declare AP source
 - **events**: invite profiles as co-organizers
@@ -65,6 +67,9 @@ Changelog for OpenPeeps
 
 ### Bug Fixes
 
+- **events**: let co-organizers edit event details and manage the event menu
+- **migrations**: apply pending schema migrations by hash, not journal timestamp
+- **errors**: migrate web API error call sites to the shared mapper
 - **react**: keep react-ui out of the React Native entry graph
 - **react**: retire window.alert/confirm on web, use toast/in-app dialog
 - **jams**: don't fail recording start when post-start steps fail
@@ -216,10 +221,13 @@ Changelog for OpenPeeps
 
 ### CI/CD
 
+- **arm64**: skip the arm64 bake on same-commit re-runs when :SHA-arm64 exists
+- **publish**: run the npm drift guard pre-merge in merge-gate
 - **docker**: build arm64 app images on release refs and assemble multi-arch tags
 
 ### Chores
 
+- **ui**: document silent catch swallows and add a no-empty guard
 - **core**: replace fluent-ffmpeg with an explicit spawn wrapper
 - **deps**: drop deprecated unused text-encoding from rn-components
 - **deps**: bump bcrypt to 6.0.0 and remove the tree-wide tar override
