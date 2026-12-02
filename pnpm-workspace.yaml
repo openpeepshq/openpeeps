@@ -20,11 +20,24 @@ overrides:
   "eslint>jiti": "1.21.7"
   "vite>jiti": "1.21.7"
   # faye-websocket@0.11.4 (pulled by @firebase/database via firebase-admin /
-  # @react-native-firebase) declares websocket-driver >=0.5.1, which resolved
-  # to 0.7.4 (GHSA-xv26-6w52-cph6 critical, GHSA-mp7j-qc5w-4988 moderate,
-  # both fixed in 0.7.5). Force the patched 0.7.5 — in-range, no direct-dep
-  # bump path exists.
-  faye-websocket>websocket-driver: "0.7.5"
+  # @react-native-firebase) declares websocket-driver >=0.5.1, which the
+  # previous override forced to 0.7.5 (it cleared an earlier advisory pair,
+  # but 0.7.5 is itself vulnerable to GHSA-v36f-rjg3-3v46 critical + 4 high:
+  # GHSA-c4gv-fww2-jp3r / GHSA-9g4r-f5gq-qjrr / GHSA-7487-9gcw-9w8w /
+  # GHSA-v674-7268-hvqh). No 0.7.x release is patched; the fix line is 0.8.x,
+  # so force the patched 0.8.2 — in-range at faye's declared >=0.5.1. Its
+  # public driver API (client / server / http / isWebSocket / isSecureRequest
+  # / validateOptions, plus each driver instance's io / messages / setHeader /
+  # addExtension / start / ping / close / proxy / headers / statusCode /
+  # protocol / version and the `lib/websocket/driver/headers` subpath) is
+  # unchanged from 0.7.5 (headers.js and streams.js are byte-identical; the
+  # 0.8.x deltas are the advisory fixes inside hybi/message/stream_reader),
+  # so faye-websocket@0.11.4 is source-compatible. 0.8.x raises the
+  # websocket-extensions floor to >=0.2.0 (resolved 0.3.0, a constructor +
+  # validateOptions/add/process* API that 0.8.x uses). Pinned to 0.8.2, the
+  # newest 0.8.x past the minimumReleaseAge window — re-point to a later 0.8.x
+  # once it clears 24h (same line, no new API surface).
+  faye-websocket>websocket-driver: "0.8.2"
   "@types/react": "19.2.14"
   react: "19.2.6"
   react-dom: "19.2.6"
