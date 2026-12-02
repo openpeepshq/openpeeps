@@ -358,7 +358,14 @@ export const RecordAudioSheet = forwardRef<
   };
 
   return (
-    <BaseSheet ref={ref} onDismiss={handleDismiss}>
+    // Presented from inside the AudioPickerSheet's MicIcon while that sheet is
+    // already up — a nested modal. `stackBehavior="push"` keeps the picker
+    // mounted beneath instead of the default "switch", which minimizes the
+    // still-animating parent and restores it on present; that minimize/restore
+    // cycle is what drops the freshly-presented sheet, so it pops up and
+    // dismisses ~1s later. Matches the other nested-present sheets
+    // (ProfileSelector, FullEvent).
+    <BaseSheet ref={ref} stackBehavior="push" onDismiss={handleDismiss}>
       <View className="flex-1 p-4 justify-between">
         <ThemedText>{t('common.media.audio.record')}</ThemedText>
         <ThemedText className="text-muted-foreground">
