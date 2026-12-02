@@ -26,30 +26,36 @@ const asWebRtcStream = (track?: Track): MediaStream | undefined =>
 //    where the native stream registers its track almost at the same time as
 //    the JS one.
 //
-// 2. A sparse tail: `RETRY_TAIL_ATTEMPTS` = 5 ticks at
-//    `RETRY_TAIL_INTERVAL_MS` = 2000 ms each — ticks 1–4 bump (remounts at
-//    2 s, 4 s, 6 s and 8 s after the burst ends) and tick 5 (10 s) is
-//    consumed by the interval-clear branch, exactly as the burst's 4th tick
-//    clears it (the N constant counts ticks, the last one clears). The FIRST
-//    share in a Jam adds a new m-line, so the receiver renegotiates and
-//    re-establishes ICE before the native stream registers the video track —
-//    that can take several seconds, well past the ~1.2 s burst. The tail is
-//    the part that fixes that case (verified against the QA report: the
-//    initial share of a Jam stayed black while subsequent shares worked).
-//    After the tail's clear tick, the schedule is fully over and
-//    self-cleared: no further remounts and no live timers.
+// 2. A sparse tail that runs for a bounded time with a widening cadence
+//    (`RETRY_TAIL_INTERVAL_MS` = 2000 ms, doubling each tick up to
+//    `RETRY_TAIL_MAX_INTERVAL_MS`), for at most `RETRY_TAIL_MAX_TOTAL_MS`
+//    (~2 min) after the burst, then self-clears. The FIRST share in a Jam adds
+//    a new m-line, so the receiver renegotiates and re-establishes ICE before
+//    the native stream registers the video track — that can take well past the
+//    ~1.2 s burst and even past an earlier bounded tail, after which there was
+//    no path to attach and the tile stayed black (the QA "first share only"
+//    report). Because there is no JS-visible "native attach succeeded" signal
+//    (RN WebRTC only exposes addtrack/removetrack/ended, all of which fire at
+//    SDP-apply, before the native track registers), the tail keeps giving the
+//    one-shot lookup chances to land for the whole ~2 min window; a genuinely
+//    late registration then lands on the first remount after it, however long
+//    the cold start takes. The window is bounded so an already-attached share
+//    remounts at most a handful of times (~10 over 2 min) and then settles,
+//    rather than flickering for the life of the view.
 const RETRY_BURST_ATTEMPTS = 4;
 const RETRY_BURST_INTERVAL_MS = 300;
-const RETRY_TAIL_ATTEMPTS = 5;
 const RETRY_TAIL_INTERVAL_MS = 2000;
+const RETRY_TAIL_MAX_INTERVAL_MS = 16000;
+const RETRY_TAIL_MAX_TOTAL_MS = 120000;
 
 export interface LateTrackMediaStream {
   /**
    * Changes when the stream gains its first video track and again on the
-   * bounded retry schedule (tight burst, then sparse backoff tail) while the
-   * native stream settles, so the native view re-runs its one-shot `streamURL`
-   * attach until it can succeed — including the first share of a Jam, whose
-   * renegotiation delays the native track registration past the burst window.
+   * bounded retry schedule (tight burst, then a widening sparse tail for at
+   * most ~2 min after the burst), so the native view re-runs its one-shot
+   * `streamURL` attach until it can succeed — including the first share of a
+   * Jam, whose renegotiation can register the native track long after the
+   * burst window.
    */
   remountKey: number;
 }
@@ -94,22 +100,30 @@ export const useLateTrackMediaStream = (
 
     let pollTimer: ReturnType<typeof setInterval> | undefined;
     let burstTimer: ReturnType<typeof setInterval> | undefined;
-    let tailTimer: ReturnType<typeof setInterval> | undefined;
+    let tailTimer: ReturnType<typeof setTimeout> | undefined;
 
     const startTail = () => {
-      // Sparse retries for the first share of a Jam: its m-line forces a
-      // receiver-side renegotiation, so the native stream can register its
-      // video track seconds after the JS-side SDP apply — past the tight
-      // burst. Remounts at 2 s, 4 s, 6 s and 8 s after the burst (ticks 1–4
-      // bump); the 5th tick (10 s) clears the interval and ends the schedule.
-      let extra = 0;
-      tailTimer = setInterval(() => {
-        if (++extra >= RETRY_TAIL_ATTEMPTS) {
-          clearInterval(tailTimer!);
+      // The burst's window has passed without the native stream settling.
+      // Keep nudging the attach on a widening cadence (doubles each tick,
+      // clamped) for at most `RETRY_TAIL_MAX_TOTAL_MS` after the burst, then
+      // stop: the first tick still lands 2 s after the burst, exactly as
+      // before, so a share that settles within the burst sees no tail remount
+      // before it is already attached. A genuinely late first-share
+      // registration lands on the first remount after it, however long the
+      // cold start takes. Bounded (and self-cleared on unmount or stream
+      // swap) so an already-attached share settles to a stable key instead of
+      // flickering for the life of the view.
+      let interval = RETRY_TAIL_INTERVAL_MS;
+      const startedAt = Date.now();
+      const tick = () => {
+        setRemountKey((key) => key + 1);
+        if (Date.now() - startedAt >= RETRY_TAIL_MAX_TOTAL_MS) {
           return;
         }
-        setRemountKey((key) => key + 1);
-      }, RETRY_TAIL_INTERVAL_MS);
+        interval = Math.min(interval * 2, RETRY_TAIL_MAX_INTERVAL_MS);
+        tailTimer = setTimeout(tick, interval);
+      };
+      tailTimer = setTimeout(tick, interval);
     };
 
     const startBurst = () => {
@@ -156,7 +170,7 @@ export const useLateTrackMediaStream = (
     return () => {
       if (pollTimer) clearInterval(pollTimer);
       if (burstTimer) clearInterval(burstTimer);
-      if (tailTimer) clearInterval(tailTimer);
+      if (tailTimer) clearTimeout(tailTimer);
       mediaStream.removeEventListener('addtrack', refresh);
       prevCountRef.current = 0;
     };

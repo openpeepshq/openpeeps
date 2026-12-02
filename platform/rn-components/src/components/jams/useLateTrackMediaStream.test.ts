@@ -4,8 +4,11 @@
  * schedule after), so the screen-share VideoTrack's native view re-runs its
  * one-shot `streamURL` attach until it can succeed. The non-obvious part: on
  * the first share of a Jam the receiver renegotiates, so the native track
- * registration can land seconds after the JS-side SDP apply — past the tight
- * burst — which is why the schedule adds a sparse backoff tail.
+ * registration can land long after the JS-side SDP apply — past the tight
+ * burst and even past an earlier bounded tail — which is why the schedule
+ * adds a sparse tail that widens its cadence and runs for ~2 min after the
+ * burst, so a very late cold-start registration still gets a chance to
+ * attach.
  */
 import React, { act } from 'react';
 import TestRenderer from 'react-test-renderer';
@@ -276,7 +279,7 @@ describe('useLateTrackMediaStream', () => {
     }
   });
 
-  it('emits a sparse backoff tail after the burst for a slow first share', () => {
+  it('runs a widening backoff tail after the burst for a slow first share', () => {
     jest.useFakeTimers();
     try {
       const stream = makeMediaStream(0);
@@ -288,40 +291,84 @@ describe('useLateTrackMediaStream', () => {
       expect(hook.current.remountKey).toBe(1);
 
       // Tight burst: keys 2..4 at 300/600/900 ms; the 4th tick (1200 ms)
-      // clears the burst and starts the tail.
+      // clears the burst and starts the tail (first tick 2 s later).
       act(() => {
         jest.advanceTimersByTime(300 * 4);
       });
       expect(hook.current.remountKey).toBe(4);
 
       // The first share of a Jam adds a new m-line, so the receiver
-      // renegotiates and the native stream can register its video track
-      // seconds after the JS-side SDP apply — past the burst. The tail
-      // remounts again at 2 s, 4 s, 6 s and 8 s after the burst (keys 5..8).
+      // renegotiates and the native stream can register its video track long
+      // after the JS-side SDP apply — well past the burst. The tail widens its
+      // cadence as it goes (2 s, then 4 s, then 8 s, then clamped at 16 s) so
+      // it keeps giving the one-shot attach chances to land without thrashing.
       act(() => {
         jest.advanceTimersByTime(2000);
       });
       expect(hook.current.remountKey).toBe(5);
       act(() => {
-        jest.advanceTimersByTime(2000);
+        jest.advanceTimersByTime(4000);
       });
       expect(hook.current.remountKey).toBe(6);
       act(() => {
-        jest.advanceTimersByTime(2000);
+        jest.advanceTimersByTime(8000);
       });
       expect(hook.current.remountKey).toBe(7);
       act(() => {
-        jest.advanceTimersByTime(2000);
+        jest.advanceTimersByTime(16000);
+      });
+      expect(hook.current.remountKey).toBe(8);
+      // Cadence is clamped at 16 s from here on.
+      act(() => {
+        jest.advanceTimersByTime(16000);
+      });
+      expect(hook.current.remountKey).toBe(9);
+
+      // The tail is finite: it stops ~2 min after the burst (10 remounts), so
+      // an already-attached share settles to a stable key — no endless
+      // remounts.
+      act(() => {
+        jest.advanceTimersByTime(300000);
+      });
+      expect(hook.current.remountKey).toBe(14);
+      hook.unmount();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('keeps remounting past the old bounded-tail horizon for a very late first share', () => {
+    jest.useFakeTimers();
+    try {
+      const stream = makeMediaStream(0);
+      const hook = renderHook({ mediaStream: stream });
+
+      act(() => {
+        stream.addVideoTrack();
+      });
+      expect(hook.current.remountKey).toBe(1);
+
+      // Advance to t=31200 (burst 1200 ms + tail ticks at 3200/7200/15200/
+      // 31200 ms). The OLD tail self-cleared at its 4th tick (t=9200) and then
+      // stopped at key 8 — a first share whose native registration landed past
+      // that left no path to attach (the QA "first share only" report).
+      act(() => {
+        jest.advanceTimersByTime(300 * 4 + 2000 + 4000 + 8000 + 16000);
       });
       expect(hook.current.remountKey).toBe(8);
 
-      // The schedule is finite: the tail's 5th tick (10 s after the burst)
-      // clears the interval without bumping, so a long-lived tile settles to
-      // a stable key — no endless remounts.
+      // The new tail keeps going past that horizon: one more remount at
+      // t=47200, well past where the old schedule stopped remounting.
       act(() => {
-        jest.advanceTimersByTime(30000);
+        jest.advanceTimersByTime(16000);
       });
-      expect(hook.current.remountKey).toBe(8);
+      expect(hook.current.remountKey).toBe(9);
+
+      // …and continues up to the ~2 min cap before settling.
+      act(() => {
+        jest.advanceTimersByTime(300000);
+      });
+      expect(hook.current.remountKey).toBe(14);
       hook.unmount();
     } finally {
       jest.useRealTimers();
