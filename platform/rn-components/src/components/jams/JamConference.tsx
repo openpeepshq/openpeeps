@@ -5,7 +5,7 @@ import {
   useRoomContext,
   useTracks,
 } from '@livekit/react-native';
-import { Track } from 'livekit-client';
+import { RoomEvent, Track } from 'livekit-client';
 import {
   JamEventsProvider,
   useDropLateAudio,
@@ -14,15 +14,26 @@ import {
 import { JamObserverShell } from './JamObserverShell';
 import { JamParticipantConference } from './JamParticipantConference';
 import { JamVideoLayout } from './JamVideoLayout';
-import { useTrackSubscriptionBump } from './useTrackSubscriptionBump';
 
 const JamObserverConference = () => {
+  // `updateOnlyOn` is additive and keeps the observer grid in sync with a
+  // remote camera enabled mid-session, whose in-place publication mutation
+  // emits TrackSubscribed / TrackUnmuted — events the `useTracks` default
+  // set omits (#1808).
   const tracks = useTracks(
     [
       { source: Track.Source.Camera, withPlaceholder: true },
       { source: Track.Source.ScreenShare, withPlaceholder: false },
     ],
-    { onlySubscribed: true }
+    {
+      onlySubscribed: true,
+      updateOnlyOn: [
+        RoomEvent.TrackSubscribed,
+        RoomEvent.TrackUnsubscribed,
+        RoomEvent.TrackMuted,
+        RoomEvent.TrackUnmuted,
+      ],
+    }
   );
 
   // Observers join hidden and must not see their own (camera-less) tile.
@@ -66,10 +77,6 @@ const JamObserverRoom = () => {
  */
 export const JamConference = () => {
   const observer = useJamObserver();
-  // Applied once here (rather than in each conference) so every useTracks
-  // consumer in the Jam tree — participant and observer — re-reads
-  // publication.track when a remote video track is (un)subscribed (#1808).
-  useTrackSubscriptionBump(useRoomContext());
 
   if (observer) {
     return <JamObserverRoom />;

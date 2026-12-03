@@ -8,7 +8,7 @@ import {
   useTracks,
 } from '@livekit/react-native';
 import Toast from 'react-native-toast-message';
-import { Track } from 'livekit-client';
+import { RoomEvent, Track } from 'livekit-client';
 import { truncateText } from '@openpeepshq/common';
 import {
   JamEventsProvider,
@@ -43,12 +43,27 @@ const JamParticipantConferenceInner = () => {
   const remoteParticipants = useRemoteParticipants();
   const toastConfig = useThemedToastConfig();
 
+  // `useTracks`'s trackReferencesObservable re-emits only on a fixed event
+  // set that omits TrackSubscribed / TrackUnsubscribed / TrackMuted /
+  // TrackUnmuted. A remote camera enabled mid-session mutates the
+  // publication in place (sets `publication.track`, clears `isMuted`) and
+  // emits exactly those events, so without this override the camera list
+  // would keep its placeholder and the tile would stay blank until rejoin
+  // (#1808). `updateOnlyOn` is additive, so the default set still applies.
   const tracks = useTracks(
     [
       { source: Track.Source.Camera, withPlaceholder: true },
       { source: Track.Source.ScreenShare, withPlaceholder: false },
     ],
-    { onlySubscribed: false }
+    {
+      onlySubscribed: false,
+      updateOnlyOn: [
+        RoomEvent.TrackSubscribed,
+        RoomEvent.TrackUnsubscribed,
+        RoomEvent.TrackMuted,
+        RoomEvent.TrackUnmuted,
+      ],
+    }
   );
 
   const cameraTracks = tracks.filter(
