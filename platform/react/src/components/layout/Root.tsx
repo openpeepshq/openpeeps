@@ -67,14 +67,33 @@ export function RootLayout({ children, sideBar }: RootLayoutProps) {
   // routes outside the shell (docs, auth, jam room) keep normal document scroll.
   useEffect(() => {
     const prev = {
-      html: document.documentElement.style.overflow,
-      body: document.body.style.overflow,
+      html: {
+        overflow: document.documentElement.style.overflow,
+        overscrollBehavior: document.documentElement.style.overscrollBehavior,
+      },
+      body: {
+        overflow: document.body.style.overflow,
+        overscrollBehavior: document.body.style.overscrollBehavior,
+      },
     };
+    // `overscroll-behavior: none` is part of the lock: CSS `overflow: hidden`
+    // alone does not stop programmatic document scrolls (browser
+    // scroll-restore, focus) nor wheel chaining from nested scrollers.
     document.documentElement.style.overflow = 'hidden';
+    document.documentElement.style.overscrollBehavior = 'none';
     document.body.style.overflow = 'hidden';
+    document.body.style.overscrollBehavior = 'none';
+    // A reload restores the document scroll position before React mounts,
+    // which would leave the dvh shell shifted inside the 100vh document;
+    // the locked document has no scroll of its own, so top is the only
+    // correct resting position.
+    window.scrollTo(0, 0);
     return () => {
-      document.documentElement.style.overflow = prev.html;
-      document.body.style.overflow = prev.body;
+      document.documentElement.style.overflow = prev.html.overflow;
+      document.documentElement.style.overscrollBehavior =
+        prev.html.overscrollBehavior;
+      document.body.style.overflow = prev.body.overflow;
+      document.body.style.overscrollBehavior = prev.body.overscrollBehavior;
     };
   }, []);
   return (

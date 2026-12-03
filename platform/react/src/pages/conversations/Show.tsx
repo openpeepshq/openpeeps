@@ -288,9 +288,18 @@ export function ConversationShow() {
     }
     if (scrolledToMessageRef.current === focusId) return;
     const element = document.querySelector(`[data-message-id="${focusId}"]`);
-    if (!element) return;
+    const list = listRef.current;
+    if (!element || !list) return;
     scrolledToMessageRef.current = focusId;
-    element.scrollIntoView({ block: 'center' });
+    // Scroll the bounded message list to center the focused message instead of
+    // `scrollIntoView`, which also scrolls ancestor containers — the shell's
+    // `<main>` and the document — and shifted the viewport-locked layout.
+    const delta =
+      element.getBoundingClientRect().top -
+      list.getBoundingClientRect().top -
+      list.clientHeight / 2 +
+      element.clientHeight / 2;
+    list.scrollTop += delta;
   }, [focusId, messages]);
 
   useEffect(() => {
