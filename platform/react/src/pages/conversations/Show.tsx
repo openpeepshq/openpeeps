@@ -125,7 +125,11 @@ export function ConversationShow() {
   const me = useCurrentProfile();
   const authData = useAuthData();
   const toast = useToast();
-  const endRef = useRef<HTMLDivElement | null>(null);
+  // The scrollable message list. We scroll it directly (see the auto-scroll
+  // effect below) instead of using `scrollIntoView`, which also scrolls any
+  // ancestor scroll container — the app shell's `<main>` — and broke the
+  // viewport-locked layout.
+  const listRef = useRef<HTMLDivElement | null>(null);
 
   const conversationQuery = openpeepsApi.useConversation(id, focusId);
   const createMessage = openpeepsApi.createConversationPostAction({ id });
@@ -263,7 +267,14 @@ export function ConversationShow() {
 
   useEffect(() => {
     if (focusId) return;
-    endRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const list = listRef.current;
+    if (!list) return;
+    // Scroll the message list itself to the bottom. `scrollIntoView` (used
+    // before) also scrolls ancestor scroll containers — the shell's `<main>`
+    // and the document — which on initial load pulled the header, sidebar and
+    // composer out of the viewport-locked shell. Scrolling the bounded list
+    // directly keeps the thread contained (acceptance: outer page never moves).
+    list.scrollTop = list.scrollHeight;
   }, [messages.length, focusId]);
 
   // The ?message= param sticks around after focusing, so scroll only the
@@ -364,6 +375,7 @@ export function ConversationShow() {
       ) : null}
 
       <div
+        ref={listRef}
         role="log"
         aria-live="polite"
         aria-label={t('conversations.messageLog', {
@@ -381,7 +393,6 @@ export function ConversationShow() {
             highlighted={m.id === focusId}
           />
         ))}
-        <div ref={endRef} />
       </div>
 
       {canCreate && (
