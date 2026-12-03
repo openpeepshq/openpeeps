@@ -124,20 +124,36 @@ export const countUnseenDirectPosts = async (
 
 /**
  * Merge 1:1 direct counts into the pair's oldest root key so a conversation
- * with several roots keeps one badge. The key must match the inbox preview's
- * canonical id (min uuidv7 root); non-1:1 roots keep their own key.
+ * with several roots keeps one badge. "1:1" means exactly two participants
+ * (creator ∪ audience) — the same definition as `isOneToOneDm` — so a
+ * multi-recipient DM with two audience edges (sender out of the audience)
+ * can never be mistaken for the pair. The canonical root is the oldest
+ * thread root that still has a leaf visible to the profile — the same
+ * leaves→roots walk as the inbox list, so the badge lands on the listed
+ * entry; non-1:1 roots keep their own key.
  */
 export const mergeOneToOneDirectCounts = async (
   db: PgDb,
+  profileId: string,
   counts: Record<string, number>,
 ): Promise<Record<string, number>> => {
   const countedRootIds = Object.keys(counts);
   if (countedRootIds.length === 0) return counts;
 
+  // "1:1" = exactly two participants (creator ∪ audience), the same test as
+  // `isOneToOneDm`. The pair key is the sorted "x,y" participant set:
+  // least/greatest over every edge yields the same two members whether the
+  // creator edge is present (post-#2374 shape), absent (pre-#2374 shape), or
+  // duplicated. The condition is one shared fragment so `counted` and
+  // `pair_roots` cannot drift apart if the definition evolves.
+  const oneToOneHaving = sql`
+      HAVING count(DISTINCT a.to_id)
+           + (CASE WHEN bool_or(a.to_id = p.creator_id) THEN 0 ELSE 1 END) = 2
+  `;
   const result = (await db.execute(sql`
-    WITH counted AS (
+    WITH RECURSIVE counted AS (
       SELECT p.id::text AS root_id,
-             string_agg(a.to_id, ',' ORDER BY a.to_id) AS pair
+             min(least(p.creator_id, a.to_id)) || ',' || max(greatest(p.creator_id, a.to_id)) AS pair
       FROM posts p
       INNER JOIN audience a ON a.from_id = p.id::text
       WHERE p.id::text IN (${sql.join(
@@ -145,21 +161,56 @@ export const mergeOneToOneDirectCounts = async (
         sql`, `,
       )})
       GROUP BY p.id
-      HAVING count(*) = 2
+      ${oneToOneHaving}
+    ),
+    -- Same leaf→root walk as the inbox list (listConversationRootLeafPairs):
+    -- a root qualifies for the canonical only if some newest branch post of
+    -- its thread is visible to the profile.
+    leaves AS (
+      SELECT p.id::text AS leaf_id
+      FROM audience a
+      INNER JOIN posts p ON p.id::text = a.from_id
+      WHERE a.to_id = ${profileId}
+        AND p.visibility = 'direct'
+        AND p.deleted_at IS NULL
+        AND (
+          SELECT count(*)::int
+          FROM reply_to rt
+          INNER JOIN posts rp
+            ON rp.id::text = rt.from_id
+            AND rp.deleted_at IS NULL
+          WHERE rt.to_id = p.id::text
+        ) = 0
+    ),
+    walk AS (
+      SELECT leaf_id, leaf_id AS node_id, 0 AS depth
+      FROM leaves
+      UNION ALL
+      SELECT walk.leaf_id, rt.to_id, walk.depth + 1
+      FROM reply_to rt
+      INNER JOIN walk ON rt.from_id = walk.node_id
+      -- Unreachable for a well-formed reply tree; caps pathological data only.
+      WHERE walk.depth < 9999
+    ),
+    visible_roots AS (
+      SELECT DISTINCT ON (leaf_id) node_id AS root_id
+      FROM walk
+      ORDER BY leaf_id, depth DESC
     ),
     pair_roots AS (
-      SELECT p2.id::text AS root_id,
-             string_agg(a2.to_id, ',' ORDER BY a2.to_id) AS pair
-      FROM posts p2
-      INNER JOIN audience a2 ON a2.from_id = p2.id::text
-      WHERE p2.visibility = 'direct'
-        AND p2.deleted_at IS NULL
+      SELECT p.id::text AS root_id,
+             min(least(p.creator_id, a.to_id)) || ',' || max(greatest(p.creator_id, a.to_id)) AS pair
+      FROM posts p
+      INNER JOIN audience a ON a.from_id = p.id::text
+      INNER JOIN visible_roots vr ON vr.root_id = p.id::text
+      WHERE p.visibility = 'direct'
+        AND p.deleted_at IS NULL
         AND NOT EXISTS (
           SELECT 1 FROM reply_to rt
-          WHERE rt.from_id = p2.id::text
+          WHERE rt.from_id = p.id::text
         )
-      GROUP BY p2.id
-      HAVING count(*) = 2
+      GROUP BY p.id
+      ${oneToOneHaving}
     ),
     canonical AS (
       SELECT pair, min(root_id)::text AS canonical_root_id
@@ -195,5 +246,8 @@ export const queryUnseenPostCounts = async (
     countUnseenGroupPosts(db, profileId, groupIds),
     countUnseenDirectPosts(db, profileId),
   ]);
-  return { groups, direct: await mergeOneToOneDirectCounts(db, direct) };
+  return {
+    groups,
+    direct: await mergeOneToOneDirectCounts(db, profileId, direct),
+  };
 };
