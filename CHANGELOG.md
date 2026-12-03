@@ -67,6 +67,10 @@ Changelog for OpenPeeps
 
 ### Bug Fixes
 
+- **conversations**: keep both participants in 1:1 DM audience edges
+- **deps**: bump ws override pins to patched versions (GHSA-37g9-w4hg-h9qr)
+- **deps**: force faye-websocket's websocket-driver to patched 0.8.2
+- **deps**: force cross-spawn to patched 7.1.2
 - **events**: let co-organizers edit event details and manage the event menu
 - **migrations**: apply pending schema migrations by hash, not journal timestamp
 - **errors**: migrate web API error call sites to the shared mapper
@@ -227,6 +231,7 @@ Changelog for OpenPeeps
 
 ### Chores
 
+- **deps**: force terser to patched 5.51.4 (GHSA-6jpm-p5cq-9q44)
 - **ui**: document silent catch swallows and add a no-empty guard
 - **core**: replace fluent-ffmpeg with an explicit spawn wrapper
 - **deps**: drop deprecated unused text-encoding from rn-components
