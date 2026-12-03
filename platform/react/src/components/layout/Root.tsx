@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import type { ReactNode } from 'react';
 import {
   Breadcrumbs,
@@ -58,6 +59,24 @@ function MobileFooter() {
  * plus button, and breadcrumbs / content header wrap `children`.
  */
 export function RootLayout({ children, sideBar }: RootLayoutProps) {
+  // Lock the document while the shell is mounted so the outer page can never
+  // scroll — only the shell's inner scroll containers (sidebar, main, message
+  // list) scroll. Without this, the document (100vh, large viewport) is taller
+  // than the locked 100dvh shell, so scrolling over the sidebar/composer moved
+  // the shell up and revealed blank space below it. Restored on unmount so
+  // routes outside the shell (docs, auth, jam room) keep normal document scroll.
+  useEffect(() => {
+    const prev = {
+      html: document.documentElement.style.overflow,
+      body: document.body.style.overflow,
+    };
+    document.documentElement.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.documentElement.style.overflow = prev.html;
+      document.body.style.overflow = prev.body;
+    };
+  }, []);
   return (
     <div className="flex h-dvh w-full flex-col overflow-hidden">
       <div className="flex min-h-0 min-w-0 flex-grow flex-col">
