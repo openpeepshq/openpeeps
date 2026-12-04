@@ -327,13 +327,29 @@ overrides:
   # scoped via @tailwindcss/typography>postcss-selector-parser so only this
   # pin is affected.
   "@tailwindcss/typography>postcss-selector-parser": "6.1.5"
-  # katex 0.18.11 (the version mermaid 12.3.0's ^0.18.0 resolves to) is
+  # mermaid declares dompurify ^3.4.17, which pnpm resolves to the locked
+  # 3.4.17 — vulnerable to GHSA-qm7q-q8h9-jg8q (moderate, patched >=3.4.18) and
+  # GHSA-hrxw-jjj6-2g2j (high, patched >=3.5.0). A plain mermaid bump does NOT
+  # clear this leg: pnpm keeps each importer's leg independent, so mermaid's
+  # ^3.4.17 stays satisfied by the locked 3.4.17, and the direct dompurify
+  # bump in platform/react (#2411 / PR #2412) does not reach mermaid's copy
+  # either. Without this override the docs-site/platform__web
+  # mermaid>dompurify leg stays vulnerable even after both dep PRs land
+  # (verified: `pnpm audit` reports 2 findings on those paths until the
+  # override is present; 0 on the mermaid leg with it). ^3.4.17 admits 3.5.1,
+  # so the pin stays in-range and pairs with #2412's direct bump to bring the
+  # whole tree to 3.5.1 once both PRs merge. Mermaid 12.4.1's only use of the
+  # sanitizer is the DOMPurify API, unchanged across 3.5.x (see the katex note
+  # below for the same re-check convention).
+  "mermaid>dompurify": "3.5.1"
+  # katex 0.18.11 (the version mermaid's ^0.18.0 resolves to) is
   # npm-deprecated ("Accidentally published with breaking changes. Use 0.19.0
   # instead.") — 0.19.0/0.19.1 shipped 40 min apart / 3 weeks later with the
   # same ^15.0.0 commander dep and are the non-deprecated line. Scoped to
-  # mermaid so only its katex leg moves; re-check if mermaid is bumped past
-  # 12.3.0 and a newer line declares katex ^0.19 itself (the override would go
-  # stale, not break).
+  # mermaid so only its katex leg moves; re-check if a mermaid bump declares
+  # katex ^0.19 itself (the override would go stale, not break). Re-checked
+  # for 12.4.1: it still declares katex ^0.18.0 (resolving to 0.19.1 here), so
+  # the override stays as-is.
   "mermaid>katex": "^0.19.1"
   # esbuild 0.18.20 (dev-only: drizzle-kit 0.31.11 -> @esbuild-kit/esm-loader ->
   # @esbuild-kit/core-utils, both deprecated in favor of tsx) carries
