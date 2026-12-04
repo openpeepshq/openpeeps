@@ -13,7 +13,7 @@
   "dependencies": {
     "@openpeepshq/react-ui": "workspace:^",
     "marked": "^15.0.6",
-    "mermaid": "^12.3.0",
+    "mermaid": "^12.4.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-router-dom": "^7.18.5"
