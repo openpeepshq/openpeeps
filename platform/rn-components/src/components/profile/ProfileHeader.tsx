@@ -3,7 +3,7 @@ import { Linking, Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { PublicProfile } from '@openpeepshq/common/types';
 import { truncateText } from '@openpeepshq/common/lib';
-import { profileFieldLink } from '@openpeepshq/react';
+import { PluginSlot, profileFieldLink } from '@openpeepshq/react';
 import { MapPinIcon } from '../icons/index';
 import { PostMarkdown } from '../post/Markdown';
 import { ThemedText } from '../ui/themed-text';
@@ -101,6 +101,12 @@ export const ProfileHeader = ({
             </View>
           );
         })}
+        {/* Web parity (plugins.profile.fields). Renders nothing until the
+            native app mounts a PluginRegistryProvider. */}
+        <PluginSlot
+          name="plugins.profile.fields"
+          props={{ profile, isCurrentProfile }}
+        />
       </View>
     </View>
   );

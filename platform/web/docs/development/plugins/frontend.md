@@ -77,12 +77,23 @@ The greeter is a hand-written script and has no front-end build. If you compile 
 
 These are the slots the web app renders today. A component registered for any other name stays in the registry until some future `PluginSlot` asks for it.
 
-| Slot                                 | Page                                | Extra props                         |
-| ------------------------------------ | ----------------------------------- | ----------------------------------- |
-| `plugins.header`                     | Community feed and the Plugins page | —                                   |
-| `plugins.footer`                     | Plugins page                        | —                                   |
-| `plugins.admin.analytics.<slug>`     | `/admin/analytics/<slug>`           | `analyticsRange`, `analyticsGroups` |
-| `plugins.admin.configuration.<slug>` | `/admin/configuration/<slug>`       | —                                   |
+| Slot                                 | Page                                   | Extra props                         |
+| ------------------------------------ | -------------------------------------- | ----------------------------------- |
+| `plugins.header`                     | Community feed and the Plugins page    | —                                   |
+| `plugins.footer`                     | Plugins page                           | —                                   |
+| `plugins.profile.fields`             | Profile page, below the custom fields  | `profile`, `isCurrentProfile`       |
+| `plugins.profile.settings`           | `/settings/public-profile`, below Save | —                                   |
+| `plugins.profile.tabs.<slug>`        | New tab on the profile page            | `profile`, `isCurrentProfile`       |
+| `plugins.settings.<slug>`            | `/settings/<slug>`                     | —                                   |
+| `plugins.admin.analytics.<slug>`     | `/admin/analytics/<slug>`              | `analyticsRange`, `analyticsGroups` |
+| `plugins.admin.configuration.<slug>` | `/admin/configuration/<slug>`          | —                                   |
+
+All slots are web-only: the React Native app never mounts
+`PluginRegistryProvider`, so `PluginSlot` renders nothing there. The static
+profile slots exist in the native components for parity and stay inert until
+native gains a registry; the two dynamic prefixes are web-only even in source,
+because discovering them needs `usePluginRegistry`, which throws without a
+provider.
 
 ### Article editor
 
@@ -92,6 +103,28 @@ composer (between the title and the body) — it is no longer a plugin slot.
 The registry also exposes `window.__OPENPEEPS_PLUGINS__.authFetch(url, init)` — a `fetch` that attaches the signed-in user's Bearer token. The app authenticates with a token (not a cookie), so use `authFetch` for any call to a secured plugin API route; a bare `fetch` with `credentials: 'include'` sends no token and will 401.
 
 `<slug>` is one kebab-case segment: lowercase letters, digits, and single hyphens (`ai-insights`). A second dot (`plugins.admin.analytics.ai.extra`) is ignored, and the page redirects away.
+
+### Profile
+
+`plugins.profile.fields` renders under the member's custom fields on a profile
+page, and `plugins.profile.settings` renders at the bottom of
+`/settings/public-profile`, **below** the core Save button — a plugin editor
+saves through its own API route, so it is not covered by that button.
+
+`plugins.profile.tabs.<slug>` adds a tab to the profile page, after Groups.
+The label is `t('profile.tabs.plugins.<slug>')`, falling back to the slug with
+each word capitalized. Reserved slugs, which do not get a tab: `posts`,
+`activity`, `groups`.
+
+### Member settings
+
+`plugins.settings.<slug>` adds a row at the bottom of `/settings` and renders
+the slot at `/settings/<slug>`. The row title is
+`t('settings.plugins.<slug>.title')`, falling back to the humanized slug.
+Reserved slugs, which are the host's own settings pages: `access-tokens`,
+`account`, `billing`, `blocked`, `calendar-feed`, `connected-apps`, `feed`,
+`language`, `notifications`, `public-profile`, `theme`, `timezone`. An
+unknown or reserved slug redirects to `/settings`.
 
 ### Analytics
 
