@@ -29,6 +29,7 @@ const {
   getLatestSchemaVersion,
   LEGACY_POSTGRES_BACKUP_SCHEMA_VERSION,
   listSchemaVersions,
+  migrateToSchemaVersion,
   resolveRestoreSchemaVersion,
   runMigrations,
 } = await import('./migrate');
@@ -257,11 +258,13 @@ describe('applyMigrationsFrom', () => {
       return { rows: [] };
     });
 
-    await applyMigrationsFrom(folder);
+    const report = await applyMigrationsFrom(folder);
 
     expect(transaction).not.toHaveBeenCalled();
     const all = executedSql().join('\n');
     expect(all).not.toContain('INSERT INTO "drizzle"."__drizzle_migrations"');
+    expect(report.applied).toEqual([]);
+    expect(report.skipped).toEqual([]);
   });
 
   it('applies a fresh DB migration-by-migration, each in its own transaction', async () => {
@@ -302,8 +305,9 @@ describe('applyMigrationsFrom', () => {
       return { rows: [] };
     };
 
-    // First run: 0019/0020 commit, then the run fails inside 0022's
-    // transaction (its journal row is rolled back with the statements).
+    // First run: 0019/0020 commit; the run fails inside 0022's transaction
+    // (its journal row is rolled back with the statements). The failure is
+    // reported, not fatal.
     execute.mockImplementation(async (statement: unknown) => {
       const text = sqlText(statement);
       if (text.includes('posts_slug_profile_unique')) {
@@ -311,9 +315,14 @@ describe('applyMigrationsFrom', () => {
       }
       return statefulExecute(statement);
     });
-    await expect(applyMigrationsFrom(folder)).rejects.toThrow(
-      'simulated crash',
-    );
+    const firstReport = await applyMigrationsFrom(folder);
+    expect(firstReport.applied).toEqual([
+      '0019_posts_published_at',
+      '0020_add_audit_logs',
+    ]);
+    expect(firstReport.skipped.map((failure) => failure.tag)).toEqual([
+      '0022_add_article_slug_indexes',
+    ]);
     expect(applied).toEqual([hashes[0], hashes[1]]);
 
     // Second run: only 0022 is pending, and neither 0019 nor 0020 may re-run.
@@ -330,6 +339,46 @@ describe('applyMigrationsFrom', () => {
 
     expect(applied).toEqual(hashes);
     expect(secondRunSql).toContain('posts_slug_profile_unique');
+  });
+
+  it('applies the remaining migrations after a failed re-apply (content drift)', async () => {
+    // A database migrated with older file content: its journal carries a
+    // stale hash matching no current file, so the drifted entry is pending
+    // again and its re-apply conflicts. That failure must not strand the
+    // migrations after it.
+    const folder = buildSubsetFolder([
+      '0019_posts_published_at',
+      '0020_add_audit_logs',
+      '0022_add_article_slug_indexes',
+    ]);
+    execute.mockImplementation(async (statement: unknown) => {
+      const text = sqlText(statement);
+      if (text.includes('SELECT hash FROM')) {
+        // Every recorded row is stale: none matches a current file, so all
+        // three entries are pending again.
+        return { rows: [{ hash: 'stale-hash-from-older-file-content' }] };
+      }
+      if (text.includes('"published_at"')) {
+        throw Object.assign(new Error('column already exists'), {
+          code: '42701',
+        });
+      }
+      return { rows: [] };
+    });
+
+    const report = await applyMigrationsFrom(folder);
+
+    expect(report.skipped.map((failure) => failure.tag)).toEqual([
+      '0019_posts_published_at',
+    ]);
+    expect(report.applied).toEqual([
+      '0020_add_audit_logs',
+      '0022_add_article_slug_indexes',
+    ]);
+    const inserts = executedSql().filter((s) =>
+      s.includes('INSERT INTO "drizzle"."__drizzle_migrations"'),
+    );
+    expect(inserts).toHaveLength(2);
   });
 });
 
@@ -449,6 +498,77 @@ describe('runMigrations', () => {
 
     await expect(runMigrations()).resolves.toBeUndefined();
     expect(resetPostgresSchemas).not.toHaveBeenCalled();
+  });
+
+  it('applies migrations stranded behind a conflicting re-apply', async () => {
+    // The staging-w2 shape: one stale journal row (content drifted since the
+    // database was last migrated) plus missing rows for 0019 and 0022. 0019
+    // is first in journal order and its re-apply conflicts; the old runner
+    // died there, reported "migrations complete", and 0022 never ran. The
+    // new runner must apply 0022.
+    const stranded = [
+      '0019_posts_published_at',
+      '0022_add_article_slug_indexes',
+    ];
+    execute.mockImplementation(async (statement: unknown) => {
+      const text = sqlText(statement);
+      if (text.includes('SELECT hash FROM')) {
+        return {
+          rows: [
+            { hash: 'stale-hash-from-older-file-content' },
+            ...journalEntries()
+              .filter((entry) => !stranded.includes(entry.tag))
+              .map((entry) => ({ hash: hashOf(entry.tag) })),
+          ],
+        };
+      }
+      if (text.includes('"published_at"')) {
+        throw Object.assign(new Error('column already exists'), {
+          code: '42701',
+        });
+      }
+      if (text.includes('to_regclass')) {
+        const table = /public\.(\w+)/.exec(text)?.[1] ?? 'unknown';
+        return { rows: [{ regclass: `public.${table}` }] };
+      }
+      return { rows: [] };
+    });
+
+    await expect(runMigrations()).resolves.toBeUndefined();
+    expect(
+      executedSql().some((s) => s.includes('posts_slug_profile_unique')),
+    ).toBe(true);
+    expect(resetPostgresSchemas).not.toHaveBeenCalled();
+  });
+});
+
+describe('migrateToSchemaVersion', () => {
+  beforeEach(() => {
+    execute.mockReset();
+    transaction.mockReset();
+    transaction.mockImplementation(
+      async (fn: (tx: { execute: typeof execute }) => Promise<unknown>) =>
+        fn({ execute }),
+    );
+  });
+
+  it('fails the restore when a migration in the target range fails', async () => {
+    execute.mockImplementation(async (statement: unknown) => {
+      const text = sqlText(statement);
+      if (text.includes('SELECT hash FROM')) {
+        return { rows: [] };
+      }
+      if (text.includes('"published_at"')) {
+        throw new Error('simulated restore failure');
+      }
+      return { rows: [] };
+    });
+
+    await expect(migrateToSchemaVersion('0020_add_audit_logs')).rejects.toThrow(
+      /failed to apply: 0019_posts_published_at/,
+    );
+    // The migration after the failure was still attempted before the abort.
+    expect(executedSql().some((s) => s.includes('"audit_logs"'))).toBe(true);
   });
 });
 

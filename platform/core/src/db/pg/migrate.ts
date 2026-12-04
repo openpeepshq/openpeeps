@@ -120,7 +120,14 @@ export const migrateToSchemaVersion = async (tag: string) => {
   const folder = await buildMigrationsFolderUpTo(tag);
   try {
     await ensurePublicSchema();
-    await applyMigrationsFrom(folder);
+    const report = await applyMigrationsFrom(folder);
+    if (report.skipped.length > 0) {
+      throw new Error(
+        `Restore to schema ${tag} incomplete; failed to apply: ${report.skipped
+          .map((failure) => failure.tag)
+          .join(', ')}`,
+      );
+    }
   } finally {
     await rm(folder, { recursive: true, force: true });
   }
@@ -224,6 +231,19 @@ const readPendingMigrations = (
   });
 };
 
+export type MigrationFailure = {
+  tag: string;
+  error: unknown;
+};
+
+/** Result of one migration batch: what applied, what failed and was skipped. */
+export type MigrationReport = {
+  /** Migrations applied (journal rows written) during the run, in order. */
+  applied: string[];
+  /** Migrations whose transaction failed and were skipped. */
+  skipped: MigrationFailure[];
+};
+
 /**
  * Apply pending schema migrations by their recorded sha256 hash.
  *
@@ -233,14 +253,21 @@ const readPendingMigrations = (
  * `when` older than what the database already applied (the journal was
  * reordered after other migrations shipped) is skipped forever by that rule
  * — this is how 0019/0020/0021 were silently dropped on every upgraded
- * instance while the journal still reported "migrations complete". Hashes
+ * instance while the journal reported "migrations complete". Hashes
  * match what drizzle-orm itself records, so databases migrated by the old
  * migrator continue seamlessly.
  *
  * Each migration (statements + journal row) runs in one transaction so a
- * failure mid-file leaves no half-applied state.
+ * failure mid-file leaves no half-applied state. A failed migration does
+ * not abort the batch: it is logged, recorded in the returned report, and
+ * the remaining migrations still run — a conflicting re-apply (file content
+ * drifted since the database was last migrated) must never strand newer
+ * migrations. Callers decide policy: restore fails on any skip
+ * (`migrateToSchemaVersion`), boot reports and continues (`runMigrations`).
  */
-export const applyMigrationsFrom = async (folder: string) => {
+export const applyMigrationsFrom = async (
+  folder: string,
+): Promise<MigrationReport> => {
   const db = pgDb();
   await db.execute(sql.raw('CREATE SCHEMA IF NOT EXISTS "drizzle"'));
   await db.execute(
@@ -248,7 +275,7 @@ export const applyMigrationsFrom = async (folder: string) => {
       'CREATE TABLE IF NOT EXISTS "drizzle"."__drizzle_migrations" (id SERIAL PRIMARY KEY, hash text NOT NULL, created_at bigint)',
     ),
   );
-  const applied = new Set<string>(
+  const appliedHashes = new Set<string>(
     (
       await db.execute(
         sql.raw('SELECT hash FROM "drizzle"."__drizzle_migrations"'),
@@ -257,32 +284,53 @@ export const applyMigrationsFrom = async (folder: string) => {
   );
 
   const pending = readPendingMigrations(folder).filter(
-    (migration) => !applied.has(migration.hash),
+    (migration) => !appliedHashes.has(migration.hash),
   );
+  const report: MigrationReport = { applied: [], skipped: [] };
   for (const migration of pending) {
-    await db.transaction(async (tx) => {
-      for (const statement of migration.statements) {
-        await tx.execute(sql.raw(statement));
-      }
-      await tx.execute(
-        sql.raw(
-          `INSERT INTO "drizzle"."__drizzle_migrations" (hash, created_at) VALUES ('${migration.hash}', ${migration.when})`,
-        ),
+    try {
+      await db.transaction(async (tx) => {
+        for (const statement of migration.statements) {
+          await tx.execute(sql.raw(statement));
+        }
+        await tx.execute(
+          sql.raw(
+            `INSERT INTO "drizzle"."__drizzle_migrations" (hash, created_at) VALUES ('${migration.hash}', ${migration.when})`,
+          ),
+        );
+      });
+      report.applied.push(migration.tag);
+      log.info('Applied schema migration %s', migration.tag);
+    } catch (error) {
+      report.skipped.push({ tag: migration.tag, error });
+      log.error(
+        error,
+        'Schema migration %s failed; continuing with remaining migrations',
+        migration.tag,
       );
-    });
-    log.info('Applied schema migration %s', migration.tag);
+    }
   }
 
-  if (pending.length > 0) {
-    log.info('Postgres schema at %s', pending[pending.length - 1]!.tag);
+  if (report.applied.length > 0) {
+    log.info(
+      'Postgres schema at %s',
+      report.applied[report.applied.length - 1]!,
+    );
+  } else if (pending.length > 0) {
+    log.warn(
+      'Postgres schema unchanged; all %d pending migration(s) failed: %s',
+      pending.length,
+      pending.map((migration) => migration.tag).join(', '),
+    );
   } else {
     log.debug('No pending schema migrations');
   }
+  return report;
 };
 
-const applyMigrations = async () => {
+const applyMigrations = async (): Promise<MigrationReport> => {
   await ensurePublicSchema();
-  await applyMigrationsFrom(migrationsFolder);
+  return applyMigrationsFrom(migrationsFolder);
 };
 
 const postgresHasAppData = async (): Promise<boolean> => {
@@ -326,9 +374,15 @@ export const assertSchemaReady = async () => {
  * Apply Drizzle migrations. Heals half-wiped DBs where the journal and
  * `public` schema disagree (orphan types, missing tables, etc.).
  *
- * Concurrent starters often hit duplicate_table / pg_type conflicts; if app
- * tables already exist we must NOT reset — that would DROP SCHEMA under the
- * other process mid-import. Also refuses reset when application data exists.
+ * Concurrent starters often hit duplicate_table / pg_type conflicts on the
+ * journal bootstrap itself; if app tables already exist we must NOT reset —
+ * that would DROP SCHEMA under the other process mid-import. Also refuses
+ * reset when application data exists.
+ *
+ * Failed migrations are isolated per file (see `applyMigrationsFrom`) and
+ * never silently skipped: the run logs a warning naming every unapplied
+ * migration, and the app-table checks below still reset-and-remigrate (or
+ * fail) when tables are missing afterwards.
  *
  * Callers that may race (initPostgres, auto-migrate) must hold
  * SCHEMA_MIGRATE_LOCK around this function.
@@ -336,22 +390,16 @@ export const assertSchemaReady = async () => {
 export const runMigrations = async () => {
   log.info('Running Postgres migrations from %s', migrationsFolder);
 
+  let report: MigrationReport = { applied: [], skipped: [] };
   try {
-    await applyMigrations();
+    report = await applyMigrations();
   } catch (err) {
     if (!isSchemaConflictError(err)) {
       throw err;
     }
-    const missing = await missingAppTables();
-    if (missing.length === 0) {
-      log.warn(
-        'Postgres migrate hit a schema conflict but app tables exist (likely a concurrent migrator); continuing',
-      );
-    } else {
-      await resetAndMigrate(
-        `Postgres migrate hit a schema conflict and tables are missing (${missing.join(', ')})`,
-      );
-    }
+    log.warn(
+      'Postgres migrate hit a schema conflict on the journal itself (likely a concurrent migrator); checking app tables',
+    );
   }
 
   const missing = await missingAppTables();
@@ -368,5 +416,12 @@ export const runMigrations = async () => {
     );
   }
 
-  log.info('Postgres migrations complete');
+  if (report.skipped.length > 0) {
+    log.warn(
+      'Postgres migration run finished with unapplied migrations: %s',
+      report.skipped.map((failure) => failure.tag).join(', '),
+    );
+  } else {
+    log.info('Postgres migrations complete');
+  }
 };
