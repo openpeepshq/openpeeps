@@ -5,6 +5,20 @@ Changelog for OpenPeeps
 
 ### Features
 
+- **atproto**: add community-scoped AT Protocol adapter
+
+### Bug Fixes
+
+- **react**: lock the document scroll and center ?message= without scrollIntoView
+- **react**: lock the document scroll so the app shell can never scroll
+- **react**: scroll the conversation thread directly, not via scrollIntoView
+- **rn-components**: keep retrying the first late screen share attach
+- **react**: lock the app shell to the viewport so thread scroll stays contained
+
+## 2026-12-03
+
+### Features
+
 - **i18n**: localize front-end Zod field validation messages (2·E)
 - **markdown**: default the composer to the rich editor, drop the mode switch
 - **auth**: OpenPeeps as OIDC identity provider
