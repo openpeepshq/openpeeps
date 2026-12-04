@@ -40,6 +40,7 @@ export { NewResource } from './resources/New';
 export { EditResource } from './resources/Edit';
 export { Followers as ProfileFollowers } from './profile/Followers';
 export { PublicProfileSettings } from './settings/PublicProfile';
+export { SettingsPluginPage } from './settings/SettingsPluginPage';
 export { ThemeSettings } from './settings/Theme';
 export { FeedSettings } from './settings/Feed';
 export { AccountSettings } from './settings/Account';

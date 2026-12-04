@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { ThemedView } from '../ui/themed-view';
-import { useOpenpeeps, useServerInfo } from '@openpeepshq/react';
+import { PluginSlot, useOpenpeeps, useServerInfo } from '@openpeepshq/react';
 import { ThemedText } from '../ui/themed-text';
 import { useForm } from 'react-hook-form';
 import {
@@ -413,6 +413,9 @@ export const EditProfileForm: React.FC<EditProfileFormProps> = ({ handle }) => {
                   </ThemedText>
                 )}
               </Button>
+              {/* Web parity (plugins.profile.settings). Renders nothing until
+                  the native app mounts a PluginRegistryProvider. */}
+              <PluginSlot name="plugins.profile.settings" />
             </>
           )}
         </Form>

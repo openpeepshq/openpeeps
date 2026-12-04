@@ -42,6 +42,7 @@ vi.mock('../../components', () => ({
   useToast: () => ({ success: vi.fn(), error: vi.fn() }),
   HeaderAvatarInput: () => null,
   LocationInput: () => null,
+  PluginSlot: () => null,
 }));
 
 vi.mock('@openpeepshq/react-ui', () => ({

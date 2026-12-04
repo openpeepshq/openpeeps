@@ -90,6 +90,10 @@ sequenceDiagram
 - **Locales** — plugins export i18next resource packs. The host merges them into `GET /i18n/:lang` so plugin UI and host chrome share one `t()`. Host strings win on key conflicts; Custom Text overrides still win last.
 - **API routes** — plugins export `routes(router)` and receive an Express `Router` mounted under `/api/openpeeps/core/v1/plugins/<namespace>/<name>`.
 - **Frontend manifest** — plugins declare components that target named slots in the React UI.
+- **Member-facing slots** — `plugins.profile.fields` and
+  `plugins.profile.settings` (static), plus `plugins.profile.tabs.<slug>` (a
+  profile tab) and `plugins.settings.<slug>` (a row on `/settings` and a page
+  at `/settings/<slug>`). Web-only; see §4.
 
 ### Current state
 

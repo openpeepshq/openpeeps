@@ -73,6 +73,7 @@ import {
   EditResource,
   ProfileFollowers,
   PublicProfileSettings,
+  SettingsPluginPage,
   ThemeSettings,
   AccountSettings,
   NotificationSettingsPage,
@@ -342,6 +343,7 @@ const SettingsPages = {
   ConnectedApps: ConnectedAppsSettings,
   CalendarFeed: CalendarFeedSettings,
   Blocked: BlockedSettings,
+  Plugin: SettingsPluginPage,
 };
 
 const Admin = {
@@ -696,6 +698,10 @@ function AppShell() {
                     <Route
                       path="/settings/blocked"
                       element={<SettingsPages.Blocked />}
+                    />
+                    <Route
+                      path="/settings/:pluginPage"
+                      element={<SettingsPages.Plugin />}
                     />
 
                     {/* Admin landing: any visible section grants access */}
