@@ -9,6 +9,7 @@ import { PostMarkdown } from '../post/Markdown';
 import { ProfilePageAction } from './ProfilePageAction';
 import { ProfileStats } from './ProfileStats';
 import { profileFieldLink } from './profileFieldDisplay';
+import { PluginSlot } from '../registry/PluginSlot';
 
 export interface ProfileHeaderProps {
   profile: PublicProfile;
@@ -123,6 +124,11 @@ export function ProfileHeader({
               </div>
             );
           })}
+
+          <PluginSlot
+            name="plugins.profile.fields"
+            props={{ profile, isCurrentProfile }}
+          />
         </div>
       </div>
     </div>

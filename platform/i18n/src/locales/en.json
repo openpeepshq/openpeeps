@@ -3222,6 +3222,9 @@
       "empty": "No connected apps.",
       "since": "Connected since {{date}}",
       "revoke": "Revoke access"
+    },
+    "pluginPage": {
+      "description": "Manage this plugin."
     }
   },
   "form": {

@@ -3222,6 +3222,9 @@
       "empty": "Keine verbundenen Apps.",
       "since": "Verbunden seit {{date}}",
       "revoke": "Zugriff widerrufen"
+    },
+    "pluginPage": {
+      "description": "Dieses Plugin verwalten."
     }
   },
   "form": {
