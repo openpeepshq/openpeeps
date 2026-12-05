@@ -394,7 +394,6 @@ overrides:
   # resolutions move; terser is only ever a dep/optional-peer in this tree, so
   # no direct-dep bump path exists.
   terser: "5.51.4"
-
   # @sentry/node@10.x (platform/core, #2250; #2267 tracks the same upgrade)
   # vendors its own DB
   # instrumentations, which still emit the db.user span attribute
@@ -457,3 +456,7 @@ minimumReleaseAgeExclude:
   - '@opentelemetry/sdk-metrics'
   - '@opentelemetry/core'
   - '@opentelemetry/resources'
+
+patchedDependencies:
+  glob@7.2.3: patches/glob@7.2.3.patch
+  glob@8.1.0: patches/glob@8.1.0.patch
