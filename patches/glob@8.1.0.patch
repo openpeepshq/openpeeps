@@ -1,0 +1,72 @@
+diff --git a/common.js b/common.js
+index 61a4452f097dcd28e7c2ed6ea1a45d643b8b1641..afe8be66d26aabc022e1755a9ad4a9d8f3191cb4 100644
+--- a/common.js
++++ b/common.js
+@@ -32,19 +32,39 @@ function setupIgnores (self, options) {
+ }
+ 
+ // ignore patterns are always in dot:true mode.
++// An ignore pattern naming an absolute path (e.g. built from the process cwd)
++// is matched against the absolute form of each candidate with its glob-magic
++// escaped, so a `root`/`cwd` containing braces/brackets cannot silently
++// bypass the ignore (GHSA-c6wh-w8c3-cv3g; backport of the glob >=14
++// root-anchored ignore fix).
+ function ignoreMap (pattern) {
+   var gmatcher = null
+-  if (pattern.slice(-3) === '/**') {
++  var amatcher = null
++  if (isAbsolute(pattern)) {
++    amatcher = new Minimatch(escapePath(pattern), { dot: true })
++    if (pattern.slice(-3) === '/**') {
++      var gpattern = pattern.replace(/(\/\*\*)+$/, '')
++      gmatcher = new Minimatch(escapePath(gpattern), { dot: true })
++    }
++  } else if (pattern.slice(-3) === '/**') {
+     var gpattern = pattern.replace(/(\/\*\*)+$/, '')
+     gmatcher = new Minimatch(gpattern, { dot: true })
+   }
+ 
+   return {
+     matcher: new Minimatch(pattern, { dot: true }),
+-    gmatcher: gmatcher
++    gmatcher: gmatcher,
++    amatcher: amatcher
+   }
+ }
+ 
++// Backport of the glob >=14 root-anchored ignore fix (GHSA-c6wh-w8c3-cv3g).
++// minimatch 3.x has no `escape` export, so escape the glob-magic chars a
++// real filesystem path may contain so it is matched literally.
++function escapePath (p) {
++  return p.replace(/\\/g, '\\\\').replace(/([\[\]{}()*!?])/g, '\\\\$1')
++}
++
+ function setopts (self, pattern, options) {
+   if (!options)
+     options = {}
+@@ -229,8 +249,11 @@ function isIgnored (self, path) {
+   if (!self.ignore.length)
+     return false
+ 
+-  return self.ignore.some(function(item) {
+-    return item.matcher.match(path) || !!(item.gmatcher && item.gmatcher.match(path))
++  var abs = makeAbs(self, path)
++  return self.ignore.some(function (item) {
++    return item.matcher.match(path) ||
++      !!(item.gmatcher && (item.gmatcher.match(path) || item.gmatcher.match(abs))) ||
++      !!(item.amatcher && item.amatcher.match(abs))
+   })
+ }
+ 
+@@ -238,7 +261,9 @@ function childrenIgnored (self, path) {
+   if (!self.ignore.length)
+     return false
+ 
+-  return self.ignore.some(function(item) {
+-    return !!(item.gmatcher && item.gmatcher.match(path))
++  var abs = makeAbs(self, path)
++  return self.ignore.some(function (item) {
++    return !!(item.gmatcher && (item.gmatcher.match(path) || item.gmatcher.match(abs))) ||
++      !!(item.amatcher && item.amatcher.match(abs))
+   })
+ }

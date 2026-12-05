@@ -394,7 +394,6 @@ overrides:
   # resolutions move; terser is only ever a dep/optional-peer in this tree, so
   # no direct-dep bump path exists.
   terser: "5.51.4"
-
   # @sentry/node@10.x (platform/core, #2250; #2267 tracks the same upgrade)
   # vendors its own DB
   # instrumentations, which still emit the db.user span attribute
@@ -413,6 +412,13 @@ overrides:
   # standard gates (pnpm audit + frozen-lockfile install + the lockfile
   # grep) on the merged head instead of hand-resolving the conflicting
   # lockfile hunks.
+patchedDependencies:
+  # Backports of the glob >=14 root-anchored ignore fix (GHSA-c6wh-w8c3-cv3g,
+  # issue #2424) into the last 7.x / 8.x releases; recorded where pnpm v11
+  # stores patch references (next to the overrides above that pin those
+  # versions).
+  glob@7.2.3: patches/glob@7.2.3.patch
+  glob@8.1.0: patches/glob@8.1.0.patch
 allowBuilds:
   "@evilmartians/lefthook": true
   "@firebase/util": true
