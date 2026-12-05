@@ -400,15 +400,20 @@ export const ResourceLibrary = ({ groupId }: ResourceLibraryProps) => {
           ))}
         </View>
       ) : (
-        <ScrollView horizontal={false} contentContainerClassName="gap-4 p-4">
-          {library.posts.map((post) => (
-            <Pressable
-              key={post.id}
-              onPress={() => navigation.navigate('Post', { id: post.id })}
-            >
-              <ResourceCard post={post} layout="card" inGroup={!!groupId} />
-            </Pressable>
-          ))}
+        <ScrollView horizontal={false}>
+          {/* contentContainerClassName is not a prop the native runtime maps to
+              contentContainerStyle, so the card padding must live on a real View;
+              otherwise the cards span edge to edge (issue #1730). */}
+          <View className="gap-y-4 p-4">
+            {library.posts.map((post) => (
+              <Pressable
+                key={post.id}
+                onPress={() => navigation.navigate('Post', { id: post.id })}
+              >
+                <ResourceCard post={post} layout="card" inGroup={!!groupId} />
+              </Pressable>
+            ))}
+          </View>
         </ScrollView>
       )}
     </View>
