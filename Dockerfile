@@ -34,6 +34,9 @@ RUN npm i -g pnpm
 # registry build cache (mode=max). Per-package COPYs merge over these files
 # and leave node_modules alone (.dockerignore excludes it from the context).
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+# Patch files (patchedDependencies) are needed at install time, but the source
+# COPY lands after install — copy them here so `pnpm install` can find them.
+COPY patches/ patches/
 COPY --parents \
     libraries/*/package.json \
     platform/*/package.json \
@@ -166,6 +169,9 @@ WORKDIR /apat
 # registry build cache (mode=max). Per-package COPYs merge over these files
 # and leave node_modules alone (.dockerignore excludes it from the context).
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+# Patch files (patchedDependencies) are needed at install time, but the source
+# COPY lands after install — copy them here so `pnpm install` can find them.
+COPY patches/ patches/
 COPY --parents \
     libraries/*/package.json \
     platform/*/package.json \
