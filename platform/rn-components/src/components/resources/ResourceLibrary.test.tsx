@@ -16,8 +16,8 @@ let mockTranslations: Record<string, string> = {};
 let mockLibrary: Record<string, unknown> = {};
 
 jest.mock('react-native', () => ({
-  View: (props: { children?: unknown }) =>
-    React.createElement('View', null, props.children),
+  View: (props: { children?: unknown; className?: string }) =>
+    React.createElement('View', { className: props.className }, props.children),
   Pressable: (props: {
     children?: unknown;
     onPress?: () => void;
@@ -293,6 +293,37 @@ describe('ResourceLibrary breadcrumb long path (issue #2174)', () => {
     expect(crumb).toBeTruthy();
     expect(crumb!.props.className).toContain('shrink');
     expect(crumb!.props.numberOfLines).toBe(1);
+  });
+});
+
+describe('ResourceLibrary card view padding (issue #1730)', () => {
+  it('applies the card-list padding on a real View, not contentContainerClassName', () => {
+    mockTranslations = {};
+    mockLibrary = {
+      ...libraryFor([slashPost, nestedPost]),
+      view: 'cards',
+      hierarchy: false,
+    };
+
+    const tree = render(
+      React.createElement(ResourceLibrary, {
+        groupId: 'g1',
+      } as ResourceLibraryProps)
+    );
+
+    // The card view is the library's default view. Its posts must be
+    // padded by a real View: `contentContainerClassName` is not a prop the
+    // native runtime maps to `contentContainerStyle`, so leaving the padding
+    // there made the cards span edge to edge. The filter block uses
+    // `gap-y-3 p-4`, so `gap-y-4 p-4` uniquely identifies the card list.
+    const cardPadding = tree.root
+      .findAllByType('View')
+      .map((node) => node.props.className ?? '')
+      .filter(
+        (className: string) =>
+          className.includes('p-4') && className.includes('gap-y-4')
+      );
+    expect(cardPadding.length).toBeGreaterThan(0);
   });
 });
 
