@@ -736,7 +736,8 @@
       "title": "Create Group",
       "submit": "Create",
       "error": "Failed to create group",
-      "success": "Group created"
+      "success": "Group created",
+      "successToast": "Group created"
     },
     "edit": {
       "title": "Edit group",
@@ -1652,7 +1653,10 @@
       "rsvps": "RSVPs",
       "bookmarks": "Bookmarks",
       "backToMembers": "Back to members",
-      "notFound": "Profile not found"
+      "notFound": "Profile not found",
+      "editRoles": {
+        "successToast": "Roles updated"
+      }
     },
     "groups": {
       "title": "Groups",
@@ -3659,7 +3663,8 @@
       },
       "sendReport": "Send Report",
       "reportSuccess": "Thank you for letting us know. Your feedback help us make the {{name}} community better for everyone!",
-      "reportError": "Failed to send report. Please try again later."
+      "reportError": "Failed to send report. Please try again later.",
+      "successToast": "Report sent"
     }
   },
   "location": {

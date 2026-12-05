@@ -24,6 +24,8 @@ export const NewGroup: React.FC<NewGroupProps> = ({ navigation }) => {
     submitting,
     error,
     clearError,
+    success,
+    clearSuccess,
     fieldErrors,
     canCreate,
     submit,
@@ -34,6 +36,12 @@ export const NewGroup: React.FC<NewGroupProps> = ({ navigation }) => {
     Toast.show({ type: 'error', text1: error });
     clearError();
   }, [error, clearError]);
+
+  React.useEffect(() => {
+    if (!success) return;
+    Toast.show({ type: 'success', text1: success });
+    clearSuccess();
+  }, [success, clearSuccess]);
 
   React.useEffect(() => {
     if (me && !canCreate) {

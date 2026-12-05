@@ -55,11 +55,13 @@ export const useNewGroup = () => {
   }));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<GroupFormFieldErrors>({});
 
   const submit = async () => {
     if (!canCreate) return;
     setError(null);
+    setSuccess(null);
     const nextFieldErrors = groupFormFieldErrors(groupData, t, {
       additionalForbiddenHandles,
     });
@@ -87,6 +89,9 @@ export const useNewGroup = () => {
       const group = (await createGroup({ ...data, members })) as {
         handle: string;
       };
+      setSuccess(
+        t('groups.create.successToast', { defaultValue: 'Group created' }),
+      );
       navigate({ type: 'group', handle: group.handle });
     } catch (err) {
       if (apiErrorKey(err) === HANDLE_RESERVED_MESSAGE) {
@@ -123,6 +128,8 @@ export const useNewGroup = () => {
     submitting,
     error,
     clearError: () => setError(null),
+    success,
+    clearSuccess: () => setSuccess(null),
     fieldErrors,
     canCreate,
     submit,

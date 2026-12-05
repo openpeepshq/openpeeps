@@ -736,7 +736,8 @@
       "title": "Gruppe erstellen",
       "submit": "Erstellen",
       "error": "Gruppe konnte nicht erstellt werden",
-      "success": "Gruppe erstellt"
+      "success": "Gruppe erstellt",
+      "successToast": "Gruppe erstellt"
     },
     "join": {
       "submit": "Gruppe beitreten",
@@ -1590,7 +1591,10 @@
       "rsvps": "Zusagen",
       "bookmarks": "Lesezeichen",
       "backToMembers": "Zurück zur Mitgliederliste",
-      "notFound": "Profil nicht gefunden"
+      "notFound": "Profil nicht gefunden",
+      "editRoles": {
+        "successToast": "Rollen aktualisiert"
+      }
     },
     "community": {
       "totalProfiles": "Profile gesamt",
@@ -3659,7 +3663,8 @@
       },
       "sendReport": "Meldung senden",
       "reportSuccess": "Vielen Dank für Ihre Mitteilung. Ihr Feedback hilft uns, die {{name}}-Community für alle besser zu machen!",
-      "reportError": "Meldung konnte nicht gesendet werden. Bitte versuchen Sie es später erneut."
+      "reportError": "Meldung konnte nicht gesendet werden. Bitte versuchen Sie es später erneut.",
+      "successToast": "Meldung gesendet"
     }
   },
   "location": {

@@ -1,11 +1,18 @@
+import { useEffect } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useT, useSetPageHeader } from '../../index';
-import { GroupForm, ProfilesInput, useCurrentProfile } from '../../components';
+import {
+  GroupForm,
+  ProfilesInput,
+  useCurrentProfile,
+  useToast,
+} from '../../components';
 import { useNewGroup } from '../../hooks';
 import { Button, Label, Toast } from '@openpeepshq/react-ui';
 
 export function NewGroup() {
   const t = useT();
+  const toast = useToast();
   const me = useCurrentProfile();
   const {
     groupData,
@@ -15,10 +22,19 @@ export function NewGroup() {
     submitting,
     error,
     clearError,
+    success,
+    clearSuccess,
     fieldErrors,
     canCreate,
     submit,
   } = useNewGroup();
+
+  useEffect(() => {
+    if (success) {
+      toast.success(success);
+      clearSuccess();
+    }
+  }, [success, toast, clearSuccess]);
 
   useSetPageHeader(
     canCreate

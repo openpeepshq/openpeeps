@@ -11,6 +11,7 @@ import {
 import { useOpenpeeps } from '../../contexts/openpeeps';
 import { useT } from '../../i18n';
 import { useServerInfo } from '../server-data';
+import { useToast } from '../layout/ToastProvider';
 
 export interface ReportProfileOrPostModalProps {
   reportType: 'profile' | 'post';
@@ -30,6 +31,7 @@ export function ReportProfileOrPostModal({
   onClose,
 }: ReportProfileOrPostModalProps) {
   const t = useT();
+  const toast = useToast();
   const serverInfo = useServerInfo();
   const { openpeepsApi } = useOpenpeeps();
   const createReport = openpeepsApi.createReportAction();
@@ -67,6 +69,9 @@ export function ReportProfileOrPostModal({
         profileId: profile?.id ?? post?.profile.id ?? '',
         report: { comment, category, forward: false },
       });
+      toast.success(
+        t('reports.create.successToast', { defaultValue: 'Report sent' }),
+      );
       onClose();
     } finally {
       setSubmitting(false);
