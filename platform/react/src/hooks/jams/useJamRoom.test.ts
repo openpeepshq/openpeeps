@@ -29,7 +29,7 @@ let contextValue: {
   isIntentionalLeave: () => boolean;
 };
 let postData: { type: string; jam?: { banned?: string[] } } | undefined;
-let jamState: { active: boolean };
+let jamState: { active: boolean } | undefined;
 let tokenMock: ReturnType<typeof vi.fn>;
 
 vi.mock('../../i18n', () => ({
@@ -184,5 +184,62 @@ describe('useJamRoom removed-from-jam state', () => {
       captured?.handleDisconnected(DisconnectReason.SERVER_SHUTDOWN);
     });
     expect(captured?.removedFromJam).toBe(false);
+  });
+});
+
+describe('useJamRoom waiting-room request-join gating', () => {
+  it('offers a request-to-join to a non-moderator on a live waiting-room jam', () => {
+    me = { id: 'visitor' };
+    contextValue = {
+      ...contextValue,
+      jam: { moderators: ['mod1'], waitingRoom: true },
+    };
+    jamState = { active: true };
+    mount();
+    expect(captured?.canRequestJoin).toBe(true);
+    expect(captured?.canDirectJoin).toBe(false);
+  });
+
+  // Issue #1780: when the host leaves or closes the jam the LiveKit room is
+  // gone, so `active` flips false. The visitor must no longer see the
+  // request-join (stuck "waiting for a moderator") screen; the not-active
+  // fallback takes over once the state query refetches.
+  it('drops request-join once the waiting-room jam is no longer active', () => {
+    me = { id: 'visitor' };
+    contextValue = {
+      ...contextValue,
+      jam: { moderators: ['mod1'], waitingRoom: true },
+    };
+    jamState = { active: true };
+    mount();
+    expect(captured?.canRequestJoin).toBe(true);
+
+    act(() => {
+      jamState = { active: false };
+      root?.render(createElement(RoomHost));
+    });
+    expect(captured?.canRequestJoin).toBe(false);
+  });
+
+  it('never offers request-join on a jam without a waiting room', () => {
+    me = { id: 'visitor' };
+    jamState = { active: true };
+    mount();
+    expect(captured?.canRequestJoin).toBe(false);
+  });
+
+  // Pins the first-load behavior: before the first jam-state fetch resolves
+  // (`jamStateQuery.data === undefined`) `jamActive` is false, so the
+  // request-join screen must not flash up even on a live waiting-room jam —
+  // the not-active fallback takes over until the state query lands.
+  it('does not offer request-join while the jam state is still loading', () => {
+    me = { id: 'visitor' };
+    contextValue = {
+      ...contextValue,
+      jam: { moderators: ['mod1'], waitingRoom: true },
+    };
+    jamState = undefined;
+    mount();
+    expect(captured?.canRequestJoin).toBe(false);
   });
 });
