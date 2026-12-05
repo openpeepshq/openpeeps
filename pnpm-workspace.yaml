@@ -34,10 +34,12 @@ overrides:
   # 0.8.x deltas are the advisory fixes inside hybi/message/stream_reader),
   # so faye-websocket@0.11.4 is source-compatible. 0.8.x raises the
   # websocket-extensions floor to >=0.2.0 (resolved 0.3.0, a constructor +
-  # validateOptions/add/process* API that 0.8.x uses). Pinned to 0.8.2, the
-  # newest 0.8.x past the minimumReleaseAge window — re-point to a later 0.8.x
-  # once it clears 24h (same line, no new API surface).
-  faye-websocket>websocket-driver: "0.8.2"
+  # validateOptions/add/process* API that 0.8.x uses). Re-pointed from 0.8.2
+  # to 0.8.3 (same line, no new API surface) to clear the two 0.8.2
+  # advisories: GHSA-mxfr-rg9v-vp3c (server crash on message data in the same
+  # TCP chunk as the handshake headers) and GHSA-pgmr-8h6h-x8vv (memory
+  # exhaustion on data sent after the server's Close frame).
+  faye-websocket>websocket-driver: "0.8.3"
   "@types/react": "19.2.14"
   react: "19.2.6"
   react-dom: "19.2.6"
