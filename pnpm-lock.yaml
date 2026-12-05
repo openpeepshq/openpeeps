@@ -5,6 +5,7 @@ settings:
   excludeLinksFromLockfile: false
 
 overrides:
+  stripe: 18.4.0
   eslint>jiti: 1.21.7
   vite>jiti: 1.21.7
   faye-websocket>websocket-driver: 0.8.3
@@ -881,7 +882,7 @@ importers:
         specifier: 0.35.5
         version: 0.35.5(@types/node@22.19.17)
       stripe:
-        specifier: ^18.4.0
+        specifier: 18.4.0
         version: 18.4.0(@types/node@22.19.17)
       tweetnacl:
         specifier: ^1.0.3
