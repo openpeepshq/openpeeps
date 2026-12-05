@@ -8,9 +8,11 @@ import { useForm } from 'react-hook-form';
 import { Form, FormField, FormInput } from '../../components/ui/form';
 import Toast from 'react-native-toast-message';
 import { Button } from '../../components/ui/button';
+import { Input } from '../../components/ui/input';
+import { Label } from '../../components/ui/label';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { Account } from '@openpeepshq/common';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { downloadDocument } from '../../lib/downloadFile';
 import { unregisterPushForLogout } from '../../lib/push-notifications';
@@ -186,6 +188,46 @@ export const AccountSettings: React.FC<AccountSettingsProps> = () => {
       });
     } finally {
       setVerifying(false);
+    }
+  };
+
+  const deleteCurrentAccount = openpeepsApi.deleteCurrentAccountAction();
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deleteConfirmed, setDeleteConfirmed] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const openDeleteDialog = () => {
+    setDeletePassword('');
+    setDeleteConfirmed(false);
+    setDeleteError(null);
+    setDeleteDialogOpen(true);
+  };
+
+  const handleDeleteAccount = async () => {
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      // Run FCM cleanup *before* the destructive delete, while the auth token
+      // and the server subscription row are still valid — the same invariant
+      // the logout helper documents for the password-update path. After
+      // `deleteCurrentAccount` the account (and its push rows) are gone, so the
+      // helper's authenticated list call would fail and surface a spurious
+      // "could not remove push notifications" toast.
+      await unregisterPushForLogout(client);
+      await deleteCurrentAccount({ password: deletePassword });
+      // Clear credentials and switch the app to the signed-out state.
+      await logout();
+    } catch (err) {
+      setDeleteError(
+        t('settings.account.deleteError', {
+          defaultValue: 'Failed to delete account: {{error}}',
+          error: err instanceof Error ? err.message : String(err),
+        })
+      );
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -390,10 +432,143 @@ export const AccountSettings: React.FC<AccountSettingsProps> = () => {
                   )}
                 </Button>
               </View>
+              <View className="mt-2 w-full rounded-md border border-destructive p-4">
+                <ThemedText className="text-sm font-medium">
+                  {t('settings.account.dangerZone', {
+                    defaultValue: 'Danger zone',
+                  })}
+                </ThemedText>
+                <ThemedText className="mt-1 text-sm text-muted-foreground">
+                  {t('settings.account.deleteAccountDescription', {
+                    defaultValue:
+                      'Deleting your account permanently removes your login and your profile. Posts and messages you sent are kept. This cannot be undone.',
+                  })}
+                </ThemedText>
+                <Button
+                  variant="destructive"
+                  className="mt-3"
+                  testID="settings-delete-account-button"
+                  onPress={openDeleteDialog}
+                >
+                  <ThemedText className="text-sm">
+                    {t('settings.account.deleteAccount', {
+                      defaultValue: 'Delete my account',
+                    })}
+                  </ThemedText>
+                </Button>
+              </View>
             </ThemedView>
           </Form>
         </KeyboardAwareScrollView>
       </ThemedView>
+
+      <Modal
+        visible={deleteDialogOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => !deleting && setDeleteDialogOpen(false)}
+      >
+        <Pressable
+          onPress={() => !deleting && setDeleteDialogOpen(false)}
+          className="bg-black/60 flex-1 items-center justify-center"
+        >
+          <Pressable
+            onPress={() => undefined}
+            className="w-11/12 max-w-lg rounded-lg bg-background p-4"
+          >
+            <ThemedText className="text-base font-medium">
+              {t('settings.account.deleteAccountTitle', {
+                defaultValue: 'Delete my account',
+              })}
+            </ThemedText>
+            <ThemedText className="mt-2 text-sm text-muted-foreground">
+              {t('settings.account.deleteAccountConfirm', {
+                defaultValue:
+                  'This permanently deletes your account and profile. You will be signed out and cannot log in again.',
+              })}
+            </ThemedText>
+            <View className="mt-4 gap-y-3">
+              <Label>
+                {t('settings.account.oldPassword', {
+                  defaultValue: 'Current password',
+                })}
+              </Label>
+              <Input
+                value={deletePassword}
+                onChangeText={setDeletePassword}
+                placeholder={t('settings.account.oldPasswordPlaceholder', {
+                  defaultValue: 'Enter your current password',
+                })}
+                secureTextEntry
+                autoComplete="password"
+                testID="settings-delete-password-input"
+              />
+              <Pressable
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: deleteConfirmed }}
+                onPress={() =>
+                  !deleting && setDeleteConfirmed(!deleteConfirmed)
+                }
+                className="flex-row items-center gap-x-2"
+                testID="settings-delete-confirm-checkbox"
+              >
+                <View
+                  className={`h-4 w-4 items-center justify-center rounded-sm border ${
+                    deleteConfirmed
+                      ? 'border-primary bg-primary'
+                      : 'border-border'
+                  }`}
+                >
+                  {deleteConfirmed ? (
+                    <ThemedText className="text-xs text-primary-foreground">
+                      ✓
+                    </ThemedText>
+                  ) : null}
+                </View>
+                <ThemedText className="text-sm">
+                  {t('settings.account.deleteAccountAcknowledge', {
+                    defaultValue:
+                      'I understand my account will be permanently deleted',
+                  })}
+                </ThemedText>
+              </Pressable>
+            </View>
+            {deleteError ? (
+              <ThemedText className="mt-3 text-sm text-error">
+                {deleteError}
+              </ThemedText>
+            ) : null}
+            <View className="mt-4 flex-row justify-end gap-x-2">
+              <Button
+                variant="outline"
+                testID="settings-delete-cancel-button"
+                disabled={deleting}
+                onPress={() => setDeleteDialogOpen(false)}
+              >
+                <ThemedText className="text-sm">
+                  {t('common.actions.cancel', { defaultValue: 'Cancel' })}
+                </ThemedText>
+              </Button>
+              <Button
+                variant="destructive"
+                testID="settings-delete-confirm-button"
+                disabled={!deletePassword || !deleteConfirmed || deleting}
+                onPress={() => void handleDeleteAccount()}
+              >
+                {deleting ? (
+                  <ActivityIndicator size={16} />
+                ) : (
+                  <ThemedText className="text-sm">
+                    {t('settings.account.deleteAccount', {
+                      defaultValue: 'Delete my account',
+                    })}
+                  </ThemedText>
+                )}
+              </Button>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </ThemedView>
   );
 };

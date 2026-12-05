@@ -767,6 +767,12 @@ export const updateAccountPasswordRequestSchema = z.object({
 export type UpdateAccountPasswordRequest = z.infer<
   typeof updateAccountPasswordRequestSchema
 >;
+export const deleteAccountRequestSchema = z.object({
+  password: z.string().min(1, {
+    message: ZOD_MESSAGE_CODES.required,
+  }),
+});
+export type DeleteAccountRequest = z.infer<typeof deleteAccountRequestSchema>;
 export const updateAccountPasswordFormSchema =
   updateAccountPasswordRequestSchema
     .refine((data) => data.newPassword === data.confirmPassword, {

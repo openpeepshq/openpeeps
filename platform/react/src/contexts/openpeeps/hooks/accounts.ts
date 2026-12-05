@@ -58,6 +58,10 @@ export const accountHooks = (client: OpenpeepsClient) => ({
     ['accounts'],
     ['current'],
   ]),
+  deleteCurrentAccountAction: payloadMutation(client.accounts.current.delete, [
+    ['accounts'],
+    ['current'],
+  ]),
   createPushSubscriptionAction: payloadMutation(
     client.accounts.current.createPushSubscription,
     [['accounts'], ['current']],

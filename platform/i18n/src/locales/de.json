@@ -2933,6 +2933,13 @@
       "exportNotFound": "Dieser Export wurde nicht gefunden. Bitte starten Sie einen neuen.",
       "exportPreparing": "Ihr Export wird vorbereitet …",
       "exportDownloadFailed": "Keine App zum Herunterladen der Datei gefunden. Bitte versuchen Sie es erneut.",
+      "dangerZone": "Gefahrenzone",
+      "deleteAccount": "Mein Konto löschen",
+      "deleteAccountDescription": "Das Löschen Ihres Kontos entfernt Ihren Login und Ihr Profil dauerhaft. Von Ihnen gesendete Beiträge und Nachrichten bleiben erhalten. Dies kann nicht rückgängig gemacht werden.",
+      "deleteAccountTitle": "Mein Konto löschen",
+      "deleteAccountConfirm": "Dadurch werden Ihr Konto und Ihr Profil dauerhaft gelöscht. Sie werden abgemeldet und können sich nicht mehr anmelden.",
+      "deleteAccountAcknowledge": "Mir ist bewusst, dass mein Konto dauerhaft gelöscht wird",
+      "deleteError": "Konto konnte nicht gelöscht werden: {{error}}",
       "title": "Kontoeinstellungen"
     },
     "billing": {

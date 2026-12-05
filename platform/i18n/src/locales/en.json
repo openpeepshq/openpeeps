@@ -2934,6 +2934,13 @@
       "exportNotFound": "This export could not be found. Please start a new one.",
       "exportPreparing": "Preparing your export…",
       "exportDownloadFailed": "No app was found to download the file. Please try again.",
+      "dangerZone": "Danger zone",
+      "deleteAccount": "Delete my account",
+      "deleteAccountDescription": "Deleting your account permanently removes your login and your profile. Posts and messages you sent are kept. This cannot be undone.",
+      "deleteAccountTitle": "Delete my account",
+      "deleteAccountConfirm": "This permanently deletes your account and profile. You will be signed out and cannot log in again.",
+      "deleteAccountAcknowledge": "I understand my account will be permanently deleted",
+      "deleteError": "Failed to delete account: {{error}}",
       "title": "Account Settings"
     },
     "billing": {

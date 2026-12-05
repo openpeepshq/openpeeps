@@ -21,11 +21,26 @@ const downloadUrl = jest.fn(async () => 'https://x/export?token=tok');
 const statusResults: Array<Record<string, unknown>> = [];
 const downloadDocument = jest.fn();
 const toastShow = jest.fn();
+// Self-delete flow fakes (issue #1766 danger zone).
+const deleteAccountMock = jest.fn();
+const logoutMock = jest.fn();
+// Result of the FCM cleanup helper in the self-delete tests.
+let pushCleanupResult = 'ok';
 
 jest.mock('react-native', () => ({
   View: (props: { children?: unknown }) =>
     React.createElement('View', null, props.children),
   ActivityIndicator: () => null,
+  // `Modal` renders its children only when `visible` so the danger-zone
+  // dialog is testable; `Pressable` passes through `onPress`/`testID`.
+  Modal: (props: { visible?: boolean; children?: unknown }) =>
+    props.visible ? React.createElement('Modal', null, props.children) : null,
+  Pressable: (props: Record<string, unknown>) =>
+    React.createElement('Pressable', props),
+  // `TextInput` is what the mocked `Input` renders; pass through the props
+  // the self-delete flow reads (`value`, `onChangeText`, `testID`).
+  TextInput: (props: Record<string, unknown>) =>
+    React.createElement('TextInput', props),
   Linking: {
     canOpenURL: jest.fn(async () => true),
     openURL: jest.fn(async () => undefined),
@@ -58,9 +73,10 @@ jest.mock('@openpeepshq/react', () => ({
   useOpenpeeps: () => ({
     openpeepsApi: {
       useCurrentAccount: () => ({ data: undefined }),
-      logoutAction: jest.fn(),
+      logoutAction: () => logoutMock,
       updateCurrentAccountAction: jest.fn(),
       validationEmailAction: jest.fn(),
+      deleteCurrentAccountAction: () => deleteAccountMock,
     },
     queryClient: { invalidateQueries: jest.fn() },
     client: {
@@ -107,7 +123,7 @@ jest.mock('../../lib/downloadFile', () => ({
 }));
 
 jest.mock('../../lib/push-notifications', () => ({
-  unregisterPushForLogout: jest.fn(async () => 'ok'),
+  unregisterPushForLogout: jest.fn(async () => pushCleanupResult),
 }));
 
 jest.mock('../../components/ui/themed-view', () => ({
@@ -132,6 +148,20 @@ jest.mock('../../components/ui/form', () => ({
 jest.mock('../../components/ui/button', () => ({
   Button: (props: Record<string, unknown>) =>
     React.createElement('Button', props),
+}));
+
+// The danger-zone dialog uses the raw `Input`/`Label` UI primitives. Mock them
+// directly (rather than letting Jest resolve the real modules, whose
+// transitive `@openpeepshq/common/lib` ESM import ts-jest cannot parse) and
+// pass through the props the self-delete flow reads.
+jest.mock('../../components/ui/input', () => ({
+  Input: (props: Record<string, unknown>) =>
+    React.createElement('Input', props),
+}));
+
+jest.mock('../../components/ui/label', () => ({
+  Label: (props: { children?: unknown }) =>
+    React.createElement('Label', null, props.children),
 }));
 
 jest.mock('../../components/layout', () => ({
@@ -205,6 +235,9 @@ beforeEach(() => {
   statusResults.length = 0;
   downloadDocument.mockClear();
   toastShow.mockClear();
+  deleteAccountMock.mockClear();
+  logoutMock.mockClear();
+  pushCleanupResult = 'ok';
   tree = undefined;
 });
 
@@ -309,5 +342,127 @@ describe('RN account export flow (issue #237 round-8 S1/S3)', () => {
     expect(textCount('Preparing your export…')).toBe(1);
     await advance(15 * 60 * 1000 + 1); // let the deadline stop polling
     expect(textCount('Preparing your export…')).toBe(0);
+  });
+});
+
+describe('RN account self-delete (issue #1766 danger zone)', () => {
+  const byTestId = (id: string) =>
+    tree!.root.find((node: Instance) => node.props?.testID === id) as Instance;
+
+  const byText = (text: string) =>
+    tree!.root.find(
+      (node: Instance) =>
+        node.type === 'ThemedText' && node.children?.includes(text)
+    ) as Instance;
+
+  // State-changing interactions must run inside `act` so the re-render is
+  // flushed before the tree is queried again (the dialog opens on press).
+  const tap = (id: string) =>
+    ReactTestRenderer.act(() => {
+      byTestId(id).props!.onPress!();
+    });
+  const typePassword = (value: string) =>
+    ReactTestRenderer.act(() => {
+      byTestId('settings-delete-password-input').props!.onChangeText!(value);
+    });
+
+  const confirmDisabled = () =>
+    byTestId('settings-delete-confirm-button').props!.disabled;
+
+  const openDeleteDialog = () => {
+    tap('settings-delete-account-button');
+    typePassword('password123');
+    tap('settings-delete-confirm-checkbox');
+  };
+
+  // The confirm handler is fire-and-forget (`void handleDeleteAccount()`), so
+  // flush the microtask queue for its await chain (delete -> FCM cleanup ->
+  // logout) to settle before asserting.
+  const flushPromises = async () => {
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+  };
+
+  it('gates the confirm action behind the password and acknowledgement', () => {
+    deleteAccountMock.mockResolvedValue({ success: true });
+    renderPage();
+
+    // The danger zone is present on the account page.
+    expect(byText('Delete my account')).toBeTruthy();
+
+    tap('settings-delete-account-button');
+    expect(confirmDisabled()).toBe(true); // no password yet
+    typePassword('password123');
+    expect(confirmDisabled()).toBe(true); // no acknowledgement yet
+    tap('settings-delete-confirm-checkbox');
+    expect(confirmDisabled()).toBe(false);
+
+    // Cancel closes the dialog again.
+    tap('settings-delete-cancel-button');
+    expect(
+      tree!.root.findAll(
+        (n: Instance) => n.props?.testID === 'settings-delete-confirm-button'
+      )
+    ).toHaveLength(0);
+  });
+
+  it('deletes the account, then signs out (FCM cleanup + logout)', async () => {
+    deleteAccountMock.mockResolvedValue({ success: true });
+    renderPage();
+    openDeleteDialog();
+
+    await ReactTestRenderer.act(async () => {
+      byTestId('settings-delete-confirm-button').props!.onPress!();
+      await flushPromises();
+    });
+
+    expect(deleteAccountMock).toHaveBeenCalledTimes(1);
+    expect(deleteAccountMock).toHaveBeenCalledWith({ password: 'password123' });
+    expect(logoutMock).toHaveBeenCalled();
+  });
+
+  it('does not surface a spurious push-cleanup toast when cleanup fails (review round-2 S1)', async () => {
+    // The FCM cleanup now runs *before* the destructive delete (while the
+    // token and server row are still valid). If it still fails, the delete
+    // should proceed and sign out — the account (and its push rows) are gone
+    // after the delete anyway, so a "could not remove push notifications"
+    // toast would be spurious on this path.
+    pushCleanupResult = 'failed';
+    deleteAccountMock.mockResolvedValue({ success: true });
+    renderPage();
+    openDeleteDialog();
+
+    await ReactTestRenderer.act(async () => {
+      byTestId('settings-delete-confirm-button').props!.onPress!();
+      await flushPromises();
+    });
+
+    expect(deleteAccountMock).toHaveBeenCalledTimes(1);
+    expect(logoutMock).toHaveBeenCalled();
+    const pushCleanupToasts = toasts().filter(
+      (c: Record<string, unknown>) =>
+        c?.text1 === 'Could not remove push notifications for this device.' ||
+        c?.text1 === 'settings.notifications.pushCleanupFailed'
+    );
+    expect(pushCleanupToasts).toHaveLength(0);
+  });
+
+  it('surfaces the delete error and keeps the dialog open on failure', async () => {
+    deleteAccountMock.mockRejectedValue(new Error('boom'));
+    renderPage();
+    tap('settings-delete-account-button');
+    typePassword('wrong');
+    tap('settings-delete-confirm-checkbox');
+
+    await ReactTestRenderer.act(async () => {
+      byTestId('settings-delete-confirm-button').props!.onPress!();
+      await flushPromises();
+    });
+
+    expect(logoutMock).not.toHaveBeenCalled();
+    // `deleteError` is `Failed to delete account: {{error}}` -> the message
+    // renders correctly only if the `error` option is passed to `t`.
+    expect(textCount('Failed to delete account: boom')).toBe(1);
+    // The dialog stays open after a failed attempt.
+    expect(byTestId('settings-delete-confirm-button')).toBeTruthy();
   });
 });
