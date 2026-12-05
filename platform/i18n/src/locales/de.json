@@ -4246,6 +4246,9 @@
   "capabilities": {
     "roles": {
       "capability": "Berechtigung",
+      "cap": {
+        "poll": "Umfrage"
+      },
       "allowAll": "Alle",
       "saveSuccess": "Rollenberechtigungen aktualisiert",
       "noUpdateCapability": "Ohne core-roles-update können Sie Rollenberechtigungen nur ansehen, aber nicht bearbeiten.",

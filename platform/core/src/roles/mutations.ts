@@ -6,8 +6,11 @@ import {
   defaultRoles,
   findRoleDefaultsVersion,
 } from '@openpeepshq/common/types';
-import { capabilitySetsEqual } from '@openpeepshq/common/lib';
-import { findRole, findRoleByKey } from './finders';
+import {
+  capabilitySetsEqual,
+  renameLegacyPollCreateCapabilities,
+} from '@openpeepshq/common/lib';
+import { findRole, findRoleByKey, listRoles } from './finders';
 import { allpeepDb } from '../db';
 import { conflict } from '../errors';
 import { rolesMapping } from './mapping';
@@ -134,6 +137,26 @@ export const updateRole = (
     return role;
   });
 
+/**
+ * Legacy capability keys stored before the Roles page aligned poll rows with
+ * the enforced `core-posts-create-question-*` capability. Poll creation is
+ * always enforced under `create-question` (see canCreatePost), so any role
+ * carrying a `create-poll-*` key was holding an inert grant. Returns the
+ * rename patches for each role that has one (id -> capabilities), or {} when
+ * nothing changes. Pure over the passed roles so it is unit-testable; the
+ * caller persists the patches and runs it once per boot (setDefaultRoles).
+ */
+export const migrateLegacyPollCreateCapabilities = (
+  roles: Role[],
+): Record<string, Capabilities> => {
+  const patches: Record<string, Capabilities> = {};
+  for (const role of roles) {
+    const renamed = renameLegacyPollCreateCapabilities(role.capabilities);
+    if (renamed) patches[role.id] = renamed;
+  }
+  return patches;
+};
+
 export const setDefaultRoles = async () => {
   for (const role of defaultRoles) {
     const existingRole = await findRoleByKey(role.key);
@@ -156,5 +179,12 @@ export const setDefaultRoles = async () => {
       const rebased = rebaseRoleToCurrentDefaults(existingRole, role);
       if (rebased) await updateRole(existingRole.id, rebased);
     }
+  }
+  // Idempotent one-time reconciliation of legacy poll create keys for all
+  // roles, built-in and custom. Runs after seeding so brand-new roles are
+  // included; a re-run on the next boot finds no legacy keys and is a no-op.
+  const legacyPatches = migrateLegacyPollCreateCapabilities(await listRoles());
+  for (const [id, capabilities] of Object.entries(legacyPatches)) {
+    await updateRole(id, { capabilities });
   }
 };

@@ -26,6 +26,8 @@ import {
   checkAccountCapabilities,
   checkAccountCreateAuthorization,
   ACCOUNT_CREATE_CAPABILITY,
+  renameLegacyPollCreateCapabilities,
+  legacyPollCreateCapabilityRenames,
 } from '../capabilitiesHelpers';
 import { defaultRoles } from '../../types/roleDefaults';
 import type {
@@ -1413,6 +1415,89 @@ describe('capabilitiesHelpers', () => {
       );
       expect(result.success).toBe(false);
       expect(result.missingCapabilities).toContain(ACCOUNT_CREATE_CAPABILITY);
+    });
+  });
+
+  describe('renameLegacyPollCreateCapabilities', () => {
+    it('renames legacy poll create keys in add', () => {
+      expect(
+        renameLegacyPollCreateCapabilities({
+          add: ['core-posts-create-poll-public', 'core-posts-read'],
+          remove: [],
+        }),
+      ).toEqual({
+        add: ['core-posts-create-question-public', 'core-posts-read'],
+        remove: [],
+      });
+    });
+
+    it('renames legacy poll create keys in remove', () => {
+      expect(
+        renameLegacyPollCreateCapabilities({
+          add: [],
+          remove: ['core-posts-create-poll-local'],
+        }),
+      ).toEqual({
+        add: [],
+        remove: ['core-posts-create-question-local'],
+      });
+    });
+
+    it('dedupes when a role already carries the renamed key', () => {
+      expect(
+        renameLegacyPollCreateCapabilities({
+          add: [
+            'core-posts-create-poll-private',
+            'core-posts-create-question-private',
+          ],
+          remove: [],
+        }),
+      ).toEqual({
+        add: ['core-posts-create-question-private'],
+        remove: [],
+      });
+    });
+
+    it('leaves other caps untouched, including group-scoped core-posts-create-poll', () => {
+      expect(
+        renameLegacyPollCreateCapabilities({
+          add: [
+            'core-posts-create-poll',
+            'core-posts-create-poll-direct',
+            'core-posts-create-article-public',
+          ],
+          remove: [],
+        }),
+      ).toEqual({
+        add: [
+          'core-posts-create-poll',
+          'core-posts-create-question-direct',
+          'core-posts-create-article-public',
+        ],
+        remove: [],
+      });
+    });
+
+    it('returns null when there are no legacy keys', () => {
+      expect(
+        renameLegacyPollCreateCapabilities({
+          add: ['core-posts-create-question-public'],
+          remove: [],
+        }),
+      ).toBeNull();
+      expect(renameLegacyPollCreateCapabilities(undefined)).toBeNull();
+      expect(
+        renameLegacyPollCreateCapabilities({ add: [], remove: [] }),
+      ).toBeNull();
+    });
+
+    it('maps exactly the four visibility-suffixed poll create keys', () => {
+      expect(Object.keys(legacyPollCreateCapabilityRenames).sort()).toEqual([
+        'core-posts-create-poll-direct',
+        'core-posts-create-poll-local',
+        'core-posts-create-poll-private',
+        'core-posts-create-poll-public',
+      ]);
     });
   });
 

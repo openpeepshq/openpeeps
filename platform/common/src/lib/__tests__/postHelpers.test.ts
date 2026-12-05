@@ -1300,6 +1300,30 @@ describe('postHelpers', () => {
       ).toBe(false);
     });
 
+    // Polls are stored as post type `question`, so poll creation is gated by
+    // the `core-posts-create-question-*` capability — the same keys the Roles
+    // page matrix now lists (it previously listed inert `core-posts-create-poll-*`
+    // rows). Regression: the displayed row and the enforced key must agree.
+    it('allows a role granted core-posts-create-question-* to create polls', () => {
+      expect(
+        canCreatePostTypeIgnoringScopes(
+          auth(['core-local', 'core-posts-create-question-public']),
+          'question',
+          ['public'],
+        ),
+      ).toBe(true);
+    });
+
+    it('denies poll creation when the role lacks core-posts-create-question-*', () => {
+      expect(
+        canCreatePostTypeIgnoringScopes(
+          auth(['core-local', 'core-posts-create-note-*']),
+          'question',
+          ['public'],
+        ),
+      ).toBe(false);
+    });
+
     it('allows a group membership that grants event creation', () => {
       expect(
         canCreatePostTypeIgnoringScopes(

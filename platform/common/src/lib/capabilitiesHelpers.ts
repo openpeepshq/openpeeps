@@ -581,3 +581,43 @@ export const checkAccountCreateAuthorization = (
     { type: 'profiles', id: '*' },
   );
 };
+
+/**
+ * Capability keys for poll creation stored under the pre-rename name. Polls
+ * are stored as post type `question`, so enforcement (canCreatePost in
+ * postHelpers.ts) always checked `core-posts-create-question-*`; the Roles
+ * page only listed `core-posts-create-poll-*` rows, making them inert. These
+ * legacy keys are renamed to the enforced keys on boot (see
+ * `setDefaultRoles`). The group-scoped `core-posts-create-poll` (no
+ * visibility suffix) is a separate, correctly-named capability and is not
+ * migrated.
+ */
+export const legacyPollCreateCapabilityRenames: Record<string, string> = {
+  'core-posts-create-poll-local': 'core-posts-create-question-local',
+  'core-posts-create-poll-public': 'core-posts-create-question-public',
+  'core-posts-create-poll-direct': 'core-posts-create-question-direct',
+  'core-posts-create-poll-private': 'core-posts-create-question-private',
+};
+
+/**
+ * Returns `capabilities` with any legacy `core-posts-create-poll-*` capability
+ * keys renamed to the enforced `core-posts-create-question-*` keys. Returns
+ * `null` when nothing changed (no legacy keys present) so callers can skip a
+ * no-op write.
+ */
+export const renameLegacyPollCreateCapabilities = (
+  capabilities?: Capabilities,
+): Capabilities | null => {
+  if (!capabilities) return null;
+  const { add = [], remove = [] } = capabilities;
+  const hasLegacy =
+    add.some((cap) => cap in legacyPollCreateCapabilityRenames) ||
+    remove.some((cap) => cap in legacyPollCreateCapabilityRenames);
+  if (!hasLegacy) return null;
+  const rename = (list: string[]) =>
+    list.map((cap) => legacyPollCreateCapabilityRenames[cap] ?? cap);
+  return {
+    add: [...new Set(rename(add))],
+    remove: [...new Set(rename(remove))],
+  };
+};

@@ -178,10 +178,12 @@ export const roleCapabilities = [
   'core-posts-create-event-public',
   'core-posts-create-event-direct',
   'core-posts-create-event-private',
-  'core-posts-create-poll-local',
-  'core-posts-create-poll-public',
-  'core-posts-create-poll-direct',
-  'core-posts-create-poll-private',
+  // Polls are stored as post type `question`, so creation is enforced under
+  // `core-posts-create-question-*` (see canCreatePost in postHelpers.ts).
+  'core-posts-create-question-local',
+  'core-posts-create-question-public',
+  'core-posts-create-question-direct',
+  'core-posts-create-question-private',
   'core-posts-create-article-local',
   'core-posts-create-article-public',
   'core-posts-create-article-direct',

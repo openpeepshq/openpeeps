@@ -61,6 +61,7 @@ vi.mock('./finders', () => ({
     async (key: string) =>
       testState.roles.find((role) => role.key === key) ?? null,
   ),
+  listRoles: vi.fn(async () => [...testState.roles]),
 }));
 
 vi.mock('./mapping', () => ({
@@ -191,6 +192,81 @@ describe('setDefaultRoles', () => {
     expect(custom?.default).toBe(false);
     expect(custom?.capabilities).toEqual(customRole.capabilities);
     expect(rolesMapping.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('setDefaultRoles legacy poll capability migration', () => {
+  it('renames create-poll-* grants to create-question-* on customized roles', async () => {
+    testState.roles = [
+      storedRole('member', {
+        default: false,
+        capabilities: {
+          add: ['core-posts-create-poll-public', 'core-local'],
+          remove: ['core-posts-create-poll-private'],
+        },
+      }),
+    ];
+    await setDefaultRoles();
+    const member = testState.roles.find((r) => r.key === 'member');
+    expect(member?.capabilities).toEqual({
+      add: ['core-posts-create-question-public', 'core-local'],
+      remove: ['core-posts-create-question-private'],
+    });
+  });
+
+  it('is idempotent: a second boot performs no migration writes', async () => {
+    testState.roles = [
+      storedRole('member', {
+        default: false,
+        capabilities: {
+          add: ['core-posts-create-poll-public'],
+          remove: [],
+        },
+      }),
+    ];
+    await setDefaultRoles();
+    // After the first pass the stored role already carries the new keys.
+    const member = testState.roles.find((r) => r.key === 'member');
+    expect(member?.capabilities).toEqual({
+      add: ['core-posts-create-question-public'],
+      remove: [],
+    });
+    vi.mocked(rolesMapping.update).mockClear();
+    await setDefaultRoles();
+    expect(rolesMapping.update).not.toHaveBeenCalled();
+  });
+
+  it('leaves roles without legacy poll keys unchanged', async () => {
+    testState.roles = [
+      storedRole('member', {
+        default: false,
+        capabilities: {
+          add: ['core-posts-create-question-public', 'core-local'],
+          remove: [],
+        },
+      }),
+    ];
+    await setDefaultRoles();
+    expect(rolesMapping.update).not.toHaveBeenCalled();
+    expect(testState.roles[0].capabilities).toEqual({
+      add: ['core-posts-create-question-public', 'core-local'],
+      remove: [],
+    });
+  });
+
+  it('migrates non-built-in custom roles too', async () => {
+    testState.roles = [
+      {
+        ...customRole,
+        capabilities: { add: ['core-posts-create-poll-local'], remove: [] },
+      },
+    ];
+    await setDefaultRoles();
+    const custom = testState.roles.find((r) => r.key === customRole.key);
+    expect(custom?.capabilities).toEqual({
+      add: ['core-posts-create-question-local'],
+      remove: [],
+    });
   });
 });
 

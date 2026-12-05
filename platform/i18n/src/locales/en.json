@@ -4246,6 +4246,9 @@
   "capabilities": {
     "roles": {
       "capability": "Capability",
+      "cap": {
+        "poll": "Poll"
+      },
       "allowAll": "All",
       "saveSuccess": "Role capabilities updated",
       "noUpdateCapability": "You can view but not edit role capabilities without core-roles-update.",
