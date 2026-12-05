@@ -1415,4 +1415,108 @@ describe('capabilitiesHelpers', () => {
       expect(result.missingCapabilities).toContain(ACCOUNT_CREATE_CAPABILITY);
     });
   });
+
+  describe('admin local participation (#1769)', () => {
+    // The relationship grant that `post.local` adds, straight from core's
+    // config (platform/core/src/config/defaults/capabilities.ts). These are
+    // the only write powers a community post exposes to a local member.
+    const postLocalConfig: CapabilitiesConfig = {
+      post: {
+        local: {
+          add: [
+            'core-posts-read',
+            'core-posts-vote',
+            'core-posts-react',
+            'core-posts-rsvp',
+            'core-posts-reply',
+          ],
+          remove: [],
+        },
+        none: { add: [], remove: [] },
+      },
+      profile: {
+        local: { add: [], remove: [] },
+        none: { add: [], remove: [] },
+      },
+      report: { local: { add: [], remove: [] }, none: { add: [], remove: [] } },
+      accessToken: {
+        local: { add: [], remove: [] },
+        none: { add: [], remove: [] },
+      },
+    };
+
+    const localPost = {
+      ...mockPost,
+      visibility: 'public' as const,
+      group: null,
+    };
+    // These post-write caps map to the 'admin' scope level (scopeHelpers), so
+    // the profile must carry an admin posts scope — the same shape a logged-in
+    // web client's admin profile carries.
+    const adminPostScope: Scope[] = [
+      { scopeLevel: 'admin', resource: { type: 'posts', id: '*' } },
+    ];
+    const adminRole = () =>
+      defaultRoles.find((r) => r.key === 'admin') as {
+        id: string;
+        key: string;
+        capabilities?: { add: string[]; remove: string[] };
+        createdAt: string;
+        updatedAt: string;
+        default: boolean;
+        displayName: string;
+        description: string;
+      } as unknown as Role;
+    // An admin who does NOT also hold Member — the exact configuration from
+    // #1769 that used to be denied Like/Reply/RSVP.
+    const adminOnlyProfile = (): ProfileWithMeta => ({
+      ...mockProfile,
+      roles: [adminRole()],
+    });
+
+    it('grants an admin-only user Like/React/RSVP/Reply on a local post', () => {
+      for (const cap of [
+        'core-posts-vote',
+        'core-posts-react',
+        'core-posts-rsvp',
+        'core-posts-reply',
+      ]) {
+        const result = checkPostCapabilities(
+          authData({ profile: adminOnlyProfile(), scopes: adminPostScope }),
+          [cap],
+          localPost,
+          postLocalConfig,
+        );
+        expect(
+          result.success,
+          `admin-only should be granted ${cap} on a local post`,
+        ).toBe(true);
+      }
+    });
+
+    it('proves the grant flows through the core-local relationship (pre-fix regression)', () => {
+      // Simulate the pre-#1769 admin role: everything except core-local.
+      // With it removed, the local relationship no longer applies, so the
+      // local write grants are denied — which is exactly the bug.
+      const withoutLocal: Role = {
+        ...adminRole(),
+        capabilities: {
+          add: (adminRole().capabilities?.add ?? []).filter(
+            (c) => c !== 'core-local',
+          ),
+          remove: adminRole().capabilities?.remove ?? [],
+        },
+      };
+      const result = checkPostCapabilities(
+        authData({
+          profile: { ...adminOnlyProfile(), roles: [withoutLocal] },
+          scopes: adminPostScope,
+        }),
+        ['core-posts-reply'],
+        localPost,
+        postLocalConfig,
+      );
+      expect(result.success).toBe(false);
+    });
+  });
 });
