@@ -1737,7 +1737,8 @@
         "title": "{{reportsCount}} unresolved reports relating to this profile",
         "description": "{{reportsCount}} unresolved  reports for {{profileName}}",
         "tabsLabel": "Report types",
-        "unresolvedBadge": "{{reportsCount}} unresovled reports",
+        "unresolvedBadge_one": "{{count}} unresolved report",
+        "unresolvedBadge_other": "{{count}} unresolved reports",
         "resolvedBadge": "All reports resolved",
         "closeOptions": {
           "title": "Close this report?",

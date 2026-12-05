@@ -1661,7 +1661,8 @@
       "report": {
         "title": "{{reportsCount}} ungelöste Meldungen zu diesem Profil",
         "description": "{{reportsCount}} ungelöste Meldungen für {{profileName}}",
-        "unresolvedBadge": "{{reportsCount}} ungelöste Meldungen",
+        "unresolvedBadge_one": "{{count}} ungelöste Meldung",
+        "unresolvedBadge_other": "{{count}} ungelöste Meldungen",
         "resolvedBadge": "Alle Meldungen gelöst",
         "closeOptions": {
           "title": "Diese Meldung schließen?",

@@ -99,8 +99,8 @@ function SummaryTab({ reports }: { reports: ReportWithMeta[] }) {
               </div>
               <span className="bg-error rounded-full px-3 py-1 text-xs text-white">
                 {t('admin.moderation.report.unresolvedBadge', {
-                  defaultValue: '{{reportsCount}} unresolved reports',
-                  reportsCount: unresolved,
+                  defaultValue: '{{count}} unresolved reports',
+                  count: unresolved,
                 })}
               </span>
             </Link>
