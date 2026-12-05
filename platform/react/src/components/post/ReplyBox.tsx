@@ -1,8 +1,10 @@
 import { Image } from 'lucide-react';
+import { getPostActionAvailability } from '@openpeepshq/common';
 import type { PublicPost } from '@openpeepshq/common/types';
 import { useT } from '../../i18n';
-import { useCurrentProfile } from '../layout/IdentityContext';
+import { useAuthData, useCurrentProfile } from '../layout/IdentityContext';
 import { Avatar } from '../profile';
+import { useCapabilities } from '../server-data';
 import { useReplyModal } from './post-form/ReplyModalContext';
 import { useSignUpLoginModal } from '../accounts/SignUpLoginModalContext';
 
@@ -13,13 +15,25 @@ export interface ReplyBoxProps {
 export function ReplyBox({ post }: ReplyBoxProps) {
   const t = useT();
   const profile = useCurrentProfile();
+  const authData = useAuthData();
+  const capabilities = useCapabilities();
   const { openReply } = useReplyModal();
   const { openSignUpLogin } = useSignUpLoginModal();
+
+  // Same gate as the Reply footer button (useFeedPostActions.reply): a signed-in
+  // user without reply capability must not get the composer, not just a disabled
+  // button — the box used to open it unconditionally.
+  const canReply = getPostActionAvailability(
+    authData,
+    post,
+    capabilities,
+  ).canReply;
 
   const handleClick = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
     if (profile) {
+      if (!canReply) return;
       openReply(post);
     } else {
       openSignUpLogin();
@@ -29,6 +43,7 @@ export function ReplyBox({ post }: ReplyBoxProps) {
   return (
     <button
       type="button"
+      disabled={canReply === false}
       title={
         profile
           ? t('posts.replyBox.reply', { defaultValue: 'Reply' })

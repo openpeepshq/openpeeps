@@ -175,6 +175,29 @@ const grantInstanceSlugToAdminAndModerator = (roles: RoleData[]): RoleData[] =>
       : role,
   );
 
+/**
+ * Grant the built-in admin the `core-local` community-membership capability so
+ * an admin who does *not* also hold Member can still Like, Reply and RSVP on
+ * local posts. Write capabilities on community (local) posts are granted only
+ * through the `local` relationship, which `isLocal()` derives from `core-local`
+ * — admin already holds every `core-posts-*` power but was missing that one
+ * marker, so participation was (correctly) denied. Owner is covered by its `*`
+ * capability and the other built-in roles already carry `core-local`, so only
+ * admin needs it spelled out.
+ */
+const grantLocalToAdmin = (roles: RoleData[]): RoleData[] =>
+  roles.map((role) =>
+    role.key === 'admin'
+      ? {
+          ...role,
+          capabilities: {
+            add: [...(role.capabilities?.add ?? []), 'core-local'],
+            remove: [...(role.capabilities?.remove ?? [])],
+          },
+        }
+      : role,
+  );
+
 export const roleDefaultsHistory: RoleDefaultsVersion[] = [
   {
     version: '2026-10-06',
@@ -216,6 +239,24 @@ export const roleDefaultsHistory: RoleDefaultsVersion[] = [
       grantInstanceSlugToAdminAndModerator(
         adminCanReadAuditLog(
           adminCanManageFederation(adminCanManageMedia(builtinRoles)),
+        ),
+      ),
+    ),
+  },
+  {
+    // Appended (never edited in place) as its own entry rather than folded
+    // into '2026-11-28': rebaseRoleToCurrentDefaults skips roles whose
+    // baseVersion already equals the current version, so a role that already
+    // rebased onto the slug entry would silently miss the core-local grant
+    // unless it lives under a newer version string.
+    version: '2026-12-03',
+    roles: versionedRoles(
+      '2026-12-03',
+      grantLocalToAdmin(
+        grantInstanceSlugToAdminAndModerator(
+          adminCanReadAuditLog(
+            adminCanManageFederation(adminCanManageMedia(builtinRoles)),
+          ),
         ),
       ),
     ),

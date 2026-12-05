@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { roleDefaultsHistory } from '../roleDefaults';
+import {
+  roleDefaultsHistory,
+  currentRoleDefaults,
+  defaultRoles,
+} from '../roleDefaults';
+import { checkRoleCapabilities } from '../../lib/capabilitiesHelpers';
+import type { Role } from '../models';
 
 const roleByKey = (roles: { key: string }[], key: string) => {
   const role = roles.find((r) => r.key === key);
@@ -8,6 +14,24 @@ const roleByKey = (roles: { key: string }[], key: string) => {
 };
 
 describe('roleDefaultsHistory', () => {
+  it('grants the built-in admin the core-local community-membership capability', () => {
+    // An admin who does not also hold Member must still be a "local"
+    // community member so Like/Reply/RSVP on community posts are granted.
+    // Regression: #1769 (admin-only user could not Like/Reply/RSVP).
+    const admin = roleByKey(defaultRoles, 'admin');
+    const add = admin.capabilities?.add ?? [];
+    expect(add).toContain('core-local');
+    // And the capability actually resolves through the role-capability check
+    // that isLocal() (and thus the local relationship) is built on.
+    expect(checkRoleCapabilities([admin as Role], ['core-local']).success).toBe(
+      true,
+    );
+    // The grant must live in the current (last) version's baseline so a
+    // freshly seeded admin carries it on server start.
+    const currentAdmin = roleByKey(currentRoleDefaults.roles, 'admin');
+    expect(currentAdmin.capabilities?.add ?? []).toContain('core-local');
+  });
+
   // The rebase path (rebaseRoleToCurrentDefaults in core/roles) computes the
   // capability delta between a role's baseVersion entry and the current
   // entry. That only reaches existing customized roles if a default change
@@ -34,25 +58,36 @@ describe('roleDefaultsHistory', () => {
   });
 
   it('anchors each default grant in its own newer entry (rebase delta is non-empty)', () => {
-    const current = roleDefaultsHistory[roleDefaultsHistory.length - 1];
-    const auditEntry = roleDefaultsHistory[roleDefaultsHistory.length - 2];
-    const auditPrev = roleDefaultsHistory[roleDefaultsHistory.length - 3];
+    const entryBy = (version: string) =>
+      roleDefaultsHistory.find((e) => e.version === version);
+    if (!entryBy('2026-12-03')) throw new Error('missing 2026-12-03 entry');
+    const current = entryBy('2026-12-03')!;
+    const slugEntry = entryBy('2026-11-28')!;
 
-    // The slug grant must sit in a strictly-newer entry than the one before it;
+    const adminCaps = (version: string) =>
+      roleByKey(entryBy(version)!.roles, 'admin').capabilities?.add ?? [];
+
+    // The core-local grant sits in its own entry, newer than the one before it;
     // folding it into the prior entry would silently skip already-rebased roles.
-    expect(current.version).not.toBe(auditEntry.version);
-    const currentAdmin = roleByKey(current.roles, 'admin');
-    const auditAdmin = roleByKey(auditEntry.roles, 'admin');
-    const gainedSlug = (currentAdmin.capabilities?.add ?? []).filter(
-      (cap) => !(auditAdmin.capabilities?.add ?? []).includes(cap),
+    expect(current.version).not.toBe(slugEntry.version);
+    const gainedLocal = adminCaps('2026-12-03').filter(
+      (cap) => !adminCaps('2026-11-28').includes(cap),
+    );
+    expect(gainedLocal).toContain('core-local');
+    // And the current admin role actually carries the capability.
+    expect(adminCaps('2026-12-03')).toContain('core-local');
+
+    // The earlier slug grant was itself introduced in its own new entry (not
+    // folded into '2026-11-27'), so already-rebased roles observe it too.
+    const gainedSlug = adminCaps('2026-11-28').filter(
+      (cap) => !adminCaps('2026-11-27').includes(cap),
     );
     expect(gainedSlug).toContain('core-posts-slug-instance');
 
-    // The earlier audit-log grant was itself introduced in its own new entry
-    // (not folded into '2026-11-26'), so already-rebased roles observe it too.
-    const auditPrevAdmin = roleByKey(auditPrev.roles, 'admin');
-    const gainedAudit = (auditAdmin.capabilities?.add ?? []).filter(
-      (cap) => !(auditPrevAdmin.capabilities?.add ?? []).includes(cap),
+    // And the audit-log grant was introduced in its own entry (not folded into
+    // '2026-11-26'), so already-rebased roles observe it too.
+    const gainedAudit = adminCaps('2026-11-27').filter(
+      (cap) => !adminCaps('2026-11-26').includes(cap),
     );
     expect(gainedAudit).toContain('core-auditLog-read');
   });
