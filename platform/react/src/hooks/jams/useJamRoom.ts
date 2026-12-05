@@ -290,7 +290,13 @@ export const useJamRoom = () => {
     capacityBlock,
     removedFromJam: removedFromJam || isBanned,
     canDirectJoin: isModerator || (jamActive && !jam?.waitingRoom),
-    canRequestJoin: !isModerator && !!jam?.waitingRoom,
+    // A waiting-room joiner is only actionable while the jam is live: once
+    // the host leaves or closes it the LiveKit room is gone (`active` flips
+    // false) and there is no one left to admit them. Without the `jamActive`
+    // gate they stay on "waiting for a moderator" forever — the state query
+    // refetches every 5s, so the visitor lands on the not-active screen
+    // shortly after the jam ends (mirrors `canDirectJoin`'s active gate).
+    canRequestJoin: !isModerator && !!jam?.waitingRoom && jamActive,
     handleJoin,
     handleDisconnected,
     tryReconnect,
