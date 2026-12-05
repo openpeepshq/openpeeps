@@ -3,6 +3,10 @@ import { useParams } from 'react-router-dom';
 import type { ReportWithMeta } from '@openpeepshq/common/types';
 import { useT, useOpenpeeps } from '../../index';
 import type { PublicPost } from '@openpeepshq/common/types';
+import {
+  checkPostCapabilities,
+  checkRoleCapabilities,
+} from '@openpeepshq/common/lib';
 import { Avatar, FeedPostContent } from '../../components';
 import { LoadingSpinner, UpdatingDate } from '@openpeepshq/react-ui';
 import {
@@ -13,6 +17,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@openpeepshq/react-ui';
+import {
+  useAuthData,
+  useCurrentProfile,
+} from '../../components/layout/IdentityContext';
+import { useCapabilities } from '../../components/server-data';
 import { routeHandleParam } from '../../lib/routeHandles';
 import { apiErrorMessage } from '../../lib/apiErrorMessage';
 
@@ -234,7 +243,8 @@ type ResolveStep =
   | 'confirmProfile'
   | 'confirmClose';
 
-function ResolveReportModal({
+/** Exported for tests. */
+export function ResolveReportModal({
   report,
   onClose,
 }: {
@@ -243,6 +253,9 @@ function ResolveReportModal({
 }) {
   const t = useT();
   const { openpeepsApi } = useOpenpeeps();
+  const me = useCurrentProfile();
+  const authData = useAuthData();
+  const capabilities = useCapabilities();
   const resolveReport = openpeepsApi.admin.resolveReportAction({
     reportId: report.id,
   });
@@ -254,7 +267,26 @@ function ResolveReportModal({
   const [error, setError] = useState<string | null>(null);
 
   const isProfileReport = report.reportedPosts.length === 0;
-  const firstPostId = report.reportedPosts[0]?.id;
+  const firstPost = report.reportedPosts[0];
+  const firstPostId = firstPost?.id;
+
+  const canDeletePost = useMemo(
+    () =>
+      firstPost
+        ? checkPostCapabilities(
+            authData,
+            ['core-posts-delete'],
+            firstPost as PublicPost,
+            capabilities,
+          ).success
+        : false,
+    [authData, firstPost, capabilities],
+  );
+  const canDeleteProfile = useMemo(
+    () =>
+      checkRoleCapabilities(me?.roles ?? [], ['core-profiles-delete']).success,
+    [me],
+  );
 
   const run = async (fn: () => Promise<unknown>) => {
     setError(null);
@@ -307,7 +339,7 @@ function ResolveReportModal({
                   'You are about to close this report, select an action below to close it:',
               })}
             </p>
-            {!isProfileReport && firstPostId ? (
+            {!isProfileReport && firstPostId && canDeletePost ? (
               <div className="space-y-1">
                 <Button
                   title={t(
@@ -334,39 +366,41 @@ function ResolveReportModal({
                 </p>
               </div>
             ) : null}
-            <div className="space-y-1">
-              <Button
-                title={t(
-                  'admin.moderation.report.closeOptions.deleteProfile.button',
-                  {
-                    defaultValue: 'Delete Profile',
-                  },
-                )}
-                variant={isProfileReport ? 'destructive' : 'outline'}
-                className={
-                  isProfileReport
-                    ? undefined
-                    : 'border-error text-error hover:bg-error/10'
-                }
-                action={() => setStep('confirmProfile')}
-              >
-                {t(
-                  'admin.moderation.report.closeOptions.deleteProfile.button',
-                  {
-                    defaultValue: 'Delete Profile',
-                  },
-                )}
-              </Button>
-              <p className="text-muted-foreground text-xs">
-                {t(
-                  'admin.moderation.report.closeOptions.deleteProfile.description',
-                  {
-                    defaultValue:
-                      'Prevents the profile from showing up in lists and being seen by anyone, removes content also.',
-                  },
-                )}
-              </p>
-            </div>
+            {canDeleteProfile ? (
+              <div className="space-y-1">
+                <Button
+                  title={t(
+                    'admin.moderation.report.closeOptions.deleteProfile.button',
+                    {
+                      defaultValue: 'Delete Profile',
+                    },
+                  )}
+                  variant={isProfileReport ? 'destructive' : 'outline'}
+                  className={
+                    isProfileReport
+                      ? undefined
+                      : 'border-error text-error hover:bg-error/10'
+                  }
+                  action={() => setStep('confirmProfile')}
+                >
+                  {t(
+                    'admin.moderation.report.closeOptions.deleteProfile.button',
+                    {
+                      defaultValue: 'Delete Profile',
+                    },
+                  )}
+                </Button>
+                <p className="text-muted-foreground text-xs">
+                  {t(
+                    'admin.moderation.report.closeOptions.deleteProfile.description',
+                    {
+                      defaultValue:
+                        'Prevents the profile from showing up in lists and being seen by anyone, removes content also.',
+                    },
+                  )}
+                </p>
+              </div>
+            ) : null}
             <div className="space-y-1">
               <Button
                 title={t(
