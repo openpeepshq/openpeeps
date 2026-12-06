@@ -52,11 +52,26 @@ import { extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi';
 
 extendZodWithOpenApi(z);
 
-export const errorResponseBodySchema = z.object({
+/**
+ * The server's error wire contract (Phase 3 of the error-standardization
+ * effort, issue #86/#1917). Every error response body the server emits is
+ * normalized to this shape at the API edge: `success` is the machine signal
+ * (always `false`), `message` is always a human-readable fallback, and
+ * `errorKey` is an optional i18n key the client resolves with `t()`.
+ */
+export const apiErrorResponseBodySchema = z.object({
   success: z.literal(false),
   message: z.string(),
+  errorKey: z.string().optional(),
 });
-export type ErrorResponseBody = z.infer<typeof errorResponseBodySchema>;
+export type ApiErrorResponseBody = z.infer<typeof apiErrorResponseBodySchema>;
+
+/**
+ * @deprecated Use `apiErrorResponseBodySchema` instead; this alias exists so
+ * pre-existing references keep resolving to the same wire contract.
+ */
+export const errorResponseBodySchema = apiErrorResponseBodySchema;
+export type ErrorResponseBody = ApiErrorResponseBody;
 
 export const publicAccountSchema = z
   .object({
@@ -517,11 +532,31 @@ export const successResponseSchema = z.object({
 });
 export type SuccessResponse = z.infer<typeof successResponseSchema>;
 
-export const successFailureResponseSchema = z.object({
-  success: z.boolean(),
-  message: z.string().optional(),
-  key: z.string().optional(),
-});
+/**
+ * Success/failure envelope shared by endpoints whose handlers return
+ * `{ success: true, ... }` on success and an error body on failure.
+ *
+ * `success` is optional on purpose: the error half of the envelope (the
+ * server's error wire contract, see `apiErrorResponseBodySchema`) does not
+ * always carry it — pre-normalization servers omit it entirely — while the
+ * error `errorKey`/`message` fields are what the client resolves. Making
+ * `success` optional lets this single type describe both halves without
+ * lying about the error shape.
+ *
+ * The object is `.strict()`: with every field optional, a non-strict object
+ * accepts *any* payload (Zod strips unknown keys) and would silently disable
+ * the endpoint schema-drift pins that parse a foreign payload (e.g.
+ * `{ ok: true }`) and expect a throw. Strictness keeps those pins live.
+ */
+export const successFailureResponseSchema = z
+  .object({
+    success: z.boolean().optional(),
+    status: z.number().optional(),
+    message: z.string().optional(),
+    key: z.string().optional(),
+    errorKey: z.string().optional(),
+  })
+  .strict();
 export type SuccessFailureResponse = z.infer<
   typeof successFailureResponseSchema
 >;

@@ -520,3 +520,55 @@ describe('apiErrorMessage wire shapes (A/B guardrail)', () => {
     ).toBe('Failed to create group');
   });
 });
+
+describe('Phase 3 wire-contract back-compat', () => {
+  // The server now normalizes every error body to
+  //   { success: false, status, message, errorKey?, key? }
+  // These pin that a Phase 2 client (this build) still resolves the *new*
+  // body correctly, and that the old body shape (no `success`/`errorKey`)
+  // keeps working — the same client build must work against both.
+
+  it('resolves a new normalized body via errorKey (preferred)', () => {
+    expect(
+      apiErrorMessage(
+        {
+          success: false,
+          status: 409,
+          message: 'error.emailAlreadyTaken',
+          errorKey: 'error.emailAlreadyTaken',
+          key: 'error.emailAlreadyTaken',
+        },
+        t,
+      ),
+    ).toBe('That email is already in use.');
+  });
+
+  it('still resolves an old body that has `key` but no `errorKey`/`success`', () => {
+    expect(
+      apiErrorMessage(
+        {
+          status: 409,
+          message: 'error.emailAlreadyTaken',
+          key: 'error.emailAlreadyTaken',
+        },
+        t,
+      ),
+    ).toBe('That email is already in use.');
+  });
+
+  it('falls back to the status copy when the normalized body has no i18n key', () => {
+    // A non-i18n-key message (e.g. a raw gateway 5xx) with a `status`:
+    // the client maps the status to localized copy.
+    expect(
+      apiErrorMessage(
+        {
+          success: false,
+          status: 404,
+          message: 'Not found',
+          errorKey: undefined,
+        },
+        t,
+      ),
+    ).toBe('Not found');
+  });
+});

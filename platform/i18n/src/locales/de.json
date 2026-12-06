@@ -4217,7 +4217,13 @@
     "draftNotDirect": "Direktnachrichten können nicht als Entwürfe gespeichert werden.",
     "notDraftOwner": "Nur der Autor kann diesen Entwurf veröffentlichen oder bearbeiten.",
     "alreadyPublished": "Dieser Entwurf wurde bereits veröffentlicht.",
-    "postNotPublished": "Dieser Beitrag wurde noch nicht veröffentlicht."
+    "postNotPublished": "Dieser Beitrag wurde noch nicht veröffentlicht.",
+    "validation": "Ungültige Anfrage.",
+    "jamNotFound": "Dieser Jam wurde nicht gefunden.",
+    "configExists": "Diese Konfiguration existiert bereits.",
+    "profileRequired": "Für diese Aktion wird ein Profil benötigt.",
+    "forbidden": "Sie haben keine Berechtigung, diese Aktion auszuführen.",
+    "notFound": "Nicht gefunden."
   },
   "payment": {
     "cancelled": "Bezahlvorgang wurde abgebrochen.",
@@ -4346,5 +4352,18 @@
       "notifications_read": "Benachrichtigungen lesen",
       "notifications_write": "Benachrichtigungen erstellen und ändern"
     }
+  },
+  "authNeeded": "Bitte melden Sie sich an, um fortzufahren.",
+  "forbidden": "Sie haben keine Berechtigung, diese Aktion auszuführen.",
+  "notFound": "Nicht gefunden.",
+  "conflict": "Diese Aktion kollidiert mit dem aktuellen Zustand.",
+  "internalError": "Etwas ist schiefgelaufen. Bitte versuchen Sie es später erneut.",
+  "unprocessableRequest": "Ungültige Anfrage.",
+  "emailAlreadyTaken": "Diese E-Mail wird bereits verwendet.",
+  "handleAlreadyTaken": "Dieser Benutzername wird bereits verwendet.",
+  "maxProfilesReached": "Sie haben die maximale Anzahl an Profilen erreicht.",
+  "jamsRecordingEgressUnreachable": "Der Jam-Aufnahmedienst ist nicht erreichbar.",
+  "accessTokens": {
+    "createFailed": "Wir konnten den Token nicht erstellen. Bitte versuchen Sie es erneut."
   }
 }
