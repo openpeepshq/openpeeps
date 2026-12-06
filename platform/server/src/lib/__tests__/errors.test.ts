@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { OpenpeepsError } from '@openpeepshq/common/types';
-import { fromOpenpeepsError, rethrowIfOpenpeepsError } from '#lib/errors';
+import {
+  authNeeded,
+  badRequest,
+  errorSpec,
+  forbidden,
+  fromOpenpeepsError,
+  rethrowIfOpenpeepsError,
+} from '#lib/errors';
 
 // `fromOpenpeepsError` maps the core OpenpeepsError shape onto Riddl's HTTP
 // error. The contract pinned here: the response keeps BOTH the
@@ -14,7 +21,14 @@ const allPeepError = (data: {
   message?: string;
 }) => ({ __allPeepError__: true, ...data }) as OpenpeepsError;
 
-type HttpError = { status: number; message: string; key?: string };
+type HttpError = {
+  status: number;
+  message: string;
+  key?: string;
+  errorKey?: string;
+  parameters?: Record<string, unknown>;
+  __HTTP_ERROR__?: boolean;
+};
 
 describe('fromOpenpeepsError', () => {
   it('maps status, message and carries the errorKey as the machine-readable key', () => {
@@ -75,5 +89,75 @@ describe('fromOpenpeepsError', () => {
       }
     })();
     expect(thrown).toBe(boom);
+  });
+
+  it('preserves `parameters` (the old bug dropped them)', () => {
+    const httpError = fromOpenpeepsError(
+      allPeepError({
+        code: 404,
+        errorKey: 'error.jamNotFound',
+        parameters: { jamId: 'abc' },
+      }) as unknown as OpenpeepsError,
+    ) as unknown as HttpError;
+    expect(httpError.parameters).toEqual({ jamId: 'abc' });
+    expect(httpError.errorKey).toBe('error.jamNotFound');
+    expect(httpError.status).toBe(404);
+  });
+
+  it('marks the error as an HTTP error so Riddl serializes it, not 500', () => {
+    const httpError = fromOpenpeepsError(
+      allPeepError({ code: 403, errorKey: 'forbidden' }),
+    ) as unknown as HttpError;
+    expect(httpError.__HTTP_ERROR__).toBe(true);
+  });
+});
+
+describe('factory options argument (Phase 3, decision D2)', () => {
+  it('badRequest carries errorKey + parameters when provided', () => {
+    const e = badRequest('Bad request', {
+      errorKey: 'error.validation',
+      parameters: { field: 'name' },
+    }) as unknown as HttpError;
+    expect(e.status).toBe(400);
+    expect(e.errorKey).toBe('error.validation');
+    expect(e.parameters).toEqual({ field: 'name' });
+  });
+
+  it('forbidden carries errorKey when provided, and omits it otherwise', () => {
+    const withKey = forbidden('Forbidden', {
+      errorKey: 'error.forbidden',
+    }) as unknown as HttpError;
+    expect(withKey.errorKey).toBe('error.forbidden');
+
+    const withoutKey = forbidden('Forbidden') as unknown as HttpError;
+    expect(withoutKey.errorKey).toBeUndefined();
+    expect(withoutKey.key).toBeUndefined();
+  });
+
+  it('keeps the legacy `authNeeded(message, key)` signature working', () => {
+    const legacy = authNeeded(
+      'A guest pass is required to join this jam',
+      'error.jamGuestPassRequired',
+    ) as unknown as HttpError;
+    expect(legacy.status).toBe(401);
+    expect(legacy.message).toBe('A guest pass is required to join this jam');
+    expect(legacy.key).toBe('error.jamGuestPassRequired');
+    // The legacy dot-key is surfaced as `errorKey` too, so the client's
+    // `errorKey ?? key` chain resolves it.
+    expect(legacy.errorKey).toBe('error.jamGuestPassRequired');
+  });
+
+  it('authNeeded accepts the new `{ errorKey }` object form', () => {
+    const modern = authNeeded('Authentication needed', {
+      errorKey: 'authNeeded',
+    }) as unknown as HttpError;
+    expect(modern.status).toBe(401);
+    expect(modern.errorKey).toBe('authNeeded');
+  });
+});
+
+describe('errorSpec', () => {
+  it('exposes a stable message for the OpenAPI spec', () => {
+    expect(errorSpec('Forbidden')).toEqual({ message: 'Forbidden' });
   });
 });

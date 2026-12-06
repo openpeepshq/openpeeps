@@ -1,7 +1,10 @@
 import { endpoint as riddlEndpoint } from '@riddl/core';
 import type { RequestEvent } from '@riddl/core';
+import type { OpenpeepsError } from '@openpeepshq/common/types';
 import { z } from '@openpeepshq/common/zod';
 import { extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi';
+import { isOpenpeepsError } from '@openpeepshq/core/errors';
+import { fromOpenpeepsError } from './errors';
 
 // Augment zod with `.openapi(...)` so endpoints can attach OpenAPI metadata
 // to their schemas for Riddl's `zod-to-openapi` integration. Safe to call
@@ -53,7 +56,20 @@ export const endpoint = (spec: Spec = {}): EndpointHandle => {
           ...((query as Record<string, unknown>) ?? {}),
           ...((param as Record<string, unknown>) ?? {}),
         };
-        return (await handler(input as Any, event)) as Any;
+        try {
+          return (await handler(input as Any, event)) as Any;
+        } catch (err) {
+          // Single conversion point for Convention A: a domain
+          // `OpenpeepsError` thrown without an explicit
+          // `.catch(rethrowIfOpenpeepsError)` would otherwise reach Riddl's
+          // generic-catch and become a silent 500. Convert it here so its
+          // `code`/`errorKey`/`parameters` reach the edge normalizer and,
+          // with them, the wire (Phase 3, decision D4).
+          if (isOpenpeepsError(err)) {
+            throw fromOpenpeepsError(err as OpenpeepsError);
+          }
+          throw err;
+        }
       }),
   };
 };

@@ -28,6 +28,7 @@ import { installStreamingEndpoint } from './lib/streaming';
 import { installOAuthEndpoints } from './lib/oauth';
 import { installPwaEndpoint } from './lib/pwa';
 import { installSeoEndpoint, spaMetaForRequest } from './lib/seoEndpoint';
+import { normalizeErrorEdge } from './lib/errorEdge';
 import {
   decideSpaRequest,
   sendSpaHtml,
@@ -247,7 +248,9 @@ const startServer = async () => {
   // handler (see `lib/backups.ts`).
   installAccountExportDownloadEndpoint(app);
 
-  const riddlHandler = expressAdapter(openpeepsApi.handler);
+  const riddlHandler = expressAdapter(async (request) =>
+    normalizeErrorEdge(await openpeepsApi.handler(request)),
+  );
   app.use((req, res, next) => {
     if (req.originalUrl.startsWith('/api/')) {
       return riddlHandler(req, res, next);

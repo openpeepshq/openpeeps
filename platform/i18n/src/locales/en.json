@@ -4163,7 +4163,13 @@
     "draftNotDirect": "Direct messages cannot be saved as drafts.",
     "notDraftOwner": "Only the author can publish or edit this draft.",
     "alreadyPublished": "This draft has already been published.",
-    "postNotPublished": "This post has not been published yet."
+    "postNotPublished": "This post has not been published yet.",
+    "validation": "Invalid request.",
+    "jamNotFound": "This jam could not be found.",
+    "configExists": "This configuration already exists.",
+    "profileRequired": "A profile is required to do this.",
+    "forbidden": "You don't have permission to perform this action.",
+    "notFound": "Not found."
   },
   "infos": {
     "emailNotVerified": {
@@ -4337,5 +4343,18 @@
       "notifications_read": "Read your notifications",
       "notifications_write": "Create and change your notifications"
     }
+  },
+  "authNeeded": "Please log in to continue.",
+  "forbidden": "You don't have permission to perform this action.",
+  "notFound": "Not found.",
+  "conflict": "This action conflicts with the current state.",
+  "internalError": "Something went wrong. Please try again later.",
+  "unprocessableRequest": "Invalid request.",
+  "emailAlreadyTaken": "That email is already in use.",
+  "handleAlreadyTaken": "That handle is already in use.",
+  "maxProfilesReached": "You have reached the maximum number of profiles.",
+  "jamsRecordingEgressUnreachable": "The jam recording service is not reachable.",
+  "accessTokens": {
+    "createFailed": "We could not create the token. Please try again."
   }
 }
