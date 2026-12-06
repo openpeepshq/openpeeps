@@ -16,6 +16,7 @@ import {
   PopupSeparator,
 } from '@openpeepshq/react-ui';
 import { apiErrorMessage } from '../../../lib/apiErrorMessage';
+import { useToast } from '../../../components/layout/ToastProvider';
 
 export interface ProfileRowActionsProps {
   profile: ProfileWithMeta;
@@ -195,6 +196,7 @@ function EditRolesModal({
   onClose: () => void;
 }) {
   const t = useT();
+  const toast = useToast();
   const { openpeepsApi } = useOpenpeeps();
   const rolesQuery = openpeepsApi.admin.useRolesList();
   const updateRoles = openpeepsApi.admin.updateProfileRolesAction({
@@ -224,6 +226,11 @@ function EditRolesModal({
     try {
       const roles: Role[] = allRoles.filter((r) => selected.has(r.key));
       await updateRoles({ roles });
+      toast.success(
+        t('admin.members.editRoles.successToast', {
+          defaultValue: 'Roles updated',
+        }),
+      );
       onClose();
     } catch (err) {
       setError(apiErrorMessage(err, t));

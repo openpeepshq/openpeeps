@@ -27,7 +27,7 @@ export const NewGroup: React.FC<NewGroupProps> = ({ navigation }) => {
     fieldErrors,
     canCreate,
     submit,
-  } = useNewGroup();
+  } = useNewGroup((message) => Toast.show({ type: 'success', text1: message }));
 
   React.useEffect(() => {
     if (!error) return;

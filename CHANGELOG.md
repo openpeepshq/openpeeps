@@ -9,6 +9,7 @@ Changelog for OpenPeeps
 
 ### Bug Fixes
 
+- **react**: confirm role updates, report sends, and group creation with toasts
 - **rn-components**: keep the record-audio sheet open when nested over the picker
 - **events**: let co-organizers skip RSVP and start the jam (post-merge #383)
 - **rn-components**: re-read useTracks when a remote camera subscribes mid-session

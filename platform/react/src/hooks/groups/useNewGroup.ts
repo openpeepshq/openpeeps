@@ -24,6 +24,12 @@ import {
   type GroupFormFieldErrors,
 } from '../../lib/groupFormErrors';
 
+// `useNewGroup` is shared by the web group page and the RN group screen, so
+// it must never call the web `useToast()` itself (the RN app never mounts the
+// web ToastProvider — it would throw on native). Instead each platform passes
+// an `onSuccess` callback (its own toast: web `useToast()`, RN native
+// `Toast.show`) that the hook invokes before `navigate()`, mirroring the
+// `error`/`clearError` state the hook still owns for the inline error Toast.
 const handleFromDisplayName = (displayName: string) =>
   displayName
     .toLowerCase()
@@ -32,7 +38,7 @@ const handleFromDisplayName = (displayName: string) =>
     .trim()
     .slice(0, 16);
 
-export const useNewGroup = () => {
+export const useNewGroup = (onSuccess?: (message: string) => void) => {
   const t = useT();
   const navigate = useNavigate();
   const profile = useCurrentProfile();
@@ -54,6 +60,10 @@ export const useNewGroup = () => {
     ),
   }));
   const [submitting, setSubmitting] = useState(false);
+  // Inline error Toast state (see module note): owned here so the shared hook
+  // stays toast-free. Error toasts are inline because they do not navigate
+  // away; success toasts delegate to `onSuccess` because `navigate()` unmounts
+  // the page.
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<GroupFormFieldErrors>({});
 
@@ -87,6 +97,12 @@ export const useNewGroup = () => {
       const group = (await createGroup({ ...data, members })) as {
         handle: string;
       };
+      // Fire the platform's success toast before navigating: navigation
+      // unmounts the group-creation page, so a toast driven by a post-navigation
+      // effect would be lost. The hook itself stays toast-free (platform safety).
+      onSuccess?.(
+        t('groups.create.successToast', { defaultValue: 'Group created' }),
+      );
       navigate({ type: 'group', handle: group.handle });
     } catch (err) {
       if (apiErrorKey(err) === HANDLE_RESERVED_MESSAGE) {
