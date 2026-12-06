@@ -73,7 +73,7 @@ export const followProfileHandler = async (
   }
 
   if (isBlockedPair(profile, profileToFollow.id)) {
-    throw notFound(`profile with id ${profileToFollow.id}`);
+    throw forbidden('error.cannotInteractBlocked');
   }
 
   const { success, missingCapabilities } = await canFollowProfile(

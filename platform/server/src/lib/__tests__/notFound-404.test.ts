@@ -143,14 +143,25 @@ describe('followProfileHandler not-found paths return real 404s (#2000)', () => 
     );
   });
 
-  it('blocked pair throws a 404', async () => {
+  // #1802: a blocked pair is a permission error, not a missing profile — the
+  // handler reports it as a 403 so the client can explain the block instead of
+  // a misleading 404 (which used to surface as a 500 pre-#2000).
+  it('blocked pair throws a 403 error.cannotInteractBlocked', async () => {
     vi.mocked(findProfile).mockResolvedValue({ id: 'them' } as never);
     vi.mocked(isBlockedPair).mockImplementation(
       (_me: unknown, otherId: unknown) => otherId === 'them',
     );
-    await rejects404(
-      followProfileHandler({ profileId: 'them' }, emptyEvent),
-      'profile with id them not found',
+    let err: unknown;
+    try {
+      await followProfileHandler({ profileId: 'them' }, emptyEvent);
+    } catch (e) {
+      err = e;
+    }
+    expect(err).toBeDefined();
+    expect((err as { status: number }).status).toBe(403);
+    expect((err as { __HTTP_ERROR__: boolean }).__HTTP_ERROR__).toBe(true);
+    expect((err as { message: string }).message).toBe(
+      'error.cannotInteractBlocked',
     );
   });
 });
