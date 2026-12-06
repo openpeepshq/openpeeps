@@ -9,11 +9,21 @@ Changelog for OpenPeeps
 
 ### Bug Fixes
 
+- **rn-components**: keep the record-audio sheet open when nested over the picker
+- **events**: let co-organizers skip RSVP and start the jam (post-merge #383)
+- **rn-components**: re-read useTracks when a remote camera subscribes mid-session
 - **react**: lock the document scroll and center ?message= without scrollIntoView
 - **react**: lock the document scroll so the app shell can never scroll
 - **react**: scroll the conversation thread directly, not via scrollIntoView
 - **rn-components**: keep retrying the first late screen share attach
 - **react**: lock the app shell to the viewport so thread scroll stays contained
+
+### Chores
+
+- **deps**: bump minimatch@>=7 override to 11.0.10
+- **deps**: bump dompurify from 3.4.17 to 3.5.1
+- **deps**: upgrade react-email to the consolidated react-email@6.x package
+- **deps**: bump websocket-driver override to 0.8.3
 
 ## 2026-12-03
 
