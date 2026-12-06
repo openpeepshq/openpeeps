@@ -2227,6 +2227,8 @@
         "tokenUrl": "Token URL",
         "userinfoUrl": "Userinfo URL",
         "jwksUri": "JWKS URI",
+        "endSessionUrl": "Logout URL",
+        "endSessionUrlHint": "The identity provider's OIDC end_session endpoint. Used to end the upstream session when logging out.",
         "loginLink": "Login link",
         "profileUrl": "Profile request URL",
         "authHeader": "Authorization header",

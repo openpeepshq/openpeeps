@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   applyGenericProvider,
   applyOidcProvider,
+  oidcEndpoints,
   oidcTemplateNeeds,
   ssoKindDefaultId,
   ssoKindDefaultName,
@@ -32,6 +33,7 @@ export type ProviderFormState = {
   tokenUrl: string;
   userinfoUrl: string;
   jwksUri: string;
+  endSessionUrl: string;
   loginLink: string;
   profileUrl: string;
   authHeader: string;
@@ -67,6 +69,7 @@ export const emptyForm = (
   tokenUrl: '',
   userinfoUrl: '',
   jwksUri: '',
+  endSessionUrl: '',
   loginLink: '',
   profileUrl: '',
   authHeader: 'Bearer ${token}',
@@ -89,21 +92,26 @@ const oidcEndpointsScope = (kind: SsoProviderKind) => {
   }
 };
 
-export const fromOidc = (provider: OidcProvider): ProviderFormState => ({
-  ...emptyForm(ssoOidcKind(provider)),
-  id: provider.id,
-  name: provider.name,
-  instanceUrl: provider.instanceUrl ?? '',
-  tenant: provider.tenant ?? '',
-  clientId: provider.clientId,
-  clientSecret: provider.clientSecret ?? '',
-  scope: provider.scope ?? '',
-  approvalRequired: !!provider.approvalRequired,
-  authorizationUrl: provider.authorizationUrl,
-  tokenUrl: provider.tokenUrl,
-  userinfoUrl: provider.userinfoUrl,
-  jwksUri: provider.jwksUri ?? '',
-});
+export const fromOidc = (provider: OidcProvider): ProviderFormState => {
+  const kind = ssoOidcKind(provider);
+  const template = oidcEndpoints(kind, provider);
+  return {
+    ...emptyForm(kind),
+    id: provider.id,
+    name: provider.name,
+    instanceUrl: provider.instanceUrl ?? '',
+    tenant: provider.tenant ?? '',
+    clientId: provider.clientId,
+    clientSecret: provider.clientSecret ?? '',
+    scope: provider.scope ?? '',
+    approvalRequired: !!provider.approvalRequired,
+    authorizationUrl: provider.authorizationUrl,
+    tokenUrl: provider.tokenUrl,
+    userinfoUrl: provider.userinfoUrl,
+    jwksUri: provider.jwksUri ?? template?.jwksUri ?? '',
+    endSessionUrl: provider.endSessionUrl ?? template?.endSessionUrl ?? '',
+  };
+};
 
 export const fromGeneric = (provider: GenericProvider): ProviderFormState => ({
   ...emptyForm('generic'),
@@ -187,6 +195,7 @@ export const toOidc = (form: ProviderFormState) =>
     tokenUrl: form.tokenUrl,
     userinfoUrl: form.userinfoUrl,
     jwksUri: form.jwksUri,
+    endSessionUrl: form.endSessionUrl,
   });
 
 export const toGeneric = (form: ProviderFormState) =>
@@ -390,6 +399,13 @@ export const SsoProviderFields = ({
                 value={form.jwksUri}
                 onChange={(jwksUri) => set({ jwksUri })}
                 testId="admin-sso-jwks-uri"
+              />
+              <TextField
+                label={t('configuration.sso.fields.endSessionUrl')}
+                hint={t('configuration.sso.fields.endSessionUrlHint')}
+                value={form.endSessionUrl}
+                onChange={(endSessionUrl) => set({ endSessionUrl })}
+                testId="admin-sso-end-session-url"
               />
             </>
           )}

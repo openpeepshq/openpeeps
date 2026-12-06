@@ -23,7 +23,11 @@ import type {
 import { config } from '@openpeepshq/core/config';
 import { logger } from '@openpeepshq/core/log';
 import { serverRootUrl } from '@openpeepshq/core/server';
-import { createSignedProfileAccessToken } from '@openpeepshq/core/accessTokens';
+import {
+  createSignedProfileAccessToken,
+  revokeAccessToken,
+} from '@openpeepshq/core/accessTokens';
+import { jwtUtil } from '@openpeepshq/core/jwt';
 import { getSharedConnection } from '@openpeepshq/core/redis';
 import { uuidv4 } from 'uuidv7';
 
@@ -40,6 +44,12 @@ export interface OidcCallbackResult {
   error?: string;
   redirectState?: string;
   redirectUrl?: string;
+}
+
+export interface OidcLogoutResult {
+  ok: boolean;
+  revoked: boolean;
+  error?: string;
 }
 
 const PKCE_STATES_KEY = 'sso:oidc:states';
@@ -456,4 +466,85 @@ export const callback = async (
   }
 
   return { success: true, token };
+};
+
+// ============================================================
+// OIDC front-channel logout (RP-initiated)
+// ============================================================
+
+// The presented session token is an OpenPeeps profile JWT; its `jti` is the
+// access-token row id, so revoking by `jti` ends the local session.
+const jtiOf = async (token: string): Promise<string | undefined> => {
+  const jwt = await jwtUtil();
+  const verified = await jwt.verify(token);
+  const jti = verified?.payload?.jti;
+  return typeof jti === 'string' ? jti : undefined;
+};
+
+/**
+ * Logout callback for SSO OIDC providers: ends the local OpenPeeps session
+ * that presents the given access token (by revoking it). Called by the client
+ * right before it is redirected to the provider's `endSessionUrl`, so the
+ * browser can return here with the local credentials still available.
+ */
+export const logout = async (
+  providerId: string,
+  token?: string,
+): Promise<OidcLogoutResult> => {
+  const appConfig = await config();
+  const provider = appConfig.sso.oidc.find((p) => p.id === providerId);
+  if (!provider) {
+    const available =
+      appConfig.sso.oidc.map((p) => p.id).join(', ') || '(none configured)';
+    return {
+      ok: false,
+      revoked: false,
+      error: `OIDC provider "${providerId}" not found. Available: ${available}`,
+    };
+  }
+
+  // No token (or a token without a resolvable `jti`) means nothing to revoke,
+  // but the provider still exists, so this reports `ok: true, revoked: false`
+  // rather than the `ok: false` provider-not-found case — callers can use it
+  // to check provider existence without presenting a token.
+  let revoked = false;
+  if (token) {
+    const jti = await jtiOf(token).catch(() => undefined);
+    if (jti) {
+      try {
+        await revokeAccessToken(jti);
+        revoked = true;
+      } catch (err) {
+        log.warn({ error: err }, 'OIDC logout: failed to revoke access token');
+      }
+    }
+  }
+
+  return { ok: true, revoked };
+};
+
+/**
+ * Builds the upstream provider's front-channel logout URL (its
+ * `end_session_endpoint`) with `post_logout_redirect_uri` pointing back at the
+ * client's post-logout route. Returns `undefined` when the provider does not
+ * exist, or exists but has no `endSessionUrl` configured — in either case the
+ * caller should fall back to a local-only logout.
+ */
+export const initiateLogout = async (
+  providerId: string,
+  postLogoutRedirectUri?: string,
+  state?: string,
+): Promise<URL | undefined> => {
+  const appConfig = await config();
+  const provider = appConfig.sso.oidc.find((p) => p.id === providerId);
+  if (!provider?.endSessionUrl) return undefined;
+
+  const url = new URL(provider.endSessionUrl);
+  if (postLogoutRedirectUri) {
+    url.searchParams.set('post_logout_redirect_uri', postLogoutRedirectUri);
+  }
+  if (state) {
+    url.searchParams.set('state', state);
+  }
+  return url;
 };

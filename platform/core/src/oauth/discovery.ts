@@ -17,6 +17,7 @@ export const oauthDiscoveryDocument = ({
   return {
     issuer,
     authorization_endpoint: `${issuer}/oauth/authorize`,
+    end_session_endpoint: `${issuer}/oauth/logout`,
     token_endpoint: `${api}/token`,
     userinfo_endpoint: `${api}/userinfo`,
     jwks_uri: `${api}/jwks`,

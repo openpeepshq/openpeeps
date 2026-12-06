@@ -45,6 +45,7 @@ export type OidcEndpoints = {
   userinfoUrl: string;
   emailsUrl?: string;
   jwksUri?: string;
+  endSessionUrl?: string;
   scope: string;
   claimMapping: OidcClaimMapping;
 };
@@ -162,6 +163,9 @@ export const githubOidcEndpoints = (instanceUrl?: string): OidcEndpoints => {
   const web = withHttps(instanceUrl || '') || 'https://github.com';
   const api = isGitHubDotCom(web) ? 'https://api.github.com' : `${web}/api/v3`;
   return {
+    // No endSessionUrl: GitHub does not publish OIDC discovery (no
+    // end_session_endpoint). Do not add a speculative value — front-channel
+    // logout for GitHub must be configured manually, if at all.
     authorizationUrl: `${web}/login/oauth/authorize`,
     tokenUrl: `${web}/login/oauth/access_token`,
     userinfoUrl: `${api}/user`,
@@ -174,6 +178,10 @@ export const githubOidcEndpoints = (instanceUrl?: string): OidcEndpoints => {
 export const gitlabOidcEndpoints = (instanceUrl?: string): OidcEndpoints => {
   const base = withHttps(instanceUrl || '') || 'https://gitlab.com';
   return {
+    // No endSessionUrl: GitLab's OIDC discovery does not advertise an
+    // end_session_endpoint, and `/oauth/authenticate` is its *authorization*
+    // endpoint, not a logout one. Configure the logout URL manually if the
+    // deployment exposes one.
     authorizationUrl: `${base}/oauth/authorize`,
     tokenUrl: `${base}/oauth/token`,
     userinfoUrl: `${base}/oauth/userinfo`,
@@ -204,6 +212,10 @@ export const oidcEndpoints = (
         tokenUrl: 'https://oauth2.googleapis.com/token',
         userinfoUrl: 'https://openidconnect.googleapis.com/v1/userinfo',
         jwksUri: 'https://www.googleapis.com/oauth2/v3/certs',
+        // Best-effort: Google's OIDC discovery does not advertise an
+        // end_session_endpoint; this is the documented browser logout URL, not
+        // a discovered one.
+        endSessionUrl: 'https://accounts.google.com/logout',
         scope: 'openid email profile',
         claimMapping: oidcClaims('email'),
       };
@@ -214,6 +226,7 @@ export const oidcEndpoints = (
         tokenUrl: `https://login.microsoftonline.com/${directory}/oauth2/v2.0/token`,
         userinfoUrl: 'https://graph.microsoft.com/oidc/userinfo',
         jwksUri: `https://login.microsoftonline.com/${directory}/discovery/v2.0/keys`,
+        endSessionUrl: `https://login.microsoftonline.com/${directory}/oauth2/v2.0/logout`,
         scope: 'openid email profile',
         claimMapping: oidcClaims(),
       };
@@ -224,6 +237,7 @@ export const oidcEndpoints = (
         tokenUrl: `${instance}/oauth/token`,
         userinfoUrl: `${instance}/userinfo`,
         jwksUri: `${instance}/.well-known/jwks.json`,
+        endSessionUrl: `${instance}/v2/logout`,
         scope: 'openid email profile',
         claimMapping: oidcClaims(),
       };
@@ -234,6 +248,7 @@ export const oidcEndpoints = (
         tokenUrl: `${realm}/protocol/openid-connect/token`,
         userinfoUrl: `${realm}/protocol/openid-connect/userinfo`,
         jwksUri: `${realm}/protocol/openid-connect/certs`,
+        endSessionUrl: `${realm}/protocol/openid-connect/logout`,
         scope: 'openid email profile',
         claimMapping: oidcClaims(),
       };
@@ -246,6 +261,7 @@ export const oidcEndpoints = (
         jwksUri: tenant
           ? `${instance}/application/o/${tenant}/jwks/`
           : undefined,
+        endSessionUrl: `${instance}/application/o/logout/`,
         scope: 'openid email profile',
         claimMapping: oidcClaims(),
       };
@@ -256,6 +272,7 @@ export const oidcEndpoints = (
         tokenUrl: `${instance}/oauth2/${server}/v1/token`,
         userinfoUrl: `${instance}/oauth2/${server}/v1/userinfo`,
         jwksUri: `${instance}/oauth2/${server}/v1/keys`,
+        endSessionUrl: `${instance}/oauth2/v1/logout`,
         scope: 'openid email profile',
         claimMapping: oidcClaims(),
       };
@@ -296,6 +313,7 @@ export type OidcProviderFields = {
   userinfoUrl?: string;
   emailsUrl?: string;
   jwksUri?: string;
+  endSessionUrl?: string;
   claimMapping?: OidcProvider['claimMapping'];
 };
 
@@ -320,6 +338,9 @@ export const applyOidcProvider = (
       userinfoUrl: tpl.userinfoUrl,
       emailsUrl: tpl.emailsUrl,
       jwksUri: tpl.jwksUri,
+      // Precedence: explicit form value → provider template default → undefined.
+      endSessionUrl:
+        fields.endSessionUrl?.trim() || tpl.endSessionUrl || undefined,
       claimMapping: tpl.claimMapping,
     };
   }
@@ -337,6 +358,7 @@ export const applyOidcProvider = (
     userinfoUrl: fields.userinfoUrl?.trim() || '',
     emailsUrl: fields.emailsUrl?.trim() || undefined,
     jwksUri: fields.jwksUri?.trim() || undefined,
+    endSessionUrl: fields.endSessionUrl?.trim() || undefined,
     claimMapping: {
       email: fields.claimMapping?.email || 'email',
       handle: fields.claimMapping?.handle || 'preferred_username',

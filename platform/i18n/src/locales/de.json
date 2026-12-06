@@ -2600,6 +2600,8 @@
         "tokenUrl": "Token-URL",
         "userinfoUrl": "Userinfo-URL",
         "jwksUri": "JWKS-URI",
+        "endSessionUrl": "Logout-URL",
+        "endSessionUrlHint": "Die OIDC-End-Session-Endpunkte der Identitätsanbieter. Wird verwendet, um die übergeordnete Sitzung beim Abmelden zu beenden.",
         "loginLink": "Anmelde-Link",
         "profileUrl": "URL der Profilabfrage",
         "authHeader": "Authorization-Header",
