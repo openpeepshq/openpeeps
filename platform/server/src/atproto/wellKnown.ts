@@ -75,6 +75,16 @@ export const mountWellKnown = (app: Express) => {
     res.json({
       resource: issuer,
       authorization_servers: [issuer],
+      // RFC 9449 §7 deviation: a protected-resource proof may omit the `ath`
+      // claim (the server accepts `ath`-less proofs as a deliberate
+      // compatibility deviation). WHY this is safe to ship: without `ath`, a
+      // captured `ath`-less proof stays replayable across an access-token
+      // rotation within the 60s `iat` window, so the deviation widens the
+      // replay surface; the mitigation is the bounded freshness window plus
+      // the `jti` NX+EX replay marker, which together cap the exposure. The
+      // tolerance is documented and pinned in `validateAthBinding` / the
+      // `ath-absent` test in `auth.test.ts` — a future change that rejects
+      // `ath`-less proofs must update both and this comment.
     });
   });
 };
