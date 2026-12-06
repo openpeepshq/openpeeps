@@ -299,6 +299,7 @@ export const coreConfigSchemaFactory = (sanitize?: boolean) =>
             userinfoUrl: z.string(),
             emailsUrl: z.string().optional(),
             jwksUri: z.string().optional(),
+            endSessionUrl: z.string().optional(),
             clientId: z.string(),
             clientSecret: password(sanitize).optional(),
             scope: z.string().optional(),

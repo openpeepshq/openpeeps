@@ -11,11 +11,13 @@ import {
   exchangeOAuthAuthorizationCode,
   exchangeOAuthRefreshToken,
   isOAuthError,
+  listOAuthClients,
   oauthDiscoveryDocument,
   oauthError,
   oauthJwks,
   oauthUserinfo,
   registerOAuthClient,
+  redirectUriMatches,
   revokeOAuthToken,
   type OAuthErrorCode,
 } from '@openpeepshq/core/oauth';
@@ -162,6 +164,44 @@ export const installOAuthEndpoints = (app: Express) => {
       );
     },
   );
+
+  // OIDC Front-Channel Logout (end_session_endpoint). A relying party's browser
+  // is navigated here on logout. Sessions here are bearer JWTs (no cookie), so
+  // there is nothing to clear server-side; we simply redirect back to the RP's
+  // `post_logout_redirect_uri`. That target is validated against the redirect
+  // URIs of registered OAuth clients to prevent open-redirect abuse; delegated
+  // token revocation is the RP's job via `/oauth/revoke`.
+  //
+  // Note the contrast with the *RP-side* logout callback
+  // (`/sso/oidc/{id}/logout`): that one runs when OpenPeeps is the client of an
+  // upstream IdP and *does* revoke the presented local access token by `jti`;
+  // this end_session endpoint (OpenPeeps as the provider) only redirects.
+  app.get('/oauth/logout', openCors, async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const postLogout =
+      typeof req.query.post_logout_redirect_uri === 'string'
+        ? req.query.post_logout_redirect_uri
+        : '';
+    const state =
+      typeof req.query.state === 'string' ? req.query.state : undefined;
+    const issuer = await serverRootUrl();
+
+    const allowed = postLogout
+      ? (await listOAuthClients()).some((client) =>
+          redirectUriMatches(client.redirectUris, postLogout),
+        )
+      : false;
+
+    if (allowed) {
+      const url = new URL(postLogout);
+      if (state) url.searchParams.set('state', state);
+      res.redirect(302, url.toString());
+      return;
+    }
+    // Untrusted or missing post-logout target: return to the issuer root rather
+    // than following the unvalidated URL.
+    res.redirect(302, `${issuer}/`);
+  });
 
   const router = express.Router();
   router.use(

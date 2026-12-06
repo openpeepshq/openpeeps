@@ -66,6 +66,15 @@ describe('gitlabOidcEndpoints', () => {
     );
   });
 
+  it('does not invent an endSessionUrl (GitLab discovery has none)', () => {
+    // /oauth/authenticate is GitLab's authorization endpoint, not a logout one;
+    // a guessed endSessionUrl would send logouts to the wrong place.
+    expect(gitlabOidcEndpoints().endSessionUrl).toBeUndefined();
+    expect(
+      gitlabOidcEndpoints('https://gitlab.example.com').endSessionUrl,
+    ).toBeUndefined();
+  });
+
   it('rewrites a self-hosted GitLab base URL', () => {
     const urls = gitlabOidcEndpoints('https://gitlab.example.com');
     expect(urls.authorizationUrl).toBe(
