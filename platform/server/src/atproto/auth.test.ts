@@ -1289,36 +1289,38 @@ describe('atproto requireDpopOnToken on /oauth/token', () => {
     expect(createAtprotoTokens).not.toHaveBeenCalled();
   });
 
-  it('rejects a DPoP header carrying a malformed proof', async () => {
+  it('rejects a DPoP header carrying a malformed proof (401 — a present proof that does not validate)', async () => {
     const response = await tokenRequest(async () => ({
       'content-type': 'application/json',
       dpop: 'not-a-jwt',
     }));
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(401);
     expect(await response.json()).toEqual({
-      error: 'InvalidRequest',
-      message: 'DPoP header required',
+      error: 'AuthenticationRequired',
+      message: 'DPoP proof required',
     });
     expect(createAtprotoTokens).not.toHaveBeenCalled();
   });
 
-  it('rejects a stale proof (iat older than 60s) on the token endpoint', async () => {
+  it('rejects a stale proof (iat older than 60s) on the token endpoint (401)', async () => {
     const response = await tokenRequest(async (port) => {
       const proof = await tokenProof(port, 'token-stale', {
         iat: nowSec() - 61,
       });
       return { 'content-type': 'application/json', dpop: proof };
     });
-    expect(response.status).toBe(400);
-    expect(await response.json()).toMatchObject({ error: 'InvalidRequest' });
+    expect(response.status).toBe(401);
+    expect(await response.json()).toMatchObject({
+      error: 'AuthenticationRequired',
+    });
     expect(createAtprotoTokens).not.toHaveBeenCalled();
   });
 
   it('rejects a replayed proof (same jti twice) on the token endpoint', async () => {
     // Same jti presented on two requests: the first passes the guard and
     // fails downstream on the unknown code (400 'Invalid code'); the second
-    // is rejected by the guard itself as a replay (400 'DPoP header
-    // required'). The two distinct 400s prove the replay guard, not the
+    // is rejected by the guard itself as a replay (401 'DPoP proof
+    // required'). The two distinct statuses prove the replay guard, not the
     // grant, rejected the second request.
     const replay = async (port: number) => ({
       'content-type': 'application/json',
@@ -1328,39 +1330,41 @@ describe('atproto requireDpopOnToken on /oauth/token', () => {
     expect(first.status).toBe(400);
     expect((await first.json()).message).toBe('Invalid code');
     const second = await tokenRequest(replay);
-    expect(second.status).toBe(400);
-    expect((await second.json()).message).toBe('DPoP header required');
+    expect(second.status).toBe(401);
+    expect((await second.json()).message).toBe('DPoP proof required');
     expect(createAtprotoTokens).not.toHaveBeenCalled();
   });
 
-  it('rejects an ath-carrying proof on the token endpoint (no bearer is presented there)', async () => {
+  it('rejects an ath-carrying proof on the token endpoint (401 — no bearer is presented there)', async () => {
     const response = await tokenRequest(async (port) => {
       const proof = await tokenProof(port, 'token-ath', {
         ath: athOf('presented-token'),
       });
       return { 'content-type': 'application/json', dpop: proof };
     });
-    expect(response.status).toBe(400);
-    expect(await response.json()).toMatchObject({ error: 'InvalidRequest' });
+    expect(response.status).toBe(401);
+    expect(await response.json()).toMatchObject({
+      error: 'AuthenticationRequired',
+    });
     expect(createAtprotoTokens).not.toHaveBeenCalled();
   });
 
   it('issues no tokens when the proof fails a later phase, and a valid proof passes the guard', async () => {
     // Each case is a request failing a different proof phase, so the
     // rejection lands inside the token handler (not earlier in the request
-    // cycle) — the wrapper must answer 400, never a token response.
+    // cycle) — the wrapper must answer 401, never a token response.
     const stale = await tokenRequest(async (port) => ({
       'content-type': 'application/json',
       dpop: await tokenProof(port, 'token-late-stale', {
         iat: nowSec() - 61,
       }),
     }));
-    expect(stale.status).toBe(400);
+    expect(stale.status).toBe(401);
     const malformed = await tokenRequest(async () => ({
       'content-type': 'application/json',
       dpop: 'h.p.s',
     }));
-    expect(malformed.status).toBe(400);
+    expect(malformed.status).toBe(401);
     expect(createAtprotoTokens).not.toHaveBeenCalled();
 
     const ok = await tokenRequest(async (port) => ({

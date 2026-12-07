@@ -18,6 +18,14 @@ const ATPROTO_DPOP_MAX_AGE_SEC = 60;
 const ATPROTO_DPOP_MAX_FUTURE_SEC = 5;
 const ATPROTO_DPOP_JTI_TTL_SEC = 60;
 
+/**
+ * The DPoP proof algorithms this server accepts. Single source of truth for
+ * both the enforcement below (header check + pinned `jwtVerify` algorithms)
+ * and the `dpop_signing_alg_values_supported` metadata in `wellKnown.ts` —
+ * keep the advertised set and the enforced set from drifting apart.
+ */
+export const DPOP_SIGNING_ALGS = ['ES256'] as const;
+
 const dpopJtiKey = (jti: string) => `atproto:dpop:jti:${jti}`;
 
 /**
@@ -109,7 +117,11 @@ const parseProofHeader = (proof: string): DpopProofHeader | undefined => {
   ) {
     return undefined;
   }
-  if (header.alg !== 'ES256') return undefined;
+  if (
+    typeof header.alg !== 'string' ||
+    !(DPOP_SIGNING_ALGS as readonly string[]).includes(header.alg)
+  )
+    return undefined;
   if (header.typ !== 'dpop+jwt') return undefined;
   return header;
 };
@@ -254,7 +266,7 @@ export const verifyDpop = async (
   );
   if (!key) return undefined;
   const verified = await jwtVerify(proof, key, {
-    algorithms: ['ES256'],
+    algorithms: [...DPOP_SIGNING_ALGS],
   }).catch((error: unknown) => joseErrorOrLog('jwtVerify', error));
   if (!verified) return undefined;
   // `htm`/`htu` live in the RFC 9449 payload, so the binding is checked
@@ -329,10 +341,20 @@ export const requireAtprotoSession = async (
   return claims;
 };
 
+/**
+ * DPoP guard for `POST /oauth/token`. A missing `DPoP` header is a 400
+ * (`InvalidRequest`) — the client used the endpoint at all, so the request
+ * itself is invalid; a PRESENT proof that fails validation is a 401
+ * (`AuthenticationRequired`) — the authentication material is unusable.
+ */
 export const requireDpopOnToken = async (req: Request, res: Response) => {
+  if (typeof req.headers.dpop !== 'string') {
+    invalidRequest(res, 'DPoP header required');
+    return undefined;
+  }
   const jkt = await verifyDpop(req);
   if (!jkt) {
-    invalidRequest(res, 'DPoP header required');
+    authRequired(res, 'DPoP proof required');
     return undefined;
   }
   return jkt;

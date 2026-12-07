@@ -27,13 +27,20 @@ import {
   requestRelayCrawl,
   verifyAtprotoRefresh,
 } from '@openpeepshq/core/atproto';
-import { authRequired, invalidRequest, notFound } from './errors';
+import {
+  authRequired,
+  invalidRequest,
+  methodNotImplemented,
+  notFound,
+} from './errors';
 import { requireAtprotoSession } from './auth';
 import {
+  BlobError,
   createRecordForSession,
   deleteRecordForSession,
+  MethodNotImplemented,
+  putRecordForSession,
   uploadBlobForSession,
-  WRITE_COLLECTIONS,
 } from './writes';
 
 const asString = (value: unknown) =>
@@ -359,6 +366,7 @@ export const atprotoXrpcRouter = (): Router => {
     res.json({
       did: identity.did,
       handle: identity.atHandle,
+      active: true,
       accessJwt: tokens.accessJwt,
       refreshJwt: tokens.refreshJwt,
     });
@@ -374,6 +382,7 @@ export const atprotoXrpcRouter = (): Router => {
     const tokens = await createAtprotoTokens(claims);
     res.json({
       did: claims.did,
+      active: true,
       accessJwt: tokens.accessJwt,
       refreshJwt: tokens.refreshJwt,
     });
@@ -386,6 +395,7 @@ export const atprotoXrpcRouter = (): Router => {
     res.json({
       did: claims.did,
       handle: identity?.atHandle,
+      active: true,
     });
   });
 
@@ -398,10 +408,7 @@ export const atprotoXrpcRouter = (): Router => {
       invalidRequest(res, 'collection and record required');
       return;
     }
-    if (!WRITE_COLLECTIONS.has(collection)) {
-      invalidRequest(res, 'Collection not allowed');
-      return;
-    }
+    // The collection allowlist is enforced in createRecordForSession.
     try {
       const written = await createRecordForSession(claims, {
         collection,
@@ -418,7 +425,7 @@ export const atprotoXrpcRouter = (): Router => {
   });
 
   router.post('/com.atproto.repo.putRecord', (req, res) => {
-    void handlePutOrCreate(req, res);
+    void handlePutRecord(req, res);
   });
 
   router.post('/com.atproto.repo.deleteRecord', async (req, res) => {
@@ -444,18 +451,24 @@ export const atprotoXrpcRouter = (): Router => {
     const claims = await requireAtprotoSession(req, res);
     if (!claims) return;
     const writes = Array.isArray(req.body?.writes) ? req.body.writes : [];
-    const results = [];
+    // Best-effort semantics (documented, per the plan): no transaction. Each
+    // write is committed as it succeeds; when one fails the response carries
+    // the committed subset plus `partial: true` so clients can reconcile,
+    // instead of silently discarding results already on the repo.
+    const results: unknown[] = [];
     try {
       for (const write of writes) {
         const type = String(write?.$type ?? '');
         if (type.endsWith('#create') || type.endsWith('#update')) {
-          results.push(
-            await createRecordForSession(claims, {
-              collection: String(write.collection),
-              rkey: write.rkey,
-              record: write.value,
-            }),
-          );
+          const input = {
+            collection: String(write.collection),
+            rkey: typeof write.rkey === 'string' ? write.rkey : undefined,
+            record: write.value,
+          };
+          const written = input.rkey
+            ? await putRecordForSession(claims, { ...input, rkey: input.rkey })
+            : await createRecordForSession(claims, input);
+          results.push(written);
         } else if (type.endsWith('#delete')) {
           results.push(
             await deleteRecordForSession(claims, {
@@ -467,6 +480,14 @@ export const atprotoXrpcRouter = (): Router => {
       }
       res.json({ results });
     } catch (error: unknown) {
+      if (error instanceof MethodNotImplemented) {
+        methodNotImplemented(res, error.message);
+        return;
+      }
+      if (results.length > 0) {
+        res.status(200).json({ results, partial: true });
+        return;
+      }
       invalidRequest(
         res,
         error instanceof Error ? error.message : 'applyWrites failed',
@@ -476,49 +497,90 @@ export const atprotoXrpcRouter = (): Router => {
 
   router.post(
     '/com.atproto.repo.uploadBlob',
-    express.raw({ type: '*/*', limit: '20mb' }),
+    (req, res, next) => {
+      // Raw bytes (not JSON): the blob body is parsed here with the
+      // configured size limit as a first gate, then re-checked in the
+      // handler (and in `uploadBlobForSession`) so the limit is enforced
+      // even if the parser's limit is relaxed. If `config()` rejects or the
+      // limit is not a positive number we fall back to the schema's 20 MiB
+      // default rather than applying no parser at all, which would let the
+      // body parse as JSON.
+      void config()
+        .then(({ atproto }) => atproto.maxBlobBytes)
+        .catch(() => undefined)
+        .then((configured) =>
+          express.raw({
+            type: '*/*',
+            limit:
+              typeof configured === 'number' && configured > 0
+                ? configured
+                : 20 * 1024 * 1024,
+          })(req, res, next),
+        )
+        .catch(next);
+    },
     async (req, res) => {
       const claims = await requireAtprotoSession(req, res);
       if (!claims) return;
-      const bytes = Buffer.isBuffer(req.body)
-        ? new Uint8Array(req.body)
-        : new Uint8Array();
-      const blob = await uploadBlobForSession(
-        claims,
-        bytes,
-        req.headers['content-type'],
-      );
-      res.json({
-        blob: {
-          $type: 'blob',
-          ref: { $link: blob.cid },
-          mimeType: blob.mimeType,
-        },
-      });
+      const atproto = (await config()).atproto;
+      const body = req.body;
+      const bytes = Buffer.isBuffer(body)
+        ? new Uint8Array(body)
+        : new Uint8Array(body?.byteLength ?? 0);
+      if (bytes.byteLength > atproto.maxBlobBytes) {
+        invalidRequest(res, `Blob exceeds ${atproto.maxBlobBytes} bytes`);
+        return;
+      }
+      try {
+        const blob = await uploadBlobForSession(
+          claims,
+          bytes,
+          req.headers['content-type'],
+        );
+        res.json({
+          blob: {
+            $type: 'blob',
+            ref: { $link: blob.cid },
+            mimeType: blob.mimeType,
+            size: bytes.byteLength,
+          },
+        });
+      } catch (error: unknown) {
+        // BlobError is the configured-limit rejection (size/mime); any other
+        // throw is the storage layer failing.
+        if (error instanceof BlobError) {
+          invalidRequest(res, error.message);
+          return;
+        }
+        invalidRequest(
+          res,
+          error instanceof Error ? error.message : 'Upload failed',
+        );
+      }
     },
   );
 
   return router;
 };
 
-const handlePutOrCreate = async (req: Request, res: Response) => {
+const handlePutRecord = async (req: Request, res: Response) => {
   const claims = await requireAtprotoSession(req, res);
   if (!claims) return;
   const collection = asString(req.body?.collection);
+  const rkey = asString(req.body?.rkey);
   const record = req.body?.record as Record<string, unknown> | undefined;
-  if (!collection || !record) {
-    invalidRequest(res, 'collection and record required');
+  if (!collection || !rkey || !record) {
+    invalidRequest(res, 'collection, rkey, and record required');
     return;
   }
+  // The collection allowlist is enforced in putRecordForSession.
   try {
-    res.json(
-      await createRecordForSession(claims, {
-        collection,
-        rkey: asString(req.body?.rkey),
-        record,
-      }),
-    );
+    res.json(await putRecordForSession(claims, { collection, rkey, record }));
   } catch (error: unknown) {
+    if (error instanceof MethodNotImplemented) {
+      methodNotImplemented(res, error.message);
+      return;
+    }
     invalidRequest(
       res,
       error instanceof Error ? error.message : 'Write failed',

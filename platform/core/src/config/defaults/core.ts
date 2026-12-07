@@ -87,6 +87,16 @@ export const defaultConfig: CoreConfig = {
     allowedPdsHosts: [],
     handleDomain: process.env.ATPROTO_HANDLE_DOMAIN || 'localhost',
     ingestEnabled: false,
+    oauthClients: [],
+    maxBlobBytes: 20 * 1024 * 1024,
+    allowedBlobMimeTypes: [
+      'image/png',
+      'image/jpeg',
+      'image/webp',
+      'image/gif',
+      'video/mp4',
+      'application/pdf',
+    ],
     handleDns: { enabled: false, provider: 'cloudflare' },
   },
   activityPub: {

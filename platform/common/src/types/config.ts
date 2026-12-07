@@ -210,6 +210,69 @@ export const coreConfigSchemaFactory = (sanitize?: boolean) =>
         plcDirectory: z.string().optional(),
         ingestEnabled: z.boolean().default(false),
         relayUrl: z.string().optional(),
+        /**
+         * Dedicated AT JWT keys. The active key signs all tokens (its `kid`
+         * appears in the JOSE header); previous keys stay verifiable until
+         * their 90-day refresh tokens expire, so an overlap of at least
+         * `ATPROTO_REFRESH_EXP` must be kept. When unset, the key is derived
+         * from `secrets.jwt` (legacy path) and rotates with the community
+         * JWT. Known limitation of that legacy path: no `kid` is issued, so
+         * legacy tokens verify against whatever key is active *at verify
+         * time* — rotating `secrets.jwt` (or first configuring `jwtKeys`)
+         * invalidates outstanding legacy tokens immediately, with no
+         * overlap window. Migrating to `jwtKeys` removes the coupling and
+         * restores rotation overlap.
+         */
+        jwtKeys: z
+          .object({
+            active: z.object({
+              kid: z.string(),
+              /** 64-char base64url Ed25519 seed (tweetnacl `sign.keyPair.fromSeed`). */
+              privateKey: z.string(),
+            }),
+            previous: z
+              .array(
+                z.object({
+                  kid: z.string(),
+                  /** 32-byte base64url Ed25519 public key. */
+                  publicKey: z.string(),
+                }),
+              )
+              .default([]),
+          })
+          .optional(),
+        /**
+         * OAuth clients for `/oauth/authorize`. A `redirect_uri` must exactly
+         * match one of the client's registered URIs before the login form
+         * renders — anything else is an open redirect with a code attached.
+         * At least one URI is required: a client with an empty list can
+         * never be redirected to, so registering one is a config error.
+         */
+        oauthClients: z
+          .array(
+            z.object({
+              clientId: z.string(),
+              redirectUris: z.array(z.string()).min(1),
+            }),
+          )
+          .default([]),
+        /** Max `uploadBlob` size in bytes (default 20 MiB). */
+        maxBlobBytes: z
+          .number()
+          .int()
+          .positive()
+          .default(20 * 1024 * 1024),
+        /** Mime types allowed through `uploadBlob`. */
+        allowedBlobMimeTypes: z
+          .array(z.string())
+          .default([
+            'image/png',
+            'image/jpeg',
+            'image/webp',
+            'image/gif',
+            'video/mp4',
+            'application/pdf',
+          ]),
         handleDns: z
           .object({
             enabled: z.boolean().default(false),
@@ -225,6 +288,16 @@ export const coreConfigSchemaFactory = (sanitize?: boolean) =>
         allowedPdsHosts: [],
         handleDomain: 'localhost',
         ingestEnabled: false,
+        oauthClients: [],
+        maxBlobBytes: 20 * 1024 * 1024,
+        allowedBlobMimeTypes: [
+          'image/png',
+          'image/jpeg',
+          'image/webp',
+          'image/gif',
+          'video/mp4',
+          'application/pdf',
+        ],
         handleDns: { enabled: false, provider: 'cloudflare' },
       }),
     activityPub: z.object({

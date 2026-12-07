@@ -99,15 +99,16 @@ export {
   ATPROTO_SESSION_EXP,
   ATPROTO_TOKEN_AUD,
   ATPROTO_TOKEN_TYP,
+  atprotoJwks,
   atprotoPublicJwk,
-  atprotoJwt,
   createAtprotoTokens,
   dpopThumbprint,
   randomOauthCode,
+  resetAtprotoJwtForTests,
   verifyAtprotoAccess,
   verifyAtprotoRefresh,
 } from './sessions';
-export type { AtprotoSessionClaims } from './sessions';
+export type { AtprotoJwtKey, AtprotoSessionClaims } from './sessions';
 export {
   atprotoHandleDnsQueue,
   atprotoHandleDnsWorker,

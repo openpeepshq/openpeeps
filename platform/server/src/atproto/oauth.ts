@@ -5,16 +5,22 @@ import { findProfile } from '@openpeepshq/core/profiles';
 import { getSharedConnection } from '@openpeepshq/core/redis';
 import {
   ATPROTO_ACCESS_SCOPE,
-  atprotoPublicJwk,
+  atprotoJwks,
   createAtprotoTokens,
   loadLocalAtprotoIdentity,
   randomOauthCode,
   verifyAtprotoRefresh,
 } from '@openpeepshq/core/atproto';
+import { config } from '@openpeepshq/core/config';
 import { invalidRequest } from './errors';
 import { requireDpopOnToken } from './auth';
 
 const CODE_TTL_SEC = 300;
+
+type OauthClient = {
+  clientId: string;
+  redirectUris: string[];
+};
 
 type AuthCode = {
   profileId: string;
@@ -39,10 +45,62 @@ const takeCode = async (code: string): Promise<AuthCode | null> => {
 };
 
 const verifyChallenge = (verifier: string | undefined, challenge?: string) => {
-  if (!challenge) return true;
-  if (!verifier) return false;
+  // PKCE S256 is required: every client this server issues tokens for is
+  // public, because `token_endpoint_auth_methods_supported` is `["none"]`
+  // (RFC 6749 §2.1) — there is no confidential-client channel that the RFC
+  // would exempt from PKCE. A stored challenge must match the presented
+  // verifier. `challenge` is always present for codes this server stored —
+  // authorize rejects requests without one.
+  if (!challenge || !verifier) return false;
   const digest = createHash('sha256').update(verifier).digest();
   return Buffer.from(digest).toString('base64url') === challenge;
+};
+
+/**
+ * Exact-match `redirect_uri` validation against the registered client,
+ * enforced before the login form renders and again at token exchange. A
+ * non-empty string from an unregistered client is an open redirect with an
+ * authorization code attached, so the check is exact (no prefix, no suffix,
+ * no scheme downgrade).
+ */
+const registeredRedirectUri = (
+  clientId: string | undefined,
+  redirectUri: string | undefined,
+  clients: OauthClient[],
+): boolean => {
+  if (!clientId || !redirectUri) return false;
+  const client = clients.find((entry) => entry.clientId === clientId);
+  if (!client) return false;
+  return client.redirectUris.includes(redirectUri);
+};
+
+const authorizeParams = (req: Request) => ({
+  clientId: req.query.client_id ? String(req.query.client_id) : undefined,
+  redirectUri: req.query.redirect_uri
+    ? String(req.query.redirect_uri)
+    : undefined,
+  state: req.query.state ? String(req.query.state) : undefined,
+  challenge: req.query.code_challenge
+    ? String(req.query.code_challenge)
+    : undefined,
+});
+
+/** Shared authorize validation. Returns an error message or undefined. */
+const validateAuthorize = (
+  req: Request,
+  clients: OauthClient[],
+): string | undefined => {
+  const { clientId, redirectUri, challenge } = authorizeParams(req);
+  if (!clientId || !redirectUri) return 'redirect_uri required';
+  if (!registeredRedirectUri(clientId, redirectUri, clients)) {
+    return 'redirect_uri not registered for client';
+  }
+  // PKCE is required for public clients, and every client here is public:
+  // `token_endpoint_auth_methods_supported` is `["none"]` (RFC 6749 §2.1), so
+  // no confidential-client exemption exists — a challenge must accompany the
+  // authorization request.
+  if (!challenge) return 'code_challenge required';
+  return undefined;
 };
 
 const loginForm = (query: string, error?: string) => `<!doctype html>
@@ -69,22 +127,26 @@ const authenticateIdentifier = async (identifier: string, password: string) => {
 };
 
 export const mountOauth = (app: Express) => {
-  app.get('/oauth/authorize', (req, res) => {
+  app.get('/oauth/authorize', async (req, res) => {
+    const clients = (await config()).atproto.oauthClients;
+    const error = validateAuthorize(req, clients);
+    if (error) {
+      invalidRequest(res, error);
+      return;
+    }
     res.type('html').send(loginForm(queryString(req)));
   });
 
   app.post('/oauth/authorize', async (req, res) => {
-    const identifier = String(req.body?.identifier ?? '');
-    const password = String(req.body?.password ?? '');
-    const redirectUri = String(req.query.redirect_uri ?? '');
-    const state = req.query.state ? String(req.query.state) : undefined;
-    const challenge = req.query.code_challenge
-      ? String(req.query.code_challenge)
-      : undefined;
-    if (!redirectUri) {
-      invalidRequest(res, 'redirect_uri required');
+    const clients = (await config()).atproto.oauthClients;
+    const validationError = validateAuthorize(req, clients);
+    if (validationError) {
+      invalidRequest(res, validationError);
       return;
     }
+    const { redirectUri, state, challenge } = authorizeParams(req);
+    const identifier = String(req.body?.identifier ?? '');
+    const password = String(req.body?.password ?? '');
     const identity = await authenticateIdentifier(identifier, password);
     if (!identity) {
       res
@@ -97,10 +159,10 @@ export const mountOauth = (app: Express) => {
     await storeCode(code, {
       profileId: identity.id,
       did: identity.did,
-      redirectUri,
+      redirectUri: redirectUri!,
       codeChallenge: challenge,
     });
-    const url = new URL(redirectUri);
+    const url = new URL(redirectUri!);
     url.searchParams.set('code', code);
     if (state) url.searchParams.set('state', state);
     res.redirect(url.toString());
@@ -118,7 +180,17 @@ export const mountOauth = (app: Express) => {
         invalidRequest(res, 'Invalid refresh token');
         return;
       }
-      writeTokenResponse(res, await createAtprotoTokens({ ...claims, jkt }));
+      // The refresh binding is preserved: a DPoP-bound refresh token may only
+      // be exchanged with a proof from the SAME key, and the new access token
+      // keeps that binding.
+      if (claims.jkt && claims.jkt !== jkt) {
+        invalidRequest(res, 'DPoP key mismatch');
+        return;
+      }
+      writeTokenResponse(
+        res,
+        await createAtprotoTokens({ ...claims, jkt: claims.jkt ?? jkt }),
+      );
       return;
     }
     if (grant !== 'authorization_code') {
@@ -143,6 +215,9 @@ export const mountOauth = (app: Express) => {
       await createAtprotoTokens({
         did: stored.did,
         profileId: stored.profileId,
+        // Signed with the internal AT wire scope — the same single-scope
+        // vocabulary the token response and the metadata expose (see
+        // `writeTokenResponse`), so clients see one value in all places.
         scope: ATPROTO_ACCESS_SCOPE,
         jkt,
       }),
@@ -150,7 +225,7 @@ export const mountOauth = (app: Express) => {
   });
 
   app.get('/oauth/jwks', async (_req, res) => {
-    res.json({ keys: [await atprotoPublicJwk()] });
+    res.json({ keys: await atprotoJwks() });
   });
 };
 
@@ -169,6 +244,8 @@ const writeTokenResponse = (
     refresh_token: tokens.refreshJwt,
     token_type: 'DPoP',
     expires_in: 7200,
-    scope: 'atproto',
+    // Same single scope vocabulary as the signed token and the
+    // oauth-authorization-server metadata.
+    scope: ATPROTO_ACCESS_SCOPE,
   });
 };

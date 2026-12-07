@@ -18,3 +18,16 @@ export const ATPROTO_WRITE_COLLECTIONS = [
 ] as const;
 
 export type AtprotoWriteCollection = (typeof ATPROTO_WRITE_COLLECTIONS)[number];
+
+/**
+ * Default `uploadBlob` allowlist (mirrored by the `atproto` config default
+ * and by the server-side fallback when a config source omits the field).
+ */
+export const ATPROTO_BLOB_MIME_TYPES = [
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
+  'video/mp4',
+  'application/pdf',
+] as const;

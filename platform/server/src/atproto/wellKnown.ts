@@ -6,6 +6,7 @@ import {
   loadLocalAtprotoIdentity,
 } from '@openpeepshq/core/atproto';
 import { config } from '@openpeepshq/core/config';
+import { DPOP_SIGNING_ALGS } from './auth';
 
 const sendJson = (res: Response, body: unknown) => {
   res.setHeader('content-type', 'application/did+ld+json');
@@ -60,12 +61,18 @@ export const mountWellKnown = (app: Express) => {
       authorization_endpoint: `${issuer}/oauth/authorize`,
       token_endpoint: `${issuer}/oauth/token`,
       jwks_uri: `${issuer}/oauth/jwks`,
-      scopes_supported: ['atproto', 'transition:generic'],
       response_types_supported: ['code'],
       grant_types_supported: ['authorization_code', 'refresh_token'],
       code_challenge_methods_supported: ['S256'],
       token_endpoint_auth_methods_supported: ['none'],
-      dpop_signing_alg_values_supported: ['ES256'],
+      // Single scope vocabulary: the AT wire scope, used in the signed
+      // tokens, the token response, and here — so clients see one value in
+      // all three places (the old `['atproto', 'transition:generic']` did
+      // not match either).
+      scopes_supported: ['com.atproto.access'],
+      // Derived from the single enforcement constant in `auth.ts` so the
+      // advertised set and the enforced set cannot drift apart.
+      dpop_signing_alg_values_supported: [...DPOP_SIGNING_ALGS],
     });
   });
 
