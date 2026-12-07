@@ -297,13 +297,13 @@ export function AdminConfigurationEmail() {
           <span className="flex justify-end pt-2">
             <Button
               type="submit"
-              title={t('common.submit', { defaultValue: 'Submit' })}
+              title={t('common.actions.save', { defaultValue: 'Save' })}
               disabled={!form.formState.isValid || unchanged}
               loading={form.formState.isSubmitting}
               variant="default"
               data-testid="admin-email-submit"
             >
-              {t('common.submit', { defaultValue: 'Submit' })}
+              {t('common.actions.save', { defaultValue: 'Save' })}
             </Button>
           </span>
         </form>

@@ -297,9 +297,9 @@ export function AdminConfigurationCommunityTheme() {
         variant="default"
         action={handleSubmit}
         disabled={!base || equal(base, cfg)}
-        title={t('configuration.community.save')}
+        title={t('common.actions.save', { defaultValue: 'Save' })}
       >
-        {t('configuration.community.save')}
+        {t('common.actions.save', { defaultValue: 'Save' })}
       </Button>
       {status ? (
         <Toast variant="error" onDismiss={() => setStatus(null)}>

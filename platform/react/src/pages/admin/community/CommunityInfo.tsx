@@ -117,11 +117,11 @@ export function AdminConfigurationCommunityInfo() {
           <Button
             type="submit"
             variant="default"
-            title={t('configuration.community.save')}
+            title={t('common.actions.save', { defaultValue: 'Save' })}
             loading={form.formState.isSubmitting}
             data-testid="admin-community-info-save"
           >
-            {t('configuration.community.save')}
+            {t('common.actions.save', { defaultValue: 'Save' })}
           </Button>
         </form>
       </Form>

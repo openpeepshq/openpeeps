@@ -355,7 +355,7 @@ function NotificationSaveBar({
         >
           {saving
             ? t('common.submitting', { defaultValue: 'Submitting…' })
-            : t('common.submit', { defaultValue: 'Submit' })}
+            : t('common.actions.save', { defaultValue: 'Save' })}
         </Button>
       </div>
     </div>

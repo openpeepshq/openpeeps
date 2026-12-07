@@ -70,9 +70,9 @@ export function CommunityMarkdownPage({
       <Button
         variant="default"
         action={handleSubmit}
-        title={t('configuration.community.save')}
+        title={t('common.actions.save', { defaultValue: 'Save' })}
       >
-        {t('configuration.community.save')}
+        {t('common.actions.save', { defaultValue: 'Save' })}
       </Button>
       {status ? (
         <Toast variant={status.type} onDismiss={() => setStatus(null)}>

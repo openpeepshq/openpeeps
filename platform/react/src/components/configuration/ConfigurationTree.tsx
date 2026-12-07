@@ -50,12 +50,12 @@ export function ConfigurationTree({
       />
       <div className="mt-4 flex justify-end">
         <Button
-          title={t('common.submit', { defaultValue: 'Submit' })}
+          title={t('common.actions.save', { defaultValue: 'Save' })}
           variant="default"
           disabled={unchanged}
           action={handleSubmit}
         >
-          {t('common.submit', { defaultValue: 'Submit' })}
+          {t('common.actions.save', { defaultValue: 'Save' })}
         </Button>
       </div>
     </div>

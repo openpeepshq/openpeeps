@@ -86,9 +86,9 @@ export function AdminConfigurationCommunityFavicons() {
         variant="default"
         className="mt-4 w-full"
         action={handleSubmit}
-        title={t('configuration.community.save')}
+        title={t('common.actions.save', { defaultValue: 'Save' })}
       >
-        {t('configuration.community.save')}
+        {t('common.actions.save', { defaultValue: 'Save' })}
       </Button>
       {status ? (
         <Toast variant="error" onDismiss={() => setStatus(null)}>
