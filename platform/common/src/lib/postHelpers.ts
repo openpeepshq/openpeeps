@@ -867,7 +867,13 @@ export type PostActionAvailability = {
  * Whether Reply / Repost / React should look live. Non-members of a group
  * post stay fully disabled (existing feed rule). Each action also follows
  * the capability the matching write endpoint actually checks: feed replies
- * and reposts need create-*, reactions need core-posts-react.
+ * need `core-posts-reply`, reposts need create-*, reactions need
+ * `core-posts-react`.
+ *
+ * Reply is intentionally gated only on the `core-posts-reply` relationship
+ * check, never on `core-posts-create-*` (issue #2443): the reply endpoint
+ * itself only checks `core-posts-reply`, so an admin can strip a role's
+ * post-creation capabilities without stripping its ability to reply.
  *
  * Drafts disable every action up front: the author's own `self` relationship
  * grants the full post capabilities, so without this check the Drafts page
@@ -893,10 +899,12 @@ export const getPostActionAvailability = (
     return { canReply: false, canRepost: false, canReact: false };
   }
 
-  const canReply =
-    checkPostCapabilities(authData, ['core-posts-reply'], post, config)
-      .success &&
-    canCreatePost(authData, 'note', post.visibility, post.group ?? undefined);
+  const canReply = checkPostCapabilities(
+    authData,
+    ['core-posts-reply'],
+    post,
+    config,
+  ).success;
 
   const canReact = checkPostCapabilities(
     authData,

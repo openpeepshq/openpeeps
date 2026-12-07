@@ -1409,7 +1409,10 @@ describe('postHelpers', () => {
       });
     });
 
-    it('disables reply and repost for locked-group members without create', () => {
+    it('allows reply but not repost for locked-group members without create', () => {
+      // The locked group grants its members `core-posts-reply` but no
+      // `core-posts-create-*`. Reply must therefore stay live (issue #2443)
+      // while repost — which still needs `core-posts-create-note` — stays off.
       const group = groupFromTemplate(
         'g-locked',
         groupCapabilityTemplates.lockedGroup,
@@ -1426,7 +1429,7 @@ describe('postHelpers', () => {
         post,
         mockCapabilitiesConfig,
       );
-      expect(result.canReply).toBe(false);
+      expect(result.canReply).toBe(true);
       expect(result.canRepost).toBe(false);
     });
 
@@ -1466,6 +1469,66 @@ describe('postHelpers', () => {
         canRepost: false,
         canReact: false,
       });
+    });
+
+    // Global (non-group) posts: reply must follow `core-posts-reply` alone.
+    // `mockProfile` carries no instance roles, so it has no `core-posts-create-*`
+    // capability; any `canReply: true` below therefore cannot come from a
+    // create-capability check (issue #2443).
+    const globalReplyConfig: CapabilitiesConfig = {
+      ...mockCapabilitiesConfig,
+      post: {
+        ...mockCapabilitiesConfig.post,
+        local: { add: ['core-posts-reply'], remove: [] },
+        none: { add: ['core-posts-reply'], remove: [] },
+      },
+    };
+
+    it('lets a global-post viewer with core-posts-reply but no core-posts-create-* reply', () => {
+      const result = getPostActionAvailability(
+        { profile: mockProfile, scopes: writeScopes },
+        mockPost,
+        globalReplyConfig,
+      );
+      expect(result.canReply).toBe(true);
+      // No create capability, so repost stays off.
+      expect(result.canRepost).toBe(false);
+    });
+
+    it('blocks reply on a global post when core-posts-reply is not granted', () => {
+      const result = getPostActionAvailability(
+        { profile: mockProfile, scopes: writeScopes },
+        mockPost,
+        mockCapabilitiesConfig,
+      );
+      expect(result.canReply).toBe(false);
+    });
+
+    // Audience relationship: for a viewer included in the post's `audience`,
+    // the `audience` relationship (not `local`/`none`) is what grants
+    // `core-posts-reply`, so reply must follow that path alone (issue #2443).
+    const audienceReplyConfig: CapabilitiesConfig = {
+      ...mockCapabilitiesConfig,
+      post: {
+        ...mockCapabilitiesConfig.post,
+        audience: { add: ['core-posts-reply'], remove: [] },
+      },
+    };
+
+    it('lets a viewer in the post audience with core-posts-reply (no create) reply', () => {
+      const post = {
+        ...mockPost,
+        audience: [mockPublicProfile],
+      } as PublicPost;
+
+      const result = getPostActionAvailability(
+        { profile: mockProfile, scopes: writeScopes },
+        post,
+        audienceReplyConfig,
+      );
+      expect(result.canReply).toBe(true);
+      // No create capability, so repost stays off.
+      expect(result.canRepost).toBe(false);
     });
   });
 
