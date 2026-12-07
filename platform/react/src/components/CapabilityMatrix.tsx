@@ -3,6 +3,7 @@ import { Label } from '@openpeepshq/react-ui';
 import { useT } from '../i18n';
 import {
   capabilityEditorGroups,
+  capabilityRowLabel,
   type CapabilityCellState,
   type CapabilityMatrixOptions,
   type MatrixCapabilities,
@@ -190,15 +191,15 @@ export function CapabilityMatrix({
                   </tr>
                   {group.leaves.map((cap) => {
                     // Friendly override: polls are stored/enforced as post type
-                    // `question`, but the row should read as the thing it gates.
-                    const capLabel =
-                      /^core-posts-create-question-(local|public|direct|private)$/.test(
-                        cap,
-                      )
-                        ? t(`${i18nPrefix}.cap.poll`, { defaultValue: 'Poll' })
-                        : cap.startsWith(group.prefix)
-                          ? cap.slice(group.prefix.length)
-                          : cap;
+                    // `question`, but the row should read as the thing it gates,
+                    // keeping the visibility scope so the four rows stay
+                    // distinguishable (issue #1770).
+                    const capLabel = capabilityRowLabel(
+                      cap,
+                      group.prefix,
+                      i18nPrefix,
+                      t,
+                    );
                     return (
                       <tr key={cap} className="border-t">
                         <td className="truncate p-2 pl-4 font-mono" title={cap}>

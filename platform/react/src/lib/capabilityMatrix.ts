@@ -119,6 +119,39 @@ export const hasExplicitRemove = (
 const isMatchedByWildcard = (cap: string, granted: string) =>
   granted.includes('*') && cap.startsWith(granted.split('*')[0] ?? '');
 
+/**
+ * Visibility scope of a poll-creation capability, or `undefined`. Polls are
+ * stored/enforced as post type `question`, so the capability key reads
+ * `core-posts-create-question-{scope}`; the Roles page row should instead
+ * read as the thing it gates ("Poll") while keeping the scope so the four
+ * rows stay distinguishable (issue #1770).
+ */
+export const pollCreateScope = (cap: string): string | undefined =>
+  /^core-posts-create-question-(local|public|direct|private)$/.exec(cap)?.[1];
+
+/**
+ * Display label for a capability row in the matrix: strips the group prefix
+ * for regular rows and renders a scope-qualified "Poll" label for the
+ * `core-posts-create-question-*` rows. `groupPrefix` is the capability group
+ * prefix (e.g. `core-posts-`) stripped for regular rows; `i18nPrefix` is the
+ * matrix's i18n prefix (e.g. `capabilities.roles`) used for the poll key.
+ */
+export const capabilityRowLabel = (
+  cap: string,
+  groupPrefix: string,
+  i18nPrefix: string,
+  t: (key: string, options?: Record<string, unknown>) => string,
+): string => {
+  const scope = pollCreateScope(cap);
+  if (scope !== undefined) {
+    return t(`${i18nPrefix}.cap.poll`, {
+      defaultValue: 'Poll ({{scope}} only)',
+      scope,
+    });
+  }
+  return cap.startsWith(groupPrefix) ? cap.slice(groupPrefix.length) : cap;
+};
+
 /** True when an add-list wildcard covers `cap` (same rule as `checkCapabilities`). */
 export const isCoveredByWildcard = (
   capabilities: MatrixCapabilities,

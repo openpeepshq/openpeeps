@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   capabilityEditorGroups,
+  capabilityRowLabel,
   capabilitySetsEqual,
   cycleCapabilityCell,
   diffRelationshipMatrix,
@@ -8,6 +9,7 @@ import {
   getCapabilityCellState,
   isGrantedByColumn,
   normalizeCapabilities,
+  pollCreateScope,
   roleDefaultCapabilities,
   roleKeyFromName,
 } from '../capabilityMatrix';
@@ -401,5 +403,74 @@ describe('roleDefaultCapabilities', () => {
     const saved = { add: ['core-logs-read'], remove: [] };
     const roles = [roleFixture('unknown-default', 'Unknown', true, saved)];
     expect(roleDefaultCapabilities(roles)['unknown-default']).toEqual(saved);
+  });
+});
+
+// Regression for issue #1770: the four poll rows are stored/enforced as
+// `core-posts-create-question-{scope}` but must display as a scope-qualified
+// "Poll" label so each row stays distinguishable.
+describe('capabilityRowLabel', () => {
+  // Mirrors i18next interpolation: `{{scope}}` → options.scope, else default.
+  const t = (key: string, options?: Record<string, unknown>) =>
+    key.endsWith('.cap.poll')
+      ? String(options?.scope ?? '').length > 0
+        ? `Poll ({{scope:mock}})`
+        : 'Poll (default)'
+      : key;
+
+  const scopes = ['local', 'public', 'direct', 'private'];
+
+  it('labels each poll-create row with its visibility scope', () => {
+    for (const scope of scopes) {
+      const cap = `core-posts-create-question-${scope}`;
+      expect(pollCreateScope(cap)).toBe(scope);
+      // The scope reaches the translator; the four rows are never identical.
+      const label = capabilityRowLabel(
+        cap,
+        'core-posts-',
+        'capabilities.roles',
+        t,
+      );
+      expect(label).toBe('Poll ({{scope:mock}})');
+    }
+  });
+
+  it('produces four distinct labels (the reported defect)', () => {
+    const labels = scopes.map((scope) =>
+      capabilityRowLabel(
+        `core-posts-create-question-${scope}`,
+        'core-posts-',
+        'capabilities.roles',
+        (key, options) =>
+          key.endsWith('.cap.poll') ? String(options?.scope) : key,
+      ),
+    );
+    expect(labels).toEqual(['local', 'public', 'direct', 'private']);
+    expect(new Set(labels).size).toBe(4);
+  });
+
+  it('strips the group prefix for non-poll rows', () => {
+    expect(
+      capabilityRowLabel(
+        'core-posts-create-note-public',
+        'core-posts-',
+        'capabilities.roles',
+        t,
+      ),
+    ).toBe('create-note-public');
+  });
+
+  it('does not treat the group-scoped create-poll capability as a row', () => {
+    // `core-posts-create-poll` has no visibility suffix, so it is not a poll
+    // row and falls through to the plain prefix-stripping path.
+    expect(pollCreateScope('core-posts-create-poll')).toBeUndefined();
+    expect(
+      capabilityRowLabel(
+        'core-posts-create-poll',
+        'core-posts-',
+        'capabilities.roles',
+        t,
+      ),
+    ).toBe('create-poll');
   });
 });
