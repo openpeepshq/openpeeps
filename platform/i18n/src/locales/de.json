@@ -3070,6 +3070,10 @@
         "mention": {
           "label": "Erwähnungen",
           "description": "Benachrichtigung erhalten, wenn Sie in einem Beitrag erwähnt werden"
+        },
+        "reportResolved": {
+          "label": "Berichtsergebnis",
+          "description": "Benachrichtigung erhalten, wenn ein von Ihnen eingereichter Bericht von einem Moderator geprüft wurde"
         }
       },
       "pushSettings": "Push-Benachrichtigungen",
@@ -3785,6 +3789,10 @@
     "groupMemberExit": {
       "text": "{{profileName}} hat {{groupName}} verlassen"
     },
+    "reportResolved": {
+      "actionTaken": "Bei Ihrem Bericht wurde eine Maßnahme ergriffen",
+      "reviewed": "Ihr Bericht wurde geprüft"
+    },
     "markAllReadError": "Benachrichtigungen konnten nicht als gelesen markiert werden"
   },
   "handle": {
@@ -3910,6 +3918,11 @@
       "series": "Alle Termine der Serie",
       "eventFallback": "Ihre Veranstaltung",
       "cta": "Veranstaltung ansehen"
+    },
+    "reportResolved": {
+      "actionTakenTitle": "Bei Ihrem Bericht wurde eine Maßnahme ergriffen",
+      "reviewedTitle": "Ihr Bericht wurde geprüft",
+      "body": "Wir haben Ihren Bericht geprüft. Wir werden Sie darüber nicht weiter kontaktieren. Vielen Dank, dass Sie mithelfen, die Community sicher zu halten."
     },
     "waitlistOffer": {
       "subject": "Ein Platz ist frei bei {{eventName}}",

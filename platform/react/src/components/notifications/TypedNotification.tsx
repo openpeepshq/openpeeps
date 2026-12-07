@@ -1,6 +1,7 @@
 import {
   AtSign,
   ChartColumnBig,
+  Flag,
   Megaphone,
   MessageSquare,
   Repeat,
@@ -10,6 +11,7 @@ import {
 import type { ReactNode } from 'react';
 import { profileName, groupName, AP_LIKE_REACTION } from '@openpeepshq/common';
 import {
+  isReportResolutionNotice,
   isRsvpCancelNotice,
   isWaitlistOfferNotice,
   rsvpCancelWhenLabels,
@@ -622,6 +624,42 @@ function NewGroupPostNotification({
   );
 }
 
+function ReportResolvedNotification({
+  notification,
+}: {
+  notification: PublicNotification;
+}) {
+  const t = useT();
+  // No sender: a moderator resolved the report, so the row is a standalone
+  // system notice rendered through the wrapper with `showProfile={false}`.
+  const notice = isReportResolutionNotice(notification.data)
+    ? notification.data
+    : undefined;
+  const actionTaken = notice?.actionTaken ?? false;
+  return (
+    <NotificationWrapper seen={notification.seen} showProfile={false}>
+      <div className="px-4 py-2">
+        <p className="flex items-center gap-2 text-sm font-semibold">
+          <Flag className="size-4" />
+          {t(
+            actionTaken
+              ? 'notification.reportResolved.actionTaken'
+              : 'notification.reportResolved.reviewed',
+            {
+              defaultValue: actionTaken
+                ? 'Action was taken on your report'
+                : 'Your report was reviewed',
+            },
+          )}
+        </p>
+        <p className="text-muted-foreground mt-1 text-sm">
+          <UpdatingDate date={notification.createdAt} />
+        </p>
+      </div>
+    </NotificationWrapper>
+  );
+}
+
 function JamNotification({
   notification,
 }: {
@@ -744,6 +782,7 @@ const TYPED: Partial<
   groupMemberLeft: GroupMemberExitNotification,
   newProfile: NewProfileNotification,
   newGroupPost: NewGroupPostNotification,
+  reportResolved: ReportResolvedNotification,
 };
 
 export function TypedNotification({
