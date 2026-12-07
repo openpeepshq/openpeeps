@@ -1,6 +1,10 @@
-import type { RsvpCancelNotice } from '@openpeepshq/common/lib';
+import type {
+  ReportResolutionNotice,
+  RsvpCancelNotice,
+} from '@openpeepshq/common/lib';
 import type {
   Profile,
+  PublicProfile,
   EntryData,
   PostWithMeta,
   Notification,
@@ -51,6 +55,15 @@ export type CoreEvents = {
   /** Profile settings changed — clear in-process caches in all services. */
   profileSettingsUpdated: (profileId: string) => void;
   pollEnded: (post: PostWithMeta) => void;
+  /**
+   * A report was resolved by a moderator. The payload carries only the
+   * neutral outcome for the reporter (never the reporter's comment, the
+   * moderator's note, or the moderator's identity) — #1763.
+   */
+  reportResolved: (
+    reporter: PublicProfile,
+    data: ReportResolutionNotice,
+  ) => void;
 };
 
 export type CoreEventKey = keyof CoreEvents;
@@ -73,6 +86,7 @@ const validEventKeyMap = {
   configUpdated: true,
   profileSettingsUpdated: true,
   pollEnded: true,
+  reportResolved: true,
 } satisfies Record<CoreEventKey, true>;
 
 export const VALID_EVENT_KEYS = Object.keys(validEventKeyMap) as CoreEventKey[];

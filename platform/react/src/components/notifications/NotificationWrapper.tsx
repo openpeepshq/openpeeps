@@ -5,7 +5,9 @@ import { Avatar, ProfileLink } from '../profile';
 import { GroupAvatar } from '../groups/GroupAvatar';
 
 export interface NotificationWrapperProps {
-  profile: PublicProfile;
+  // Optional: no-sender rows (e.g. a moderator action like `reportResolved`)
+  // pass `showProfile={false}` and omit the profile entirely.
+  profile?: PublicProfile;
   seen?: boolean;
   group?: Group | null;
   showProfile?: boolean;
@@ -33,12 +35,14 @@ export function NotificationWrapper({
               <GroupAvatar group={group} size={3.5} borderless />
             </>
           ) : (
-            <>
-              <User className="text-muted-foreground h-8 w-8" />
-              <ProfileLink profile={profile}>
-                <Avatar profile={profile} size={3.5} />
-              </ProfileLink>
-            </>
+            profile && (
+              <>
+                <User className="text-muted-foreground h-8 w-8" />
+                <ProfileLink profile={profile}>
+                  <Avatar profile={profile} size={3.5} />
+                </ProfileLink>
+              </>
+            )
           )}
         </div>
       ) : null}

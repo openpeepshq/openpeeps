@@ -3071,6 +3071,10 @@
         "mention": {
           "label": "Mentions",
           "description": "Receive a notification when someone mentions you in a post"
+        },
+        "reportResolved": {
+          "label": "Report outcome",
+          "description": "Get a notification when a report you filed has been reviewed by a moderator"
         }
       },
       "pushSettings": "Push Notifications",
@@ -3785,6 +3789,10 @@
     "groupMemberExit": {
       "text": "{{profileName}} left {{groupName}}"
     },
+    "reportResolved": {
+      "actionTaken": "Action was taken on your report",
+      "reviewed": "Your report was reviewed"
+    },
     "markAllReadError": "Failed to mark notifications as read"
   },
   "handle": {
@@ -3910,6 +3918,11 @@
       "series": "All dates in the series",
       "eventFallback": "your event",
       "cta": "View event"
+    },
+    "reportResolved": {
+      "actionTakenTitle": "Action was taken on your report",
+      "reviewedTitle": "Your report was reviewed",
+      "body": "We reviewed the report you sent. You will not be contacted further about it. Thanks for helping keep the community safe."
     },
     "waitlistOffer": {
       "subject": "A spot opened at {{eventName}}",

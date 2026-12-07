@@ -7,7 +7,9 @@ import { ProfileAvatar } from '../profile/Avatar';
 import { GroupAvatar } from '../groups/GroupAvatar';
 
 interface NotificationWrapperProps {
-  profile: PublicProfile;
+  // Optional: no-sender rows (e.g. a moderator action like `reportResolved`)
+  // pass `showProfile={false}` and omit the profile entirely.
+  profile?: PublicProfile;
   seen?: boolean;
   group?: Group | null;
   showProfile?: boolean;
@@ -34,10 +36,12 @@ export const NotificationWrapper: React.FC<NotificationWrapperProps> = ({
                 <GroupAvatar group={group} className="w-12 h-12" />
               </>
             ) : (
-              <>
-                <UserIcon className="h-6 w-6 text-foreground" />
-                <ProfileAvatar profile={profile} className="w-12 h-12" />
-              </>
+              profile && (
+                <>
+                  <UserIcon className="h-6 w-6 text-foreground" />
+                  <ProfileAvatar profile={profile} className="w-12 h-12" />
+                </>
+              )
             )}
           </View>
         )}

@@ -22,6 +22,7 @@ import { default as newGroupPost } from './newGroupPost';
 import { default as rsvp } from './rsvp';
 import { default as rsvpCanceled } from './rsvpCanceled';
 import { default as waitlistOffer } from './waitlistOffer';
+import { default as reportResolved } from './reportResolved';
 import type {
   NotificationHandler,
   NotificationType,
@@ -50,6 +51,7 @@ const defaultNotificationsHandlers: NotificationHandler[] = [
   rsvp,
   rsvpCanceled,
   waitlistOffer,
+  reportResolved,
 ];
 
 export const defaultNotificationTypes: NotificationType[] =

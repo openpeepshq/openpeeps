@@ -20,3 +20,4 @@ export * from './Repost';
 export * from './Rsvp';
 export * from './RsvpCanceled';
 export * from './WaitlistOffer';
+export * from './ReportResolved';
