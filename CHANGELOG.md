@@ -5,11 +5,20 @@ Changelog for OpenPeeps
 
 ### Features
 
+- **sso**: add OIDC end_session support and OAuth logout callback
+- **api**: one server error wire contract and a single conversion point
 - **atproto**: add community-scoped AT Protocol adapter
 
 ### Bug Fixes
 
+- **atproto**: harden DPoP proof validation
+- **jams**: drop the request-join screen once a waiting-room jam ends
+- **i18n**: correct "unresovled" typo and pluralize the unresolved-reports badge
+- **rn-components**: pad the resource library card view
 - **react**: confirm role updates, report sends, and group creation with toasts
+- **roles**: align poll capability rows with the enforced question capability
+- **roles**: grant admin core-local and gate the reply box on canReply
+- **moderation**: gate report-resolution delete actions on caller capabilities
 - **rn-components**: keep the record-audio sheet open when nested over the picker
 - **events**: let co-organizers skip RSVP and start the jam (post-merge #383)
 - **rn-components**: re-read useTracks when a remote camera subscribes mid-session
@@ -21,6 +30,7 @@ Changelog for OpenPeeps
 
 ### Chores
 
+- **deps**: bump mermaid from 12.3.0 to 12.4.1 in docs-site and platform/web
 - **deps**: bump minimatch@>=7 override to 11.0.10
 - **deps**: bump dompurify from 3.4.17 to 3.5.1
 - **deps**: upgrade react-email to the consolidated react-email@6.x package
