@@ -910,11 +910,24 @@ export const excludeTypesQuerySchema = z
   .optional();
 
 export const offsetInfiniteQueryParamsSchema = z.object({
-  offset: z.coerce.number().optional(),
-  limit: z.coerce.number().optional(),
+  // Feed and search endpoints pass these straight into SQL LIMIT/OFFSET, so
+  // out-of-range values must fail validation here — a negative offset would
+  // otherwise reach Postgres and 500 (issue #2236). The omitted-param defaults
+  // match the event/Jam feed core defaults (100 / EVENT_RANGE_DEFAULT_LIMIT);
+  // the search finders default to 15, so an omitted limit there now fetches
+  // 100 (latent — in-repo search callers always pass an explicit limit).
+  offset: z.coerce.number().int().min(0).optional().default(0),
+  limit: z.coerce.number().int().min(1).max(1000).optional().default(100),
 });
+// Request shape (not the parse output): offset/limit are optional because the
+// infinite-offset hooks manage offset per page and callers omit limit to use
+// the server default. The schema above still validates and defaults them at
+// the API edge (issue #2236).
 export type OffsetInfiniteQueryParams =
-  | z.infer<typeof offsetInfiniteQueryParamsSchema>
+  | {
+      offset?: number;
+      limit?: number;
+    }
   | undefined;
 
 /** Span cap of the date-range event feeds (events calendar). */
@@ -928,8 +941,16 @@ export const eventRangeQueryParamsSchema = z
   .object({
     from: z.string().datetime({ offset: true }),
     to: z.string().datetime({ offset: true }),
-    offset: z.coerce.number().optional(),
-    limit: z.coerce.number().optional(),
+    // Same SQL LIMIT/OFFSET exposure as the offset feeds (issue #2236). The
+    // default matches EVENT_RANGE_DEFAULT_LIMIT above.
+    offset: z.coerce.number().int().min(0).optional().default(0),
+    limit: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(1000)
+      .optional()
+      .default(EVENT_RANGE_DEFAULT_LIMIT),
   })
   .refine(
     (value) =>
@@ -938,7 +959,14 @@ export const eventRangeQueryParamsSchema = z
         EVENT_RANGE_MAX_SPAN_MS,
     { message: 'from < to with a span of at most 62 days' },
   );
-export type EventRangeQueryParams = z.infer<typeof eventRangeQueryParamsSchema>;
+// Request shape: offset/limit are optional so callers can rely on the
+// schema defaults (offset 0, limit EVENT_RANGE_DEFAULT_LIMIT).
+export type EventRangeQueryParams = {
+  from: string;
+  to: string;
+  offset?: number;
+  limit?: number;
+};
 
 export const searchResultItemSchema = (baseSchema: z.ZodType) =>
   z.object({
@@ -961,6 +989,19 @@ export const searchResultCountsSchema = z.object({
   jams: z.number(),
 });
 export type SearchResultCounts = z.infer<typeof searchResultCountsSchema>;
+
+// Counts are returned for the whole search, not paginated, so the endpoint
+// only validates the query string (issue #2236, review follow-up) — the
+// offset/limit paging params are dropped. The parse must survive a second
+// pass on already-parsed values (Riddl validates before the handler, which
+// re-parses) — the plain object stays stable under that, as
+// `excludeTypesQuerySchema` documents.
+export const searchResultCountsQuerySchema = z.object({
+  q: z.string().min(3),
+});
+export type SearchResultCountsQueryParams = {
+  q: string;
+};
 
 export const directMessageSearchHitSchema = z.object({
   conversationId: z.uuid(),

@@ -7,6 +7,7 @@ import {
   PublicProfile,
   SearchResult,
   SearchResultCounts,
+  SearchResultCountsQueryParams,
 } from '@openpeepshq/common';
 
 type SearchQueryParams = OffsetInfiniteQueryParams & {
@@ -42,6 +43,6 @@ export const search = (rawClient: FetchClient) => ({
   counts: allpeepNoPayloadEndpoint<
     SearchResultCounts,
     undefined,
-    SearchQueryParams
+    SearchResultCountsQueryParams
   >(rawClient, '/search/counts'),
 });

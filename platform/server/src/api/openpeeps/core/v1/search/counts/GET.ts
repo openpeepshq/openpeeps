@@ -1,14 +1,12 @@
 import { ensureLocalProfile } from '#lib/auth';
 import {
-  offsetInfiniteQueryParamsSchema,
+  searchResultCountsQuerySchema,
   searchResultCountsSchema,
 } from '@openpeepshq/common';
 import { searchResultCounts } from '@openpeepshq/core/search';
-import { endpoint, z } from '#lib/endpoint';
+import { endpoint } from '#lib/endpoint';
 
-export const Query = offsetInfiniteQueryParamsSchema.extend({
-  q: z.string().min(3),
-});
+export const Query = searchResultCountsQuerySchema;
 
 export const Output = searchResultCountsSchema;
 
