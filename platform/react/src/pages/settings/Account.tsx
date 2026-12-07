@@ -1,7 +1,19 @@
 import { useState } from 'react';
+import { AlertTriangle } from 'lucide-react';
 import { useT, useOpenpeeps, useSetPageHeader } from '../../index';
 import { useCurrentAccount, useToast } from '../../components';
-import { Button, Input, Label, Toast } from '@openpeepshq/react-ui';
+import {
+  Button,
+  Checkbox,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  Input,
+  Label,
+  Toast,
+} from '@openpeepshq/react-ui';
 import { useAccountExport } from '../../hooks/settings/useAccountExport';
 import type { SettingsStatus } from '../../hooks/settings/useTimezonePreference';
 import { apiErrorMessage } from '../../lib/apiErrorMessage';
@@ -105,6 +117,50 @@ export function AccountSettings() {
       );
     } finally {
       setVerifying(false);
+    }
+  };
+
+  const deleteAccount = openpeepsApi.deleteCurrentAccountAction();
+  const logout = openpeepsApi.logoutAction();
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deleteConfirmed, setDeleteConfirmed] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const closeDeleteDialog = () => {
+    if (deleting) return;
+    setDeleteDialogOpen(false);
+    setDeletePassword('');
+    setDeleteConfirmed(false);
+    setDeleteError(null);
+  };
+
+  const handleDeleteAccount = async () => {
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await deleteAccount({ password: deletePassword });
+      // Clear local credentials and leave the signed-out state; the
+      // account no longer exists, so there is nothing to sign back into.
+      // This is best-effort: the server has already hard-deleted the account
+      // and its session, so any authenticated cleanup inside `logout` can
+      // 401. The redirect below is what actually signs the user out — a
+      // post-delete logout failure must not surface as "Failed to delete
+      // account" (the delete already succeeded).
+      await logout().catch(() => {});
+      // `replace` (not an href assignment) so the signed-out settings
+      // page does not linger in back-history.
+      window.location.replace('/auth/login');
+    } catch (err) {
+      setDeleteError(
+        t('settings.account.deleteError', {
+          defaultValue: 'Failed to delete account: {{error}}',
+          error: apiErrorMessage(err, t),
+        }),
+      );
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -260,6 +316,109 @@ export function AccountSettings() {
                 defaultValue: 'Download',
               })}
         </Button>
+      </div>
+
+      <div className="border-destructive/50 mt-6 rounded-md border p-4">
+        <div className="flex items-center gap-2">
+          <AlertTriangle size={16} className="text-destructive" aria-hidden />
+          <h3 className="text-sm font-medium">
+            {t('settings.account.dangerZone', {
+              defaultValue: 'Danger zone',
+            })}
+          </h3>
+        </div>
+        <p className="text-muted-foreground mt-1 text-sm">
+          {t('settings.account.deleteAccountDescription', {
+            defaultValue:
+              'Deleting your account permanently removes your login and your profile. Posts and messages you sent are kept. This cannot be undone.',
+          })}
+        </p>
+        <Button
+          title={t('settings.account.deleteAccount', {
+            defaultValue: 'Delete my account',
+          })}
+          variant="destructive"
+          className="mt-2"
+          action={() => setDeleteDialogOpen(true)}
+          data-testid="settings-delete-account-button"
+        >
+          {t('settings.account.deleteAccount', {
+            defaultValue: 'Delete my account',
+          })}
+        </Button>
+
+        <Dialog
+          open={deleteDialogOpen}
+          onOpenChange={(open) => !open && closeDeleteDialog()}
+        >
+          <DialogContent className="max-w-sm">
+            <DialogHeader>
+              <DialogTitle>
+                {t('settings.account.deleteAccountTitle', {
+                  defaultValue: 'Delete my account',
+                })}
+              </DialogTitle>
+            </DialogHeader>
+            <p className="px-1 text-sm">
+              {t('settings.account.deleteAccountConfirm', {
+                defaultValue:
+                  'This permanently deletes your account and profile. You will be signed out and cannot log in again.',
+              })}
+            </p>
+            <div className="space-y-2 px-1">
+              <Label htmlFor="deletePassword">
+                {t('settings.account.oldPassword', {
+                  defaultValue: 'Current password',
+                })}
+              </Label>
+              <Input
+                id="deletePassword"
+                type="password"
+                autoComplete="current-password"
+                value={deletePassword}
+                placeholder={t('settings.account.oldPasswordPlaceholder', {
+                  defaultValue: 'Enter your current password',
+                })}
+                onChange={(e) => setDeletePassword(e.target.value)}
+                data-testid="settings-delete-password-input"
+              />
+              <label className="flex items-center gap-2 text-sm">
+                <Checkbox
+                  checked={deleteConfirmed}
+                  onCheckedChange={(checked) =>
+                    setDeleteConfirmed(checked === true)
+                  }
+                  data-testid="settings-delete-confirm-checkbox"
+                />
+                {t('settings.account.deleteAccountAcknowledge', {
+                  defaultValue:
+                    'I understand my account will be permanently deleted',
+                })}
+              </label>
+            </div>
+            {deleteError ? (
+              <p className="border-error/40 text-error px-1 rounded-md border p-2 text-sm">
+                {deleteError}
+              </p>
+            ) : null}
+            <DialogActions
+              cancelLabel={t('common.actions.cancel', {
+                defaultValue: 'Cancel',
+              })}
+              onCancel={closeDeleteDialog}
+              actionLabel={
+                deleting
+                  ? t('common.submitting', { defaultValue: 'Submitting…' })
+                  : t('settings.account.deleteAccount', {
+                      defaultValue: 'Delete my account',
+                    })
+              }
+              onAction={handleDeleteAccount}
+              actionVariant="destructive"
+              disabled={!deletePassword || !deleteConfirmed || deleting}
+            />
+          </DialogContent>
+        </Dialog>
       </div>
     </div>
   );

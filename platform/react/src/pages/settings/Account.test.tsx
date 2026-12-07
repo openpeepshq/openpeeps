@@ -3,18 +3,28 @@ import { act, createElement, type ReactElement, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { status, start, downloadUrl, tokenUsed, tCalls, statusCalls } =
-  vi.hoisted(() => ({
-    status: vi.fn(),
-    start: vi.fn(async () => ({ data: { jobId: 'job-1' } })),
-    downloadUrl: vi.fn(async (_token?: string) => 'https://x/export?token=tok'),
-    tokenUsed: { used: false },
-    tCalls: [] as Array<{ key: string; opts?: Record<string, string> }>,
-    // Real contract: `status` is called with the polled job as a query
-    // parameter (`status({ queryParameters: { jobId } })`), so the fake must
-    // capture what it was called with instead of dropping the argument.
-    statusCalls: [] as Array<Record<string, unknown>>,
-  }));
+const {
+  status,
+  start,
+  downloadUrl,
+  tokenUsed,
+  tCalls,
+  statusCalls,
+  deleteAccountMock,
+  logoutMock,
+} = vi.hoisted(() => ({
+  status: vi.fn(),
+  start: vi.fn(async () => ({ data: { jobId: 'job-1' } })),
+  downloadUrl: vi.fn(async (_token?: string) => 'https://x/export?token=tok'),
+  tokenUsed: { used: false },
+  tCalls: [] as Array<{ key: string; opts?: Record<string, string> }>,
+  // Real contract: `status` is called with the polled job as a query
+  // parameter (`status({ queryParameters: { jobId } })`), so the fake must
+  // capture what it was called with instead of dropping the argument.
+  statusCalls: [] as Array<Record<string, unknown>>,
+  deleteAccountMock: vi.fn(async () => ({ data: { success: true } })),
+  logoutMock: vi.fn(async () => ({ pushCleanup: 'ok' })),
+}));
 
 vi.mock('../../index', () => ({
   useT: () => (key: string, opts?: Record<string, string>) => {
@@ -45,6 +55,8 @@ vi.mock('../../index', () => ({
     openpeepsApi: {
       updateCurrentAccountAction: () => vi.fn(),
       validationEmailAction: () => vi.fn(),
+      deleteCurrentAccountAction: () => deleteAccountMock,
+      logoutAction: () => logoutMock,
     },
   }),
   useSetPageHeader: () => undefined,
@@ -61,6 +73,7 @@ vi.mock('@openpeepshq/react-ui', () => ({
       children?: ReactNode;
       action?: () => void;
       loading?: boolean;
+      disabled?: boolean;
       'data-testid'?: string;
     } & Record<string, unknown>,
   ) =>
@@ -68,7 +81,7 @@ vi.mock('@openpeepshq/react-ui', () => ({
       'button',
       {
         'data-testid': props['data-testid'],
-        disabled: props.loading,
+        disabled: props.loading || props.disabled,
         onClick:
           typeof props.action === 'function'
             ? () => props.action!()
@@ -82,6 +95,58 @@ vi.mock('@openpeepshq/react-ui', () => ({
     createElement('label', props, props.children),
   Toast: (props: { children?: ReactNode }) =>
     createElement('div', null, props.children),
+  Checkbox: (
+    props: {
+      checked?: boolean;
+      onCheckedChange?: (checked: boolean | 'indeterminate') => void;
+      'data-testid'?: string;
+    } & Record<string, unknown>,
+  ) =>
+    createElement('input', {
+      type: 'checkbox',
+      'data-testid': props['data-testid'],
+      checked: props.checked === true,
+      onChange: (e: { currentTarget: { checked: boolean } }) =>
+        props.onCheckedChange?.(e.currentTarget.checked),
+    }),
+  Dialog: (props: { open?: boolean; children?: ReactNode }) =>
+    props.open ? createElement('div', null, props.children) : null,
+  DialogContent: (props: { children?: ReactNode }) =>
+    createElement('div', null, props.children),
+  DialogHeader: (props: { children?: ReactNode }) =>
+    createElement('div', null, props.children),
+  DialogTitle: (props: { children?: ReactNode }) =>
+    createElement('h2', null, props.children),
+  DialogActions: (
+    props: {
+      actionLabel?: ReactNode;
+      onAction?: () => void;
+      cancelLabel?: ReactNode;
+      onCancel?: () => void;
+      disabled?: boolean;
+    } & Record<string, unknown>,
+  ) =>
+    createElement(
+      'div',
+      null,
+      createElement(
+        'button',
+        {
+          'data-testid': 'settings-delete-cancel-button',
+          onClick: () => props.onCancel?.(),
+        },
+        props.cancelLabel,
+      ),
+      createElement(
+        'button',
+        {
+          'data-testid': 'settings-delete-confirm-button',
+          disabled: props.disabled,
+          onClick: () => props.onAction?.(),
+        },
+        props.actionLabel,
+      ),
+    ),
 }));
 
 import { AccountSettings } from './Account';
@@ -218,5 +283,185 @@ describe('AccountSettings export flow', () => {
 
     expect(status).toHaveBeenCalled();
     expect(errorMessage()).toContain('did not finish in time');
+  });
+});
+
+describe('AccountSettings danger zone (self-delete)', () => {
+  let root: Root | undefined;
+  let container: HTMLDivElement | undefined;
+  let originalLocation: Location;
+
+  beforeEach(() => {
+    (
+      globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+    ).IS_REACT_ACT_ENVIRONMENT = true;
+    // jsdom does not implement navigation (the `Location.href`/`replace`
+    // setters log "Not implemented" and are frozen), so swap in a fake to
+    // capture the URL the component navigates to — same pattern as
+    // Auth.test.tsx.
+    originalLocation = window.location;
+    Object.defineProperty(window, 'location', {
+      value: {
+        replace: vi.fn(),
+        href: 'http://localhost:3000/',
+      },
+      writable: true,
+      configurable: true,
+    });
+    deleteAccountMock.mockReset();
+    deleteAccountMock.mockResolvedValue({ data: { success: true } });
+    logoutMock.mockReset();
+    logoutMock.mockResolvedValue({ pushCleanup: 'ok' });
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+
+  afterEach(() => {
+    act(() => {
+      root?.unmount();
+    });
+    container?.remove();
+    root = undefined;
+    container = undefined;
+    Object.defineProperty(window, 'location', {
+      value: originalLocation,
+      writable: true,
+      configurable: true,
+    });
+  });
+
+  const render = (element: ReactElement) => {
+    act(() => {
+      root?.render(element);
+    });
+  };
+
+  const clickDelete = () => {
+    const btn = container?.querySelector(
+      '[data-testid=settings-delete-account-button]',
+    ) as HTMLButtonElement;
+    act(() => {
+      btn.click();
+    });
+  };
+
+  // React tracks the controlled input's value internally, so the native
+  // setter must be used to make the synthetic `onChange` fire (a plain
+  // `input.value = ...` is ignored by React's value tracker).
+  const fillPassword = (value: string) => {
+    const input = container?.querySelector(
+      '[data-testid=settings-delete-password-input]',
+    ) as HTMLInputElement;
+    const setNativeValue = Object.getOwnPropertyDescriptor(
+      window.HTMLInputElement.prototype,
+      'value',
+    )!.set!;
+    act(() => {
+      setNativeValue.call(input, value);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  };
+
+  const checkAcknowledge = () => {
+    const checkbox = container?.querySelector(
+      '[data-testid=settings-delete-confirm-checkbox]',
+    ) as HTMLInputElement;
+    act(() => {
+      checkbox.click();
+    });
+  };
+
+  const clickConfirm = () => {
+    const btn = container?.querySelector(
+      '[data-testid=settings-delete-confirm-button]',
+    ) as HTMLButtonElement;
+    act(() => {
+      btn.click();
+    });
+  };
+
+  const confirmButton = () =>
+    container?.querySelector(
+      '[data-testid=settings-delete-confirm-button]',
+    ) as HTMLButtonElement;
+
+  it('keeps confirm disabled until password and acknowledgement are set', async () => {
+    render(createElement(AccountSettings));
+    clickDelete();
+
+    expect(confirmButton().disabled).toBe(true);
+
+    fillPassword('password123');
+    expect(confirmButton().disabled).toBe(true);
+
+    checkAcknowledge();
+    expect(confirmButton().disabled).toBe(false);
+
+    // Cancel closes the dialog again.
+    const cancel = container?.querySelector(
+      '[data-testid=settings-delete-cancel-button]',
+    ) as HTMLButtonElement;
+    act(() => {
+      cancel.click();
+    });
+    expect(
+      container?.querySelector('[data-testid=settings-delete-confirm-button]'),
+    ).toBeNull();
+  });
+
+  it('deletes with the password, logs out, and redirects to login', async () => {
+    render(createElement(AccountSettings));
+    clickDelete();
+    fillPassword('password123');
+    checkAcknowledge();
+    clickConfirm();
+    await act(async () => {});
+
+    expect(deleteAccountMock).toHaveBeenCalledWith({
+      password: 'password123',
+    });
+    expect(logoutMock).toHaveBeenCalled();
+    expect(window.location.replace).toHaveBeenCalledWith('/auth/login');
+  });
+
+  it('treats a post-delete logout failure as best-effort, not a delete error (review round-3 S1)', async () => {
+    // The server hard-deletes the account (and its session) during the
+    // delete, so the post-delete `logout()` can fail — that failure must be
+    // swallowed, not surfaced as "Failed to delete account" (the delete
+    // already succeeded and the user still lands on the login page).
+    logoutMock.mockRejectedValueOnce(new Error('session already gone'));
+    render(createElement(AccountSettings));
+    clickDelete();
+    fillPassword('password123');
+    checkAcknowledge();
+    clickConfirm();
+    await act(async () => {});
+
+    expect(deleteAccountMock).toHaveBeenCalledWith({
+      password: 'password123',
+    });
+    expect(logoutMock).toHaveBeenCalled();
+    expect(window.location.replace).toHaveBeenCalledWith('/auth/login');
+    expect(container?.textContent).not.toContain('Failed to delete account');
+  });
+
+  it('shows the API error in the dialog and keeps it open on failure', async () => {
+    deleteAccountMock.mockRejectedValueOnce({
+      status: 403,
+      message: 'Invalid credentials',
+    });
+    render(createElement(AccountSettings));
+    clickDelete();
+    fillPassword('wrong');
+    checkAcknowledge();
+    clickConfirm();
+    await act(async () => {});
+
+    expect(logoutMock).not.toHaveBeenCalled();
+    expect(
+      container?.querySelector('[data-testid=settings-delete-confirm-button]'),
+    ).not.toBeNull();
+    expect(container?.textContent).toContain('Failed to delete account');
   });
 });

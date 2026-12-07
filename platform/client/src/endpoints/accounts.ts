@@ -2,6 +2,7 @@ import type { FetchClient } from '@openpeepshq/fetch-client';
 import type {
   AccountExportJob,
   AccountExportStatus,
+  DeleteAccountRequest,
   PublicAccount,
   PushSubscription,
   PushSubscriptionData,
@@ -19,6 +20,16 @@ export const accounts = (rawClient: FetchClient) => ({
     read: allpeepNoPayloadEndpoint<PublicAccount>(
       rawClient,
       '/accounts/current',
+    ),
+    /**
+     * Self-delete: hard-deletes the account (credentials + push
+     * subscriptions) and soft-deletes its profile. The caller's current
+     * password re-authenticates, like `update`.
+     */
+    delete: allpeepPayloadEndpoint<SuccessResponse, DeleteAccountRequest>(
+      rawClient,
+      '/accounts/current',
+      'delete',
     ),
     /**
      * Personal-data export (GDPR-style). The archive is assembled
