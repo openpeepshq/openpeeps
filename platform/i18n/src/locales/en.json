@@ -1768,6 +1768,11 @@
         },
         "goToProfile": "Go to profile"
       },
+      "mask": {
+        "reveal": "Reveal content",
+        "revealTitle": "Reveal content",
+        "revealDescription": "This content was reported and is hidden by default. Reveal it to take a look?"
+      },
       "post": {
         "delete": {
           "title": "Delete this post?",
@@ -1788,8 +1793,13 @@
         "allResolvedBadge": "All reports resolved",
         "seeReports": "See reports",
         "postHeading": "Post",
+        "profileHeading": "Reported profile",
         "unresolvedBadge": "Not resolved",
         "goToPost": "Go to post",
+        "goToPostConfirm": {
+          "title": "Go to post",
+          "description": "This post was reported and its content is hidden on this page. Opening it shows the full, unmasked content. Continue?"
+        },
         "closeReport": "Close"
       }
     },

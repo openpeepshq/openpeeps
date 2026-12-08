@@ -136,6 +136,9 @@ const adminPeopleContent = (client: OpenpeepsClientInstance) => ({
   reopenReportAction: noPayloadMutation(client.admin.reports.reopen, [
     ['admin', 'reports'],
   ]),
+  revealReportAction: payloadMutation(client.admin.reports.reveal, [
+    ['admin', 'reports'],
+  ]),
   useAllGroupsList: () => apiHook(client.admin.groups.list),
   deleteGroupAction: noPayloadMutation(client.admin.groups.delete, [
     ['admin', 'groups'],

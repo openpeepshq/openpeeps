@@ -275,6 +275,11 @@ export type Admin = {
       { reportId: string }
     >;
     reopen: OpenpeepsNoPayloadEndpoint<SuccessResponse, { reportId: string }>;
+    reveal: OpenpeepsPayloadEndpoint<
+      SuccessResponse,
+      { contentType: 'post' | 'profile'; contentId?: string },
+      { reportId: string }
+    >;
   };
   groups: {
     list: OpenpeepsNoPayloadEndpoint<AdminGroup[]>;
@@ -644,6 +649,11 @@ export const admin = (rawClient: FetchClient): Admin => ({
       '/admin/reports/:reportId/reopen',
       'put',
     ),
+    reveal: allpeepPayloadEndpoint<
+      SuccessResponse,
+      { contentType: 'post' | 'profile'; contentId?: string },
+      { reportId: string }
+    >(rawClient, '/admin/reports/:reportId/reveal'),
   },
   groups: {
     list: allpeepNoPayloadEndpoint<AdminGroup[]>(rawClient, '/admin/groups'),

@@ -1,5 +1,5 @@
 import { useMemo, useState, useEffect, useRef } from 'react';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import type { PublicPost, ReportWithMeta } from '@openpeepshq/common/types';
 import { useT, useOpenpeeps } from '../../index';
 import {
@@ -7,6 +7,7 @@ import {
   checkRoleCapabilities,
 } from '@openpeepshq/common/lib';
 import { Avatar, FeedPostContent } from '../../components';
+import { MaskableContent } from '../../components/admin/MaskableContent';
 import {
   Button,
   Dialog,
@@ -29,6 +30,7 @@ export function AdminReports() {
   const t = useT();
   const { handle: handleParam = '' } = useParams<{ handle: string }>();
   const handle = routeHandleParam(handleParam);
+  const navigate = useNavigate();
   const { openpeepsApi } = useOpenpeeps();
   const profileQuery = openpeepsApi.useProfileByHandle(handle);
   const reportsQuery = openpeepsApi.admin.useReportsList();
@@ -39,6 +41,7 @@ export function AdminReports() {
     'not-resolved',
   );
   const [resolving, setResolving] = useState<ReportWithMeta | null>(null);
+  const [confirmingPost, setConfirmingPost] = useState<PublicPost | null>(null);
   const initialTabHandle = useRef<string | null>(null);
 
   const profile = profileQuery.data;
@@ -175,7 +178,7 @@ export function AdminReports() {
                 </span>
               </div>
               <p className="text-sm">{report.comment}</p>
-              {report.reportedPosts.length > 0 && (
+              {report.reportedPosts.length > 0 ? (
                 <ul className="space-y-2">
                   {report.reportedPosts.map((post) => (
                     <li key={post.id} className="bg-surface rounded-md p-2">
@@ -185,19 +188,31 @@ export function AdminReports() {
                             defaultValue: 'Reported post',
                           })}
                         </h3>
-                        <a
-                          href={`/posts/${post.repost?.id ?? post.id}`}
-                          className="border-input hover:bg-surface rounded-button border px-2 py-1 text-xs"
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          title={t('admin.moderation.reportList.goToPost', {
+                            defaultValue: 'Go to post',
+                          })}
+                          action={() => setConfirmingPost(post as PublicPost)}
                         >
                           {t('admin.moderation.reportList.goToPost', {
                             defaultValue: 'Go to post',
                           })}
-                        </a>
+                        </Button>
                       </div>
-                      <FeedPostContent post={post as PublicPost} />
+                      <MaskableContent
+                        reportId={report.id}
+                        contentType="post"
+                        contentId={post.id}
+                      >
+                        <FeedPostContent post={post as PublicPost} />
+                      </MaskableContent>
                     </li>
                   ))}
                 </ul>
+              ) : (
+                <ProfileReportCard report={report} />
               )}
               {report.resolution ? (
                 <Button
@@ -233,6 +248,43 @@ export function AdminReports() {
           onClose={() => setResolving(null)}
         />
       ) : null}
+
+      <Dialog
+        open={confirmingPost !== null}
+        onOpenChange={(open) => !open && setConfirmingPost(null)}
+      >
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>
+              {t('admin.moderation.reportList.goToPostConfirm.title', {
+                defaultValue: 'Go to post',
+              })}
+            </DialogTitle>
+          </DialogHeader>
+          <p className="px-1 text-sm">
+            {t('admin.moderation.reportList.goToPostConfirm.description', {
+              defaultValue:
+                'This post was reported and its content is hidden on this page. Opening it shows the full, unmasked content. Continue?',
+            })}
+          </p>
+          <DialogActions
+            cancelLabel={t('common.actions.cancel', {
+              defaultValue: 'Cancel',
+            })}
+            onCancel={() => setConfirmingPost(null)}
+            actionLabel={t('admin.moderation.reportList.goToPost', {
+              defaultValue: 'Go to post',
+            })}
+            onAction={() => {
+              if (confirmingPost) {
+                navigate(
+                  `/posts/${confirmingPost.repost?.id ?? confirmingPost.id}`,
+                );
+              }
+            }}
+          />
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -242,6 +294,48 @@ type ResolveStep =
   | 'confirmPost'
   | 'confirmProfile'
   | 'confirmClose';
+
+/**
+ * Profile-report content block: the reported profile's avatar and bio,
+ * masked by default like reported posts (issue #441).
+ */
+function ProfileReportCard({ report }: { report: ReportWithMeta }) {
+  const t = useT();
+  const profile = report.reportedProfile;
+  return (
+    <div className="bg-surface rounded-md p-2">
+      <h3 className="text-sm font-medium">
+        {t('admin.moderation.reportList.profileHeading', {
+          defaultValue: 'Reported profile',
+        })}
+      </h3>
+      <div className="mt-2 flex items-start gap-3">
+        <MaskableContent
+          reportId={report.id}
+          contentType="profile"
+          contentId={profile.id}
+        >
+          <Avatar profile={profile} size={3} />
+        </MaskableContent>
+        <div className="flex-1 space-y-1">
+          <p className="text-sm font-medium">
+            {profile.displayName || `@${profile.handle}`}
+          </p>
+          <p className="text-muted-foreground text-xs">@{profile.handle}</p>
+          {profile.bio ? (
+            <MaskableContent
+              reportId={report.id}
+              contentType="profile"
+              contentId={profile.id}
+            >
+              <p className="text-sm">{profile.bio}</p>
+            </MaskableContent>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function ResolveReportModal({
   report,

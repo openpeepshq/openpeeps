@@ -92,6 +92,7 @@ const EXPECTED_ADMIN_WRITE_ROUTES = [
   'profiles/[profileId]/roles/PUT.ts',
   'reports/[reportId]/reopen/PUT.ts',
   'reports/[reportId]/resolve/PUT.ts',
+  'reports/[reportId]/reveal/POST.ts',
   'roles/POST.ts',
   'roles/[roleId]/PUT.ts',
   'server/restart/POST.ts',

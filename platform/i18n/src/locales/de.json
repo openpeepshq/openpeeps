@@ -1693,6 +1693,11 @@
         "tabsLabel": "Meldungsarten",
         "goToProfile": "Zum Profil"
       },
+      "mask": {
+        "reveal": "Inhalt enthüllen",
+        "revealTitle": "Inhalt enthüllen",
+        "revealDescription": "Dieser Inhalt wurde gemeldet und ist standardmäßig ausgeblendet. Möchtest du ihn dir ansehen?"
+      },
       "post": {
         "delete": {
           "title": "Diesen Beitrag löschen?",
@@ -1713,8 +1718,13 @@
         "allResolvedBadge": "Alle Meldungen gelöst",
         "seeReports": "Meldungen anzeigen",
         "postHeading": "Beitrag",
+        "profileHeading": "Gemeldetes Profil",
         "unresolvedBadge": "Nicht gelöst",
         "goToPost": "Zum Beitrag",
+        "goToPostConfirm": {
+          "title": "Zum Beitrag",
+          "description": "Dieser Beitrag wurde gemeldet und sein Inhalt ist auf dieser Seite ausgeblendet. Beim Öffnen wird der vollständige, nicht maskierte Inhalt angezeigt. Fortfahren?"
+        },
         "closeReport": "Schließen"
       },
       "tabsLabel": "Moderationsbereiche",
