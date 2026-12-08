@@ -192,7 +192,7 @@ const upsertDigitalOcean = async (
   );
 };
 
-export const handleDnsConfigured = async () => {
+export const isHandleDnsPublishingEnabled = async () => {
   const cfg = await config();
   const dns = cfg.atproto.handleDns;
   return Boolean(
@@ -205,7 +205,7 @@ export const handleDnsConfigured = async () => {
 
 export const publishHandleTxt = async (target: HandleTxtTarget) => {
   const cfg = await config();
-  if (!(await handleDnsConfigured())) return null;
+  if (!(await isHandleDnsPublishingEnabled())) return null;
   const dns = cfg.atproto.handleDns;
   const token = dns.apiToken;
   if (!token) return null;

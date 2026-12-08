@@ -363,3 +363,14 @@ export const hasVisibilityChanged = (
 
   return false;
 };
+
+// Parse an unknown value (e.g. a raw query param) as a finite number,
+// returning `fallback` for missing/empty/non-finite input. Callers clamp
+// the range themselves; this only stops `?limit=abc` from surfacing NaN
+// (which would otherwise survive a downstream clamp and reach SQL as
+// `LIMIT -1` or similar).
+export const parseFiniteNumber = (value: unknown, fallback: number): number => {
+  if (value == null) return fallback;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : fallback;
+};

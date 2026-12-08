@@ -9,6 +9,8 @@ import type {
 } from '@openpeepshq/common/types';
 import {
   atprotoIsActive,
+  deleteProjectedFollow,
+  deleteProjectedLike,
   projectFollow,
   projectLike,
   projectProfile,
@@ -72,6 +74,26 @@ export const installAtproto = async (
         log.error('Failed to refresh AT profile', error);
       });
   });
+  // Local retreats retract the projection the create side wrote, so a
+  // local un-like / un-follow round-trips through `at_records` (and the
+  // `subscribeRepos` stream) the same way the remote delete ops do.
+  hub.on('reactionDeleted', (profile: Profile, post: PostWithMeta) => {
+    void deleteProjectedLike(profile, post).catch((error: unknown) => {
+      log.error('Failed to retract projected like', error);
+    });
+  });
+  hub.on('followDeleted', (follower: Profile, followed: Profile) => {
+    void deleteProjectedFollow(follower, followed).catch((error: unknown) => {
+      log.error('Failed to retract projected follow', error);
+    });
+  });
+
+  // `hub.on` subscribes to Redis asynchronously, so an `emit` fired before
+  // these subscriptions settle is silently lost — the same race the
+  // federation installer documents. Awaiting `hub.ready()` here (server
+  // startup, before `app.listen`) closes the window: by the time writes are
+  // accepted, every AT projection handler has a live subscription.
+  await hub.ready();
 
   log.info('AT Protocol mounted at /xrpc');
   return attachSubscribeRepos;

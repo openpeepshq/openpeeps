@@ -1,4 +1,5 @@
 export * from './utils';
+export * from './atproto';
 export * from './legacyThemeRoot';
 export * from './profileHelpers';
 export * from './text';

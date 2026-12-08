@@ -59,6 +59,11 @@ export const profiles = pgTable(
     did: text('did'),
     atHandle: text('at_handle'),
     pdsEndpoint: text('pds_endpoint'),
+    // AT signing keys are stored in the profile row (base64 secp256k1) so the
+    // sync plane can sign repos without a side store. Trust boundary: whoever
+    // can read this column can commit as every local AT identity, so it is as
+    // sensitive as the AP `private_key_pem` already stored beside it — a
+    // dedicated secrets store is a follow-up, not a v1 requirement.
     atSigningPublicKey: text('at_signing_public_key'),
     atSigningPrivateKey: text('at_signing_private_key'),
     body: jsonb('body').notNull().default({}),
@@ -312,6 +317,12 @@ export const atRecords = pgTable(
     cid: text('cid').notNull(),
     rev: text('rev').notNull(),
     record: jsonb('record').notNull().default({}),
+    // Disambiguates which identity produced the row, so the table never
+    // blends a local projection with an ingested remote record for the same
+    // (did, collection, rkey) (review round-19 item 3). `local` rows come
+    // from the local projection path; `ingested` rows are the firehose
+    // tracking rows (likes/follows) that mirror a remote repo.
+    source: text('source').notNull().default('local'),
     postId: text('post_id'),
     profileId: text('profile_id'),
     followId: text('follow_id'),
@@ -325,6 +336,7 @@ export const atRecords = pgTable(
     ),
     index('at_records_did_idx').on(t.did),
     uniqueIndex('at_records_did_cid').on(t.did, t.cid),
+    index('at_records_post_idx').on(t.postId),
   ],
 );
 

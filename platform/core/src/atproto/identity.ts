@@ -1,21 +1,17 @@
 import { createHash } from 'node:crypto';
 import { and, eq, isNull } from 'drizzle-orm';
 import { Secp256k1Keypair } from '@atproto/crypto';
+import { sanitizeAtHandleLabel } from '@openpeepshq/common';
 import { config } from '../config';
 import { pgDb } from '../db/pg/client';
 import { profiles } from '../db/pg/schema/documents';
-import { atprotoIsActive } from './peers';
 
 export const atprotoOrigin = (domain: string) => `https://${domain}`;
 
-export const sanitizeAtHandleLabel = (handle: string) => {
-  const label = handle
-    .toLowerCase()
-    .replace(/[^a-z0-9-]/g, '')
-    .replace(/^-+/, '')
-    .slice(0, 63);
-  return label.length > 0 ? label : 'user';
-};
+// S1 handle-label sanitizer — shared with the standalone tier-0 harness
+// (platform/tests/atproto) via @openpeepshq/common, so both sides mint
+// identical handles/DIDs from one implementation.
+export { sanitizeAtHandleLabel };
 
 export const atHandleFor = (handle: string, domain: string) =>
   `${sanitizeAtHandleLabel(handle)}.${domain}`;
@@ -131,28 +127,6 @@ export const localAtprotoScalars = async (handle: string, domain: string) => {
   };
 };
 
-export const backfillLocalAtprotoIdentities = async () => {
-  if (!(await atprotoIsActive())) return;
-  const db = pgDb();
-  const domain = (await config()).atproto.handleDomain;
-  const locals = await db
-    .select({ id: profiles.id, handle: profiles.handle })
-    .from(profiles)
-    .where(
-      and(
-        eq(profiles.type, 'local'),
-        isNull(profiles.did),
-        isNull(profiles.deletedAt),
-      ),
-    );
-  for (const row of locals) {
-    await db
-      .update(profiles)
-      .set(await localAtprotoScalars(row.handle, domain))
-      .where(eq(profiles.id, row.id));
-  }
-};
-
 export const loadLocalAtprotoIdentity = async (
   handleOrDid: string,
 ): Promise<LocalAtprotoIdentity | null> => {
@@ -205,18 +179,46 @@ export const loadLocalAtprotoIdentity = async (
   };
 };
 
-export const findProfileIdByDid = async (
-  did: string,
-): Promise<string | null> => {
+// Soft-deleted local profiles must fail closed on the DID-keyed sync surface
+// too: `loadLocalAtprotoIdentity` already excludes them (isNull deletedAt), so
+// any DID-keyed fallback that serves a repo's data must re-check this.
+export const isLocalProfileActive = async (did: string): Promise<boolean> => {
   const db = pgDb();
   const [row] = await db
-    .select({ id: profiles.id })
+    .select({ deletedAt: profiles.deletedAt })
     .from(profiles)
-    .where(and(eq(profiles.did, did), isNull(profiles.deletedAt)))
+    .where(and(eq(profiles.did, did), eq(profiles.type, 'local')))
     .limit(1);
-  return row?.id ?? null;
+  return row?.deletedAt == null;
 };
 
 /** Separate from community JWT so AT tokens fail Riddl verification. */
 export const atprotoJwtSeed = (jwtSecret: string) =>
   createHash('sha256').update(`${jwtSecret}:atproto`).digest();
+
+export const backfillLocalAtprotoIdentities = async () => {
+  // Deferred import: `atprotoIsActive` is used only at call time, and a
+  // static import of peers here would create a circular dependency between
+  // the two modules (both are re-exported by the atproto barrel that the
+  // workers/server load).
+  const { atprotoIsActive } = await import('./peers');
+  if (!(await atprotoIsActive())) return;
+  const db = pgDb();
+  const domain = (await config()).atproto.handleDomain;
+  const locals = await db
+    .select({ id: profiles.id, handle: profiles.handle })
+    .from(profiles)
+    .where(
+      and(
+        eq(profiles.type, 'local'),
+        isNull(profiles.did),
+        isNull(profiles.deletedAt),
+      ),
+    );
+  for (const row of locals) {
+    await db
+      .update(profiles)
+      .set(await localAtprotoScalars(row.handle, domain))
+      .where(eq(profiles.id, row.id));
+  }
+};

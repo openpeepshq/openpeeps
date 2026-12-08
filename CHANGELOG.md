@@ -5,8 +5,12 @@ Changelog for OpenPeeps
 
 ### Features
 
+<<<<<<< HEAD
 - **atproto**: write XRPC surface, JWT key rotation, and OAuth hardening
 - **admin**: mask reported post/profile content in moderation queue
+=======
+- **atproto**: ingest, sync, and AppView-lite
+>>>>>>> e0c5d7e5 (feat(atproto): ingest, sync, and AppView-lite)
 - **accounts**: self-delete account from Settings > Account (Web + RN)
 - **sso**: add OIDC end_session support and OAuth logout callback
 - **api**: one server error wire contract and a single conversion point
@@ -14,7 +18,10 @@ Changelog for OpenPeeps
 
 ### Bug Fixes
 
+<<<<<<< HEAD
 - **accounts**: let members delete their own account with password re-auth
+=======
+>>>>>>> e0c5d7e5 (feat(atproto): ingest, sync, and AppView-lite)
 - **api**: validate and default offset/limit on feed and range query params Feeds and search piped offset/limit straight into SQL LIMIT/OFFSET without bounds. A negative offset (e.g. ?offset=-5 on the events/jams feeds and the calendar range feed) coerced fine, reached Postgres, and 500'd — including for signed-out callers; limit=-1 on the range feed returned a short list instead of an error; offset=abc already 400'd because only the type was checked.
 - **common**: decouple reply permission from post-creation capability
 - **react**: standardize save button labels on "Save" across settings pages

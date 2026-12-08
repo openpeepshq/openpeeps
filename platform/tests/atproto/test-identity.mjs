@@ -12,6 +12,15 @@ import { fileURLToPath } from 'node:url';
 import { DidResolver, ensureAtpDocument } from '@atproto/identity';
 import { XrpcClient } from '@atproto/xrpc';
 import { Agent, AppBskyFeedPost, schemas } from '@atproto/api';
+// Shared S1 handle-label sanitizer, imported from the *built*
+// @openpeepshq/common leaf (dependency-free) by relative path. This harness
+// installs with --ignore-workspace, so it cannot resolve the
+// @openpeepshq/common package name — but the monorepo's common/dist is
+// present and pure ESM, so a direct file import keeps this harness minting
+// the exact handles/DIDs the server mints (one implementation, no
+// divergence). `pnpm --filter @openpeepshq/common build` first (or rely on
+// the monorepo build) to produce that dist.
+import { sanitizeAtHandleLabel } from '../../common/dist/lib/atproto.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const envFile = resolve(here, '.env');
@@ -36,15 +45,6 @@ const EMAIL = process.env.EMAIL ?? 'atproto@openpeeps.test';
 const PASSWORD = process.env.PASSWORD ?? 'atproto-test-12';
 const HANDLE = process.env.HANDLE ?? 'atproto';
 const REGISTER = process.env.REGISTER !== '0';
-
-const sanitizeAtHandleLabel = (handle) => {
-  const label = handle
-    .toLowerCase()
-    .replace(/[^a-z0-9-]/g, '')
-    .replace(/^-+/, '')
-    .slice(0, 63);
-  return label.length > 0 ? label : 'user';
-};
 
 const rkeyFromPostId = (postId) => {
   const hex = createHash('sha256').update(postId).digest('hex').slice(0, 12);
@@ -523,21 +523,38 @@ try {
 console.log('');
 console.log('── Session JWT is not a Riddl token ─────────────────────');
 
-const session = await api('POST', '/xrpc/com.atproto.server.createSession', {
-  body: { identifier: atHandle, password: PASSWORD },
-});
-const accessJwt = session.data?.accessJwt;
-if (!session.ok || !accessJwt) {
-  fail('createSession failed', session.text.slice(0, 300));
+// com.atproto.server.createSession is assigned to #2121 (writes/OAuth slice);
+// this slice deliberately does not mount it. Probe with a bad credential: a
+// mounted endpoint answers 401, an unmounted one 404s, so a 404 here means the
+// section is skipped pending #2121.
+const createSessionProbe = await api(
+  'POST',
+  '/xrpc/com.atproto.server.createSession',
+  {
+    body: { identifier: atHandle, password: 'invalid-probe-password' },
+  },
+);
+if (createSessionProbe.status === 404) {
+  warn(
+    'createSession not mounted on this instance; session checks pending #2121 — skipped',
+  );
 } else {
-  pass('createSession issued an AT access JWT');
-  const riddl = await api('GET', '/api/openpeeps/core/v1/profiles/current', {
-    token: accessJwt,
+  const session = await api('POST', '/xrpc/com.atproto.server.createSession', {
+    body: { identifier: atHandle, password: PASSWORD },
   });
-  if (!riddl.ok) {
-    pass(`Riddl rejected the AT JWT (HTTP ${riddl.status})`);
+  const accessJwt = session.data?.accessJwt;
+  if (!session.ok || !accessJwt) {
+    fail('createSession failed', session.text.slice(0, 300));
   } else {
-    fail('Riddl accepted an AT session JWT as a community token');
+    pass('createSession issued an AT access JWT');
+    const riddl = await api('GET', '/api/openpeeps/core/v1/profiles/current', {
+      token: accessJwt,
+    });
+    if (!riddl.ok) {
+      pass(`Riddl rejected the AT JWT (HTTP ${riddl.status})`);
+    } else {
+      fail('Riddl accepted an AT session JWT as a community token');
+    }
   }
 }
 

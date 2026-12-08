@@ -1,5 +1,6 @@
 import type { Request, Response, Router } from 'express';
 import express from 'express';
+import { parseFiniteNumber } from '@openpeepshq/common';
 import { checkPassword, findByProfile } from '@openpeepshq/core/accounts';
 import { config } from '@openpeepshq/core/config';
 import { findProfile } from '@openpeepshq/core/profiles';
@@ -17,7 +18,8 @@ import {
   getProfileViews,
   getRecord,
   getRelationships,
-  getRepoCar,
+  getRepoCarStream,
+  getRepoStatus,
   handleTxtRecord,
   listBlobsForDid,
   listRecords,
@@ -43,10 +45,25 @@ import {
   uploadBlobForSession,
 } from './writes';
 
+// Upper bound on `uris` accepted by `app.bsky.feed.getPosts` — the lexicon
+// itself caps the array at 100 items.
+const LEXICON_MAX_GET_POSTS_URIS = 100;
+
 const asString = (value: unknown) =>
   typeof value === 'string' && value.length > 0 ? value : undefined;
 
 const query = (req: Request, key: string) => asString(req.query[key]);
+
+// Parse a numeric query param, falling back to `fallback` for missing or
+// non-finite values (`?limit=abc` would otherwise yield NaN that survives
+// the downstream `Math.min(n, 100)` clamp).
+//
+// Kept local to this router: the shared @openpeepshq/common parser stops
+// the NaN, but the key/fallback selection is atproto-specific, so it is
+// used only here. If a second router (or a non-atproto route) needs the
+// same shape, extract this wrapper too.
+const limitQuery = (req: Request, key: string, fallback: number) =>
+  parseFiniteNumber(query(req, key), fallback);
 
 export const atprotoXrpcRouter = (): Router => {
   const router = express.Router();
@@ -117,7 +134,7 @@ export const atprotoXrpcRouter = (): Router => {
       invalidRequest(res, 'repo and collection required');
       return;
     }
-    const limit = Number(query(req, 'limit') ?? '50');
+    const limit = limitQuery(req, 'limit', 50);
     res.json(await listRecords(repo, collection, limit, query(req, 'cursor')));
   });
 
@@ -141,12 +158,12 @@ export const atprotoXrpcRouter = (): Router => {
       invalidRequest(res, 'did required');
       return;
     }
-    const commit = await getLatestCommit(did);
-    res.json({
-      did,
-      active: commit != null,
-      ...(commit ? { rev: commit.rev } : { status: 'takendown' }),
-    });
+    const status = await getRepoStatus(did);
+    if (!status) {
+      notFound(res, 'Unknown repo');
+      return;
+    }
+    res.json(status);
   });
 
   router.get('/com.atproto.sync.getRecord', async (req, res) => {
@@ -171,7 +188,8 @@ export const atprotoXrpcRouter = (): Router => {
       invalidRequest(res, 'did required');
       return;
     }
-    const snapshot = await getRepoCar(did);
+    const since = query(req, 'since');
+    const snapshot = await getRepoCarStream(did, since);
     if (!snapshot) {
       notFound(res, 'Unknown repo');
       return;
@@ -181,8 +199,6 @@ export const atprotoXrpcRouter = (): Router => {
   });
 
   router.post('/com.atproto.sync.requestCrawl', async (req, res) => {
-    const claims = await requireAtprotoSession(req, res);
-    if (!claims) return;
     const hostname = asString(req.body?.hostname);
     try {
       res.json(await requestRelayCrawl(hostname));
@@ -213,10 +229,7 @@ export const atprotoXrpcRouter = (): Router => {
 
   router.get('/com.atproto.sync.listRepos', async (req, res) => {
     res.json(
-      await listRepos(
-        Number(query(req, 'limit') ?? '50'),
-        query(req, 'cursor'),
-      ),
+      await listRepos(limitQuery(req, 'limit', 50), query(req, 'cursor')),
     );
   });
 
@@ -242,6 +255,11 @@ export const atprotoXrpcRouter = (): Router => {
       return;
     }
     res.setHeader('content-type', blob.mimeType ?? 'application/octet-stream');
+    // Served bytes come from remote PDS blobs; harden the response so a
+    // spoofed MIME type cannot turn into an active-content or download attack.
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Disposition', 'attachment');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
     res.send(Buffer.from(blob.bytes));
   });
 
@@ -275,9 +293,11 @@ export const atprotoXrpcRouter = (): Router => {
       invalidRequest(res, 'actor required');
       return;
     }
-    res.json(await getAuthorFeed(actor, Number(query(req, 'limit') ?? '50')));
+    res.json(await getAuthorFeed(actor, limitQuery(req, 'limit', 50)));
   });
 
+  // Cap the client-supplied list so an oversized request cannot fan out
+  // unbounded lookups (see LEXICON_MAX_GET_POSTS_URIS).
   router.get('/app.bsky.feed.getPosts', async (req, res) => {
     const uris = req.query.uris;
     const list = Array.isArray(uris)
@@ -285,7 +305,7 @@ export const atprotoXrpcRouter = (): Router => {
       : typeof uris === 'string'
         ? [uris]
         : [];
-    res.json(await getPostsByAtUris(list));
+    res.json(await getPostsByAtUris(list.slice(0, LEXICON_MAX_GET_POSTS_URIS)));
   });
 
   router.get('/app.bsky.feed.getPostThread', async (req, res) => {
@@ -335,6 +355,7 @@ export const atprotoXrpcRouter = (): Router => {
     res.json(await getRelationships(actor, list));
   });
 
+  // --- #2121 session/write surface (mounted so the #2121 slice keeps working) ---
   router.post('/com.atproto.server.createSession', async (req, res) => {
     const identifier = asString(req.body?.identifier);
     const password = asString(req.body?.password);
