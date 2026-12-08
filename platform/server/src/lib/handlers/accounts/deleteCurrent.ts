@@ -1,23 +1,52 @@
-import {
-  deleteAccountRequestSchema,
-  type DeleteAccountRequest,
-  successResponseSchema,
-  type SuccessResponse,
-} from '@openpeepshq/common/types';
+import { ZOD_MESSAGE_CODES } from '@openpeepshq/common';
+import { deleteAccountRequestSchema } from '@openpeepshq/common/types';
 import type { RequestEvent } from '@riddl/core';
 import { ensureAccount } from '#lib/auth';
 import { auditAction } from '#lib/audit';
-import { authNeeded, forbidden, notFound } from '#lib/errors';
+import { badRequest, forbidden } from '#lib/errors';
 import { checkPassword, deleteAccount } from '@openpeepshq/core/accounts';
 import { deleteProfile, findProfile } from '@openpeepshq/core/profiles';
 
-export const Input = deleteAccountRequestSchema;
-export const Output = successResponseSchema;
+/**
+ * Riddl's body parser treats DELETE as bodyless (it returns an empty object
+ * without reading the request, and skips `Input` validation), so the
+ * password the client sends in the DELETE body never reaches the handler.
+ * This would make `checkPassword(account, undefined)` throw for every
+ * authenticated request (500 for wrong, correct, and missing passwords).
+ * Read and validate the raw body here instead.
+ *
+ * Returns `string`, not the schema type: the handler's single use of the
+ * body is the password string for re-authentication.
+ *
+ * Empty and unparseable bodies carry distinct message codes
+ * (`validation.bodyRequired` vs `validation.invalidJson`) because they have
+ * different fixes on the client side: an empty DELETE body means the client
+ * never sent one at all, while `invalidJson` means it sent something that
+ * was not the JSON object the schema expects. Both are registered in
+ * `ZOD_MESSAGE_CODES` (`@openpeepshq/common`) — reuse an existing code
+ * before coining a new one, so message copy stays single-sourced and
+ * localizable.
+ */
+const readDeletePassword = async (event: RequestEvent): Promise<string> => {
+  const text = await event.request.text();
+  if (!text.trim()) {
+    throw badRequest(ZOD_MESSAGE_CODES.bodyRequired);
+  }
 
-export const Error = {
-  401: authNeeded(),
-  403: forbidden(),
-  404: notFound(),
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    throw badRequest(ZOD_MESSAGE_CODES.invalidJson);
+  }
+
+  const parsed = deleteAccountRequestSchema.safeParse(raw);
+  if (!parsed.success) {
+    // One field today; join all issues so the message stays complete if the
+    // schema grows.
+    throw badRequest(parsed.error.issues.map((i) => i.message).join(', '));
+  }
+  return parsed.data.password;
 };
 
 /**
@@ -29,17 +58,29 @@ export const Error = {
  * profiles also controlled by other accounts keep working, and any other
  * profile of this account is left behind (the account no longer exists to
  * control it). The admin account delete removes no profile at all; posts
- * and DMs are kept in both cases (see #1764).
+ * and DMs are kept in both cases (see #1764). A wrong password surfaces
+ * the shared login i18n key (`auth.login.invalidCredentials`), like the
+ * other auth rejections.
  */
 export const deleteCurrentAccountHandler = async (
-  body: DeleteAccountRequest,
+  // Positional only: Riddl's `handle` adapter always calls handlers as
+  // `(input, event)`, so the first parameter exists to keep `event` second.
+  // DELETE bodies are not parsed by Riddl (read manually in
+  // `readDeletePassword`), so the input object is empty here.
+  _requestBody: unknown,
   event: RequestEvent,
-): Promise<SuccessResponse> => {
+): Promise<{ success: true }> => {
   const account = ensureAccount(event);
 
-  const passwordOk = await checkPassword(account, body.password);
+  const password = await readDeletePassword(event);
+  const passwordOk = await checkPassword(account, password);
   if (!passwordOk) {
-    throw forbidden('Invalid credentials');
+    // Same envelope as the login rejection (dot-key `message` plus the
+    // `errorKey` the client resolves with `t()`); the `forbidden` factory
+    // only emits `message`, so the key is passed explicitly.
+    throw forbidden('auth.login.invalidCredentials', {
+      errorKey: 'auth.login.invalidCredentials',
+    });
   }
 
   const currentProfileId = event.context.currentProfile?.id;

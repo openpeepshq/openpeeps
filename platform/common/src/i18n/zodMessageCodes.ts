@@ -26,6 +26,8 @@ export const ZOD_MESSAGE_CODES = {
   passwordRequiredOld: 'validation.password.requiredOld',
   focusCoordinates: 'validation.focus.coordinates',
   required: 'validation.required',
+  invalidJson: 'validation.invalidJson',
+  bodyRequired: 'validation.bodyRequired',
 } as const;
 
 export type ZodMessageCode =
@@ -57,4 +59,7 @@ export const DEFAULT_ZOD_MESSAGES: Record<ZodMessageCode, string> = {
     'You must provide your old password to change your password or email',
   'validation.focus.coordinates': 'Focus must be "<integer>,<integer>"',
   'validation.required': 'This field is required',
+  'validation.invalidJson': 'Request body must be valid JSON',
+  'validation.bodyRequired':
+    'A JSON body with the current password is required',
 };

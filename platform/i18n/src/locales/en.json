@@ -4341,7 +4341,9 @@
     "focus": {
       "coordinates": "Focus must be \"<integer>,<integer>\""
     },
-    "required": "This field is required"
+    "required": "This field is required",
+    "invalidJson": "Request body must be valid JSON",
+    "bodyRequired": "A JSON body with the current password is required"
   },
   "oauth": {
     "consent": {

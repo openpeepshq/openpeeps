@@ -80,17 +80,21 @@ Existing helpers: `platform/tests/helpers/api.ts`. Suites:
 
 ## 2. Accounts
 
-| ID          | Endpoint                                          | Preconditions            | Expected              | Notes           |
-| ----------- | ------------------------------------------------- | ------------------------ | --------------------- | --------------- |
-| API-ACCT-01 | `GET /accounts/current`                           | account token            | public account        | `ensureAccount` |
-| API-ACCT-02 | `GET /accounts/current`                           | unauth                   | `401`                 |                 |
-| API-ACCT-03 | `PATCH /accounts/current`                         | correct current password | email/password update |                 |
-| API-ACCT-04 | `PATCH /accounts/current`                         | wrong current password   | `403`/`404`           |                 |
-| API-ACCT-05 | `GET /accounts/current/push-subscriptions`        | account                  | list                  |                 |
-| API-ACCT-06 | `POST /accounts/current/push-subscriptions`       | account                  | created               |                 |
-| API-ACCT-07 | `DELETE /accounts/current/push-subscriptions/:id` | own sub                  | deleted               |                 |
-| API-ACCT-08 | `POST /accounts/current/push-subscriptions/test`  | local profile            | push side-effect      | push-catcher    |
-| API-ACCT-09 | `POST /accounts/current/validation-email`         | account                  | Mailpit email         |                 |
+| ID          | Endpoint                                          | Preconditions            | Expected               | Notes             |
+| ----------- | ------------------------------------------------- | ------------------------ | ---------------------- | ----------------- |
+| API-ACCT-01 | `GET /accounts/current`                           | account token            | public account         | `ensureAccount`   |
+| API-ACCT-02 | `GET /accounts/current`                           | unauth                   | `401`                  |                   |
+| API-ACCT-03 | `PATCH /accounts/current`                         | correct current password | email/password update  |                   |
+| API-ACCT-04 | `PATCH /accounts/current`                         | wrong current password   | `403`/`404`            |                   |
+| API-ACCT-05 | `GET /accounts/current/push-subscriptions`        | account                  | list                   |                   |
+| API-ACCT-06 | `POST /accounts/current/push-subscriptions`       | account                  | created                |                   |
+| API-ACCT-07 | `DELETE /accounts/current/push-subscriptions/:id` | own sub                  | deleted                |                   |
+| API-ACCT-08 | `POST /accounts/current/push-subscriptions/test`  | local profile            | push side-effect       | push-catcher      |
+| API-ACCT-09 | `POST /accounts/current/validation-email`         | account                  | Mailpit email          |                   |
+| API-ACCT-10 | `DELETE /accounts/current`                        | unauth                   | `401`                  | self-delete #1766 |
+| API-ACCT-11 | `DELETE /accounts/current`                        | no/malformed body        | `400`, account intact  | self-delete #1766 |
+| API-ACCT-12 | `DELETE /accounts/current`                        | wrong password           | `403`, account intact  | self-delete #1766 |
+| API-ACCT-13 | `DELETE /accounts/current`                        | correct password         | `200`, account deleted | self-delete #1766 |
 
 ---
 

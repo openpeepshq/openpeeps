@@ -117,6 +117,20 @@ luck. The commands need no Docker, no database, no backing services.
 | test-unit       | `pnpm --filter @openpeepshq/<pkg> exec vitest run` per touched package (rn-components uses jest: `pnpm --filter @openpeepshq/rn-components test`)                                                                                        |
 | typecheck       | `pnpm --filter <pkg> typecheck` for touched packages and their dependents (build `common` → `core` first)                                                                                                                                |
 
+Note on the typecheck row: the per-package `tsc --noEmit` gate needs each
+package's dependencies built (the `dist/` output of `common` → `core` first).
+Automation runs in worktrees of the warm seed checkout cannot satisfy that —
+the seed's `node_modules` is shared (symlinked) across worktrees on different
+branches, so per-worktree `dist/` builds would race and the type resolution
+comes out inconsistent. To still typecheck a touched file in an automation
+run, write a temporary `tsconfig` in the package that extends the package
+one and sets `include` to just the touched files (plus `src/types.ts` where
+the package declares ambient types), run `tsc -p` on it, and delete the
+config afterwards; if a workspace dependency's `dist` is missing or stale,
+rebuild that dependency in the seed checkout first (never in the worktree).
+CI's typecheck-from-source (and, for published packages, the `publish-gate`
+job) remains the authoritative full check.
+
 Note on the publish-gate row: `core` and `i18n` are published to npm as well,
 but are intentionally not gated by `scripts/check-publish-gate.mjs` — they have
 no per-package `typecheck` script (the gate's first step) and their packed

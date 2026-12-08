@@ -4341,7 +4341,9 @@
     "focus": {
       "coordinates": "Der Fokus muss das Format \"<Ganzzahl>,<Ganzzahl>\" haben"
     },
-    "required": "Dieses Feld ist erforderlich"
+    "required": "Dieses Feld ist erforderlich",
+    "invalidJson": "Der Anfrageinhalt muss gültiges JSON sein",
+    "bodyRequired": "Ein JSON-Body mit dem aktuellen Passwort ist erforderlich"
   },
   "oauth": {
     "consent": {
