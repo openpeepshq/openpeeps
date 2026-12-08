@@ -5,12 +5,17 @@ Changelog for OpenPeeps
 
 ### Features
 
+- **accounts**: self-delete account from Settings > Account (Web + RN)
 - **sso**: add OIDC end_session support and OAuth logout callback
 - **api**: one server error wire contract and a single conversion point
 - **atproto**: add community-scoped AT Protocol adapter
 
 ### Bug Fixes
 
+- **common**: decouple reply permission from post-creation capability
+- **react**: standardize save button labels on "Save" across settings pages
+- **roles**: include visibility scope in poll capability row labels
+- **profiles**: return blocked error instead of 500 when following across a block
 - **atproto**: harden DPoP proof validation
 - **jams**: drop the request-join screen once a waiting-room jam ends
 - **i18n**: correct "unresovled" typo and pluralize the unresolved-reports badge
@@ -30,6 +35,7 @@ Changelog for OpenPeeps
 
 ### Chores
 
+- **deps**: patch glob@7.2.3 and glob@8.1.0 for GHSA-c6wh-w8c3-cv3g
 - **deps**: bump mermaid from 12.3.0 to 12.4.1 in docs-site and platform/web
 - **deps**: bump minimatch@>=7 override to 11.0.10
 - **deps**: bump dompurify from 3.4.17 to 3.5.1
