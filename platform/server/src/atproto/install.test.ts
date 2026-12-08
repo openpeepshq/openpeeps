@@ -2,6 +2,7 @@ import { promisify } from 'node:util';
 import type { Server } from 'node:http';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import express from 'express';
+import { fetchOn } from '../lib/__tests__/httpTest';
 
 const state = vi.hoisted(() => ({
   oauthMounted: false,
@@ -29,7 +30,13 @@ vi.mock('@openpeepshq/core/log', () => ({
   })),
 }));
 
-vi.mock('./wellKnown', () => ({ mountWellKnown: vi.fn() }));
+vi.mock('./wellKnown', () => ({
+  mountWellKnown: (app: express.Express) => {
+    app.get('/.well-known/did.json', (_req, res) =>
+      res.status(200).json({ id: 'did:web:community.example' }),
+    );
+  },
+}));
 vi.mock('./oauth', () => ({
   mountOauth: vi.fn(() => {
     state.oauthMounted = true;
@@ -38,7 +45,11 @@ vi.mock('./oauth', () => ({
 vi.mock('./xrpc', () => ({
   atprotoXrpcRouter: vi.fn(() => {
     state.xrpcMounted = true;
-    return express.Router();
+    const router = express.Router();
+    router.get('/com.atproto.server.describeServer', (_req, res) =>
+      res.status(200).json({ availableUserDomains: ['.community.example'] }),
+    );
+    return router;
   }),
 }));
 vi.mock('./subscribe', () => ({
@@ -46,7 +57,7 @@ vi.mock('./subscribe', () => ({
 }));
 
 import { atprotoIsActive } from '@openpeepshq/core/atproto';
-import { installAtproto } from './install';
+import { attachSubscribeRepos, installAtproto } from './install';
 
 const closeServer = (server: Server) => {
   server.closeAllConnections?.();
@@ -100,5 +111,41 @@ describe('atproto install (active gate)', () => {
     // The subscribe attach function is only returned once the write
     // surface is mounted.
     expect(typeof result).toBe('function');
+  });
+});
+
+describe('atproto install gating', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    state.oauthMounted = false;
+    state.xrpcMounted = false;
+  });
+
+  it('does not mount when atproto.active is false', async () => {
+    vi.mocked(atprotoIsActive).mockResolvedValue(false);
+
+    const app = express();
+    const result = await installAtproto(app);
+    expect(result).toBeUndefined();
+
+    // Nothing was mounted: the well-known and xrpc surfaces are absent.
+    expect((await fetchOn(app, '/.well-known/did.json')).status).toBe(404);
+    expect(
+      (await fetchOn(app, '/xrpc/com.atproto.server.describeServer')).status,
+    ).toBe(404);
+  });
+
+  it('mounts well-known before xrpc when active', async () => {
+    vi.mocked(atprotoIsActive).mockResolvedValue(true);
+
+    const app = express();
+    const result = await installAtproto(app);
+    expect(result).toBe(attachSubscribeRepos);
+
+    // Both the well-known instance DID and the xrpc surface are reachable.
+    expect((await fetchOn(app, '/.well-known/did.json')).status).toBe(200);
+    expect(
+      (await fetchOn(app, '/xrpc/com.atproto.server.describeServer')).status,
+    ).toBe(200);
   });
 });
