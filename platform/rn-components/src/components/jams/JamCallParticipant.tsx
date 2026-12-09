@@ -8,6 +8,7 @@ import {
   useRoomContext,
   VideoTrack,
 } from '@livekit/react-native';
+import { RemoteTrackPublication } from 'livekit-client';
 import Toast from 'react-native-toast-message';
 import { useTranslation } from 'react-i18next';
 import {
@@ -42,7 +43,8 @@ import { cn } from '../../lib/utils';
 import { ProfileAvatar } from '../profile/Avatar';
 import { JamAnimatedEmoji } from './JamAnimatedEmoji';
 import { useConnectionLost } from './useParticipantConnection';
-import { useLateTrackMediaStream } from './useLateTrackMediaStream';
+import { RemoteVideoView } from './RemoteVideoView';
+import { useFirstFrameRecovery } from './useFirstFrameRecovery';
 import { useThemeOpacity } from '../../theme/useThemeOpacity';
 
 export interface JamCallParticipantProps {
@@ -378,11 +380,12 @@ export const JamCallParticipant = ({
   useEffect(() => {
     bumpTrackEpoch();
   }, [cameraTrack]);
-  // A first mid-Jam camera publish has the same late-attach race as screen
-  // share: the one-shot `streamURL` attach can run before the stream carries
-  // its video track and the native view never retries — so the hook's
-  // remountKey re-runs it once the track arrives.
-  const { remountKey } = useLateTrackMediaStream(cameraTrack);
+  const { onDimensionsChange } = useFirstFrameRecovery(
+    isTrackReference(trackRef) &&
+      trackRef.publication instanceof RemoteTrackPublication
+      ? trackRef.publication
+      : undefined
+  );
   const cameraOn =
     isTrackReference(trackRef) &&
     !!cameraTrack &&
@@ -405,13 +408,20 @@ export const JamCallParticipant = ({
           connectionLost && 'opacity-40'
         )}
       >
-        {cameraOn ? (
+        {cameraOn && participant.isLocal ? (
           <VideoTrack
-            key={`${trackRef.publication.trackSid}-${trackEpoch}-${remountKey}`}
+            key={`${trackRef.publication.trackSid}-${trackEpoch}`}
             trackRef={trackRef}
             style={StyleSheet.absoluteFill}
             objectFit="cover"
-            mirror={participant.isLocal}
+            mirror
+          />
+        ) : cameraOn ? (
+          <RemoteVideoView
+            key={`${trackRef.publication.trackSid}-${trackEpoch}`}
+            track={cameraTrack}
+            objectFit="cover"
+            onDimensionsChange={onDimensionsChange}
           />
         ) : (
           <View className="size-full items-center justify-center">

@@ -1,13 +1,12 @@
 import React, { type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import {
   isTrackReference,
-  type TrackReference,
   type TrackReferenceOrPlaceholder,
   useParticipants,
   useRoomContext,
-  VideoTrack,
 } from '@livekit/react-native';
+import { RemoteTrackPublication } from 'livekit-client';
 import { useTranslation } from 'react-i18next';
 import { sortByRaisedHand } from '@openpeepshq/common/lib';
 import { parseParticipantMetadata, useJamStage } from '@openpeepshq/react';
@@ -20,7 +19,8 @@ import {
 import { ThemedText } from '../ui/themed-text';
 import { AvatarWithName } from '../profile/AvatarWithName';
 import { JamCallParticipant } from './JamCallParticipant';
-import { useLateTrackMediaStream } from './useLateTrackMediaStream';
+import { RemoteVideoView } from './RemoteVideoView';
+import { useFirstFrameRecovery } from './useFirstFrameRecovery';
 
 export interface JamVideoLayoutProps {
   /** One camera track reference (or placeholder) per participant. */
@@ -184,10 +184,12 @@ const ScreenSharingLayout = ({
   const profile = parseParticipantMetadata(
     screenShareTrack.participant.metadata
   ).profile;
-  const videoTrack = isTrackReference(screenShareTrack)
-    ? screenShareTrack.publication.track
-    : undefined;
-  const { remountKey } = useLateTrackMediaStream(videoTrack);
+  const publication =
+    isTrackReference(screenShareTrack) &&
+    screenShareTrack.publication instanceof RemoteTrackPublication
+      ? screenShareTrack.publication
+      : undefined;
+  const { onDimensionsChange } = useFirstFrameRecovery(publication);
 
   return (
     <View className="size-full gap-2">
@@ -197,12 +199,11 @@ const ScreenSharingLayout = ({
           <ThemedText>{t('jams.screenShare.presenting')}</ThemedText>
         </View>
         <View className="relative min-h-0 w-full flex-1 overflow-hidden rounded-xl border border-border">
-          {videoTrack ? (
-            <VideoTrack
-              key={`${videoTrack.sid}-${remountKey}`}
-              trackRef={screenShareTrack as TrackReference}
-              style={StyleSheet.absoluteFill}
+          {publication?.track ? (
+            <RemoteVideoView
+              track={publication.track}
               objectFit="contain"
+              onDimensionsChange={onDimensionsChange}
             />
           ) : null}
           <View className="absolute left-3 top-3 z-20">

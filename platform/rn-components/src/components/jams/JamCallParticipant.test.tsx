@@ -1,26 +1,25 @@
 /**
- * Wiring test for the camera tile: the `VideoTrack` in `JamCallParticipant`
- * is keyed by the late-track `remountKey`, so when a first mid-Jam remote
- * camera publish delivers its video track late, the native view remounts and
- * re-runs its one-shot `streamURL` attach (one transition remount plus the
- * hook's retry schedule — tight burst first, then the sparse tail).
+ * Wiring test for the camera tile: a remote camera renders through
+ * `RemoteVideoView` with the tile's `useFirstFrameRecovery` wired to its
+ * `onDimensionsChange`, so a first mid-Jam camera publish that never puts a
+ * frame on screen is re-subscribed (#1808). Local cameras keep LiveKit's
+ * mirrored `VideoTrack` and are never re-subscribed.
  *
- * The real `JamCallParticipant` and the real `useLateTrackMediaStream` run;
+ * The real `JamCallParticipant` and the real `useFirstFrameRecovery` run;
  * only the module surfaces the test cannot load under jest are stubbed
- * (react-native, `@livekit/react-native` with a mount-counting `VideoTrack`,
- * `@openpeepshq/react`, i18n, toast, `react-native-sound`, icons, dropdown/
- * button UI, connection and theme hooks, avatar). The `.wav` asset in the
- * overlay needs an explicit mock because jest cannot require audio files.
+ * (react-native, `@livekit/react-native`, `livekit-client`, the native video
+ * view, `@openpeepshq/react`, i18n, toast, `react-native-sound`, icons,
+ * dropdown/button UI, connection and theme hooks, avatar). The `.wav` asset
+ * in the overlay needs an explicit mock because jest cannot require audio
+ * files.
  */
 
 const React = require('react');
 const ReactTestRenderer = require('react-test-renderer');
-
-// Counts how many times the stub VideoTrack actually mounts. A key change
-// unmounts the old instance and mounts a new one, so this is a direct count
-// of the tile's VideoTrack remounts (the `key` prop is consumed by the
-// reconciler and is not visible to the stub).
-let videoTrackMountCount = 0;
+const {
+  FIRST_FRAME_TIMEOUT_MS,
+  RESUBSCRIBE_GAP_MS,
+} = require('./useFirstFrameRecovery');
 
 jest.mock('react-native-sound', () => ({
   __esModule: true,
@@ -61,25 +60,24 @@ jest.mock('react-native', () => ({
 }));
 
 jest.mock('@livekit/react-native', () => ({
-  VideoTrack: ({
-    trackRef,
-    mirror,
-  }: {
-    trackRef: { publication: { trackSid: string } };
-    mirror: boolean;
-  }) => {
-    const { useEffect } = require('react');
-    useEffect(() => {
-      videoTrackMountCount++;
-    }, []);
-    return React.createElement('VideoTrack', {
-      mirror,
-      trackSid: trackRef.publication.trackSid,
-    });
-  },
+  VideoTrack: ({ mirror }: { mirror: boolean }) =>
+    React.createElement('VideoTrack', { mirror }),
   isTrackReference: (ref: { publication?: unknown }) => !!ref.publication,
   useIsSpeaking: () => false,
   useRoomContext: () => ({ localParticipant: {} }),
+}));
+
+jest.mock('livekit-client', () => ({
+  // The tile narrows with `instanceof`; a fake with `setSubscribed` is remote.
+  RemoteTrackPublication: {
+    [Symbol.hasInstance]: (value: { setSubscribed?: unknown }) =>
+      typeof value?.setSubscribed === 'function',
+  },
+}));
+
+jest.mock('./RemoteVideoView', () => ({
+  RemoteVideoView: (props: { onDimensionsChange: unknown }) =>
+    React.createElement('RemoteVideoView', props),
 }));
 
 jest.mock('@openpeepshq/react', () => ({
@@ -175,39 +173,28 @@ jest.mock('../../theme/useThemeOpacity', () => ({
 
 const { JamCallParticipant } = require('./JamCallParticipant');
 
-// Minimal stand-in for the webrtc MediaStream surface the hook touches.
-const makeMediaStream = (initialVideoTracks = 0) => {
-  const videoTracks: unknown[] = Array.from({ length: initialVideoTracks });
-  const listeners: Array<() => void> = [];
-  return {
-    getVideoTracks: () => videoTracks,
-    addEventListener: (_type: string, listener: () => void) =>
-      listeners.push(listener),
-    removeEventListener: (_type: string, listener: () => void) => {
-      const index = listeners.indexOf(listener);
-      if (index !== -1) listeners.splice(index, 1);
-    },
-    // Test helper, not part of the real MediaStream API.
-    addVideoTrack() {
-      videoTracks.push({});
-      listeners.forEach((listener) => listener());
-    },
-  };
+type Publication = {
+  trackSid: string;
+  isMuted: boolean;
+  isEnabled: boolean;
+  track?: object;
+  setSubscribed?: jest.Mock;
 };
 
-type Stream = ReturnType<typeof makeMediaStream>;
+const remotePublication = (overrides: Partial<Publication> = {}) => ({
+  trackSid: 'track-1',
+  isMuted: false,
+  isEnabled: true,
+  track: {},
+  setSubscribed: jest.fn(),
+  ...overrides,
+});
 
-const renderTile = (track: { mediaStream?: Stream }) => {
-  videoTrackMountCount = 0;
-  const publication = {
-    trackSid: 'track-1',
-    isMuted: false,
-    track: track as never,
-  };
+const renderTile = (publication: Publication, isLocal = false) => {
   const trackRef = {
     participant: {
-      identity: 'remote',
-      isLocal: false,
+      identity: isLocal ? 'me' : 'remote',
+      isLocal,
       isMicrophoneEnabled: true,
       connectionQuality: 1, // ConnectionQuality.Good
     },
@@ -222,82 +209,65 @@ const renderTile = (track: { mediaStream?: Stream }) => {
       })
     );
   });
-  return {
-    tree,
-    mounts: () => videoTrackMountCount,
-    unmount() {
-      ReactTestRenderer.act(() => {
-        tree.unmount();
-      });
-    },
-  };
+  return tree;
 };
 
-describe('JamCallParticipant camera tile wiring', () => {
-  it('remounts the VideoTrack when the stream gains its first video track, plus a bounded burst, then stops', () => {
-    jest.useFakeTimers();
-    try {
-      const stream = makeMediaStream(0);
-      const tile = renderTile({ mediaStream: stream });
-
-      // Two mounts at initial render: the tile renders once, then the #1903
-      // trackEpoch effect bumps once on mount, re-keying the VideoTrack.
-      expect(tile.mounts()).toBe(2);
-
-      // First-track transition: one remount (remountKey 0 → 1)...
-      ReactTestRenderer.act(() => {
-        stream.addVideoTrack();
-      });
-      expect(tile.mounts()).toBe(3);
-
-      // ...then the hook's bounded burst: one remount per 300 ms tick, so
-      // keep the commits separate by advancing one tick per act().
-      ReactTestRenderer.act(() => {
-        jest.advanceTimersByTime(300);
-      });
-      expect(tile.mounts()).toBe(4);
-      ReactTestRenderer.act(() => {
-        jest.advanceTimersByTime(300);
-      });
-      expect(tile.mounts()).toBe(5);
-      ReactTestRenderer.act(() => {
-        jest.advanceTimersByTime(300);
-      });
-      expect(tile.mounts()).toBe(6);
-
-      // The tight burst is bounded: the fourth tick (1200 ms) clears the
-      // interval, and nothing further remounts up to the tail's first tick
-      // (3200 ms) — advance just before it. The tail's remounts at 2 s
-      // intervals are covered by the hook's own suite
-      // (`useLateTrackMediaStream.test.ts`, "sparse backoff tail"); a camera
-      // publish mid-Jam does not renegotiate, so it stays within the burst
-      // window.
-      ReactTestRenderer.act(() => {
-        jest.advanceTimersByTime(1900);
-      });
-      expect(tile.mounts()).toBe(6);
-      tile.unmount();
-    } finally {
-      jest.useRealTimers();
-    }
+const advance = (ms: number) =>
+  ReactTestRenderer.act(() => {
+    jest.advanceTimersByTime(ms);
   });
 
-  it('does not burst when the stream already has its track at mount', () => {
-    jest.useFakeTimers();
-    try {
-      const tile = renderTile({ mediaStream: makeMediaStream(1) });
+describe('JamCallParticipant camera tile wiring', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
 
-      // The two initial mounts come from the trackEpoch mount bump only.
-      expect(tile.mounts()).toBe(2);
+  it('re-subscribes a remote camera that puts no frame on screen', () => {
+    const publication = remotePublication();
+    const tree = renderTile(publication);
+    expect(tree.root.findAllByType('VideoTrack')).toHaveLength(0);
+    advance(FIRST_FRAME_TIMEOUT_MS + RESUBSCRIBE_GAP_MS);
+    expect(publication.setSubscribed.mock.calls).toEqual([[false], [true]]);
+    tree.unmount();
+  });
 
-      // No 0 → 1 transition ever happens: no late remounts at all.
-      ReactTestRenderer.act(() => {
-        jest.advanceTimersByTime(300 * 20);
-      });
-      expect(tile.mounts()).toBe(2);
-      tile.unmount();
-    } finally {
-      jest.useRealTimers();
-    }
+  it('leaves a remote camera alone once a real frame renders', () => {
+    const publication = remotePublication();
+    const tree = renderTile(publication);
+    ReactTestRenderer.act(() => {
+      tree.root
+        .findByType('RemoteVideoView')
+        .props.onDimensionsChange({ nativeEvent: { width: 640, height: 480 } });
+    });
+    advance(FIRST_FRAME_TIMEOUT_MS * 4);
+    expect(publication.setSubscribed).not.toHaveBeenCalled();
+    tree.unmount();
+  });
+
+  it('re-subscribes an unmuted remote camera whose track never arrived', () => {
+    const publication = remotePublication({ track: undefined });
+    const tree = renderTile(publication);
+    expect(tree.root.findAllByType('RemoteVideoView')).toHaveLength(0);
+    advance(FIRST_FRAME_TIMEOUT_MS + RESUBSCRIBE_GAP_MS);
+    expect(publication.setSubscribed.mock.calls).toEqual([[false], [true]]);
+    tree.unmount();
+  });
+
+  it('never re-subscribes a muted camera', () => {
+    const publication = remotePublication({ isMuted: true });
+    const tree = renderTile(publication);
+    advance(FIRST_FRAME_TIMEOUT_MS * 4);
+    expect(publication.setSubscribed).not.toHaveBeenCalled();
+    tree.unmount();
+  });
+
+  it("renders the local camera mirrored through LiveKit's VideoTrack", () => {
+    const tree = renderTile(
+      remotePublication({ setSubscribed: undefined }),
+      true
+    );
+    expect(tree.root.findByType('VideoTrack').props.mirror).toBe(true);
+    expect(tree.root.findAllByType('RemoteVideoView')).toHaveLength(0);
+    expect(() => advance(FIRST_FRAME_TIMEOUT_MS * 4)).not.toThrow();
+    tree.unmount();
   });
 });
