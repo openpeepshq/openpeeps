@@ -1,6 +1,5 @@
 import type { OpenpeepsError } from '@openpeepshq/common/types';
 import { isOpenpeepsError } from '@openpeepshq/core/errors';
-import { isOAuthError } from '@openpeepshq/core/oauth';
 
 /**
  * Optional machine-readable fields for the HTTP error factories below.
@@ -95,8 +94,10 @@ export const authNeeded = (
 };
 export const forbidden = (message = 'Forbidden', options?: HttpErrorOptions) =>
   httpError(403, message, undefined, options);
-export const notFound = (target?: string) =>
-  httpError(404, target ? `${target} not found` : 'Not found');
+export const notFound = (
+  target?: string,
+  options?: HttpErrorOptions,
+) => httpError(404, target ? `${target} not found` : 'Not found', undefined, options);
 export const conflict = (message = 'Conflict', options?: HttpErrorOptions) =>
   httpError(409, message, undefined, options);
 export const payloadTooLarge = (
@@ -111,6 +112,7 @@ export const internalError = (
   message = 'Internal error',
   options?: HttpErrorOptions,
 ) => httpError(500, message, undefined, options);
+
 /**
  * Map a core `OpenpeepsError` onto a Riddl-compatible HTTP error.
  *
@@ -146,13 +148,6 @@ export const errorSpec = (message: string) => ({
   message,
 });
 export type ErrorSpec = ReturnType<typeof errorSpec>;
-
-export const rethrowIfOAuthError = (err: unknown): never => {
-  if (isOAuthError(err)) {
-    throw badRequest(err.message);
-  }
-  throw err;
-};
 
 /**
  * @deprecated The handler wrapper in `#lib/endpoint` converts
