@@ -1,5 +1,6 @@
 import type { OpenpeepsError } from '@openpeepshq/common/types';
 import { isOpenpeepsError } from '@openpeepshq/core/errors';
+import { isOAuthError } from '@openpeepshq/core/oauth';
 
 /**
  * Optional machine-readable fields for the HTTP error factories below.
@@ -137,6 +138,13 @@ export const fromOpenpeepsError = (allPeepError: OpenpeepsError) =>
       parameters: allPeepError.parameters,
     },
   );
+
+export const rethrowIfOAuthError = (err: unknown): never => {
+  if (isOAuthError(err)) {
+    throw badRequest(err.message);
+  }
+  throw err;
+};
 
 /**
  * OpenAPI documentation entry for a documented error response (used by the
