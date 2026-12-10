@@ -11,9 +11,9 @@ import {
   postDataInputUnionSchema,
   postDataSchema,
 } from '@openpeepshq/common/types';
-import { ensureLocalProfile } from '#lib/auth';
+import { ensureLocalProfile, ensurePostCapabilities } from '#lib/auth';
 import type { RequestEvent } from '@riddl/core';
-import { createPost } from '@openpeepshq/core/posts';
+import { createPost, findPost } from '@openpeepshq/core/posts';
 import { postCreationDataSchema } from '@openpeepshq/common/types';
 import {
   canCreatePost,
@@ -49,15 +49,26 @@ export const apiEndpoint = endpoint({ Input, Output, Error }).handle(
       object.type = postData.type;
     }
 
-    if (
-      !canCreatePost(
-        event.context.authData,
-        object.type,
-        object.visibility,
-        (groupId && (await findGroup(groupId))) || undefined,
-      )
-    ) {
-      throw forbidden('postCreateForbidden');
+    // For replies, check core-posts-reply on the parent post instead of
+    // post-creation capabilities (issue #2443).
+    if (inReplyToId) {
+      const parentPost = await findPost(inReplyToId);
+      if (!parentPost) {
+        throw notFound({ errorKey: 'error.postDeleted' });
+      }
+      await ensurePostCapabilities(event, parentPost, ['core-posts-reply']);
+    } else {
+      // New posts still need create capabilities.
+      if (
+        !canCreatePost(
+          event.context.authData,
+          object.type,
+          object.visibility,
+          (groupId && (await findGroup(groupId))) || undefined,
+        )
+      ) {
+        throw forbidden('postCreateForbidden');
+      }
     }
 
     return await createPost(postData, profile, object, {

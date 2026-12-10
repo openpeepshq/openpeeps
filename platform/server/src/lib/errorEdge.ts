@@ -97,9 +97,11 @@ export const normalizeErrorEdge = async (
     (status === 400 && isValidationDump ? 'error.validation' : undefined);
 
   const message =
-    rawMessage !== undefined && !isValidationDump
-      ? rawMessage
-      : genericMessage(status);
+    errorKey !== undefined && errorKey !== 'error.validation'
+      ? errorKey
+      : rawMessage !== undefined && !isValidationDump
+        ? rawMessage
+        : genericMessage(status);
 
   const body: Record<string, unknown> = {
     success: false,

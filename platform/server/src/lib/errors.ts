@@ -95,8 +95,25 @@ export const authNeeded = (
 };
 export const forbidden = (message = 'Forbidden', options?: HttpErrorOptions) =>
   httpError(403, message, undefined, options);
-export const notFound = (target?: string) =>
-  httpError(404, target ? `${target} not found` : 'Not found');
+export const notFound = (
+  targetOrOptions?: string | HttpErrorOptions,
+  options?: HttpErrorOptions,
+) => {
+  let target: string | undefined;
+  let opts: HttpErrorOptions | undefined;
+  if (typeof targetOrOptions === 'string') {
+    target = targetOrOptions;
+    opts = options;
+  } else {
+    opts = targetOrOptions;
+  }
+  return httpError(
+    404,
+    target ? `${target} not found` : 'Not found',
+    undefined,
+    opts,
+  );
+};
 export const conflict = (message = 'Conflict', options?: HttpErrorOptions) =>
   httpError(409, message, undefined, options);
 export const payloadTooLarge = (
