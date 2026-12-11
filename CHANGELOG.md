@@ -3,6 +3,17 @@ Changelog for OpenPeeps
 
 ## Current
 
+- No changes
+
+## 2026-12-10
+
+### Bug Fixes
+
+- **server**: decouple reply permission from post-creation capability
+- **rn-components**: re-subscribe remote video that never paints a frame
+
+## 2026-12-10
+
 ### Features
 
 - **atproto**: write XRPC surface, JWT key rotation, and OAuth hardening
