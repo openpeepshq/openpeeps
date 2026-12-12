@@ -26,7 +26,16 @@ type ExecuteResult = { rows: Record<string, unknown>[] };
 
 type RootLeafPair = { rootId: string; leafId: string };
 
-/** Root + newest leaf per DM thread the profile is in (ids only). */
+/** Root + newest leaf per DM thread the profile is in (ids only).
+ *
+ * The unseen-counts badge (mergeOneToOneDirectCounts in
+ * `unseenCounts.ts`) mirrors this exact leaf→root walk — its `leaves` and
+ * `walk` CTEs are copies of this query's `leaves` and `walk`, and it reuses
+ * the same filters, the same depth cap, and the same
+ * `SELECT DISTINCT ON (leaf_id) … ORDER BY leaf_id, depth DESC` root
+ * selection (named `visible_roots` over there) — so a merged pair's
+ * canonical root always lands on a root this list renders. Keep the two
+ * walks in sync if either changes. */
 export const listConversationRootLeafPairs = async (
   db: PgDb,
   profileId: string,
