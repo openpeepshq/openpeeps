@@ -2532,7 +2532,10 @@
       "title": "Custom Text",
       "description": "Change the text throughout the community",
       "pageTitle": "Translations",
-      "save": "Save"
+      "save": "Save",
+      "searchPlaceholder": "Search keys...",
+      "searchLabel": "Search keys",
+      "clearSearch": "Clear search"
     },
     "pluginPage": {
       "description": "Configure this plugin."

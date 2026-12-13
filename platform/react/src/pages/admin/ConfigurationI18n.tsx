@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useT, useSetPageHeader, useOpenpeeps } from '../../index';
 import {
   Button,
@@ -10,6 +10,12 @@ import {
   deepSet,
 } from '@openpeepshq/react-ui';
 import { apiErrorMessage } from '../../lib/apiErrorMessage';
+
+// Mirror Members.tsx / SearchAndFilterBar.svelte: only filter on >=3 chars,
+// debounced. Short queries would scan the whole key tree on every keystroke;
+// the clear button gets back to the full tree instantly.
+const SEARCH_DEBOUNCE_MS = 300;
+const MIN_SEARCH_LENGTH = 3;
 
 // The admin i18n endpoint is mistyped in the client as the media `Resource`
 // type; mirror the Svelte editor and work against the real translation shape.
@@ -56,6 +62,24 @@ function LeafEditor({
 
 interface NamespaceProps extends LeafProps {
   merged: I18nResource;
+}
+
+function filterTree(
+  tree: TranslationTree,
+  lowerQuery: string,
+): TranslationTree {
+  const result: TranslationTree = {};
+  for (const [key, value] of Object.entries(tree)) {
+    if (key.toLowerCase().includes(lowerQuery)) {
+      result[key] = value;
+    } else if (typeof value === 'object') {
+      const filtered = filterTree(value, lowerQuery);
+      if (Object.keys(filtered).length > 0) {
+        result[key] = filtered;
+      }
+    }
+  }
+  return result;
 }
 
 function NamespaceEditor({
@@ -111,6 +135,8 @@ export function AdminConfigurationI18n() {
   const i18nQuery = openpeepsApi.admin.usei18n();
   const updateI18n = openpeepsApi.admin.updateI18nAction();
   const [overrides, setOverrides] = useState<I18nResource | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
   const [status, setStatus] = useState<{
     type: 'success' | 'error';
     message: string;
@@ -130,6 +156,33 @@ export function AdminConfigurationI18n() {
 
   const working = overrides ?? effectiveOverrides;
   const languages = data ? Object.keys(data.merged) : [];
+
+  // Debounce like the Members search: below the minimum length the filter
+  // resets immediately to the full tree instead of scanning every keystroke.
+  useEffect(() => {
+    if (searchQuery.trim().length < MIN_SEARCH_LENGTH) {
+      setDebouncedQuery('');
+      return;
+    }
+    const timer = setTimeout(
+      () => setDebouncedQuery(searchQuery),
+      SEARCH_DEBOUNCE_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  // The filtered tree is view-only: edits and save always operate on the
+  // unfiltered `working`/`data.merged` paths, so filtering cannot drop
+  // overrides.
+  const filteredMerged = useMemo(() => {
+    const lowerQuery = debouncedQuery.trim().toLowerCase();
+    if (!data || !lowerQuery) return data?.merged;
+    const result: I18nResource = {};
+    for (const [language, tree] of Object.entries(data.merged)) {
+      result[language] = filterTree(tree, lowerQuery);
+    }
+    return result;
+  }, [data, debouncedQuery]);
 
   const onChange = (language: string, path: string[], value: string) => {
     setOverrides((prev) => {
@@ -169,13 +222,41 @@ export function AdminConfigurationI18n() {
         <h1 className="text-2xl font-bold">
           {t('configuration.i18n.pageTitle', { defaultValue: 'Translations' })}
         </h1>
-        <Button
-          variant="default"
-          action={handleSave}
-          title={t('configuration.i18n.save', { defaultValue: 'Save' })}
-        >
-          {t('configuration.i18n.save', { defaultValue: 'Save' })}
-        </Button>
+        <div className="flex items-center gap-2">
+          <Input
+            type="search"
+            aria-label={t('configuration.i18n.searchLabel', {
+              defaultValue: 'Search keys',
+            })}
+            data-testid="i18n-search-input"
+            placeholder={t('configuration.i18n.searchPlaceholder', {
+              defaultValue: 'Search keys...',
+            })}
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-64"
+          />
+          {searchQuery ? (
+            <Button
+              variant="ghost"
+              title={t('configuration.i18n.clearSearch', {
+                defaultValue: 'Clear search',
+              })}
+              action={() => setSearchQuery('')}
+            >
+              {t('configuration.i18n.clearSearch', {
+                defaultValue: 'Clear search',
+              })}
+            </Button>
+          ) : null}
+          <Button
+            variant="default"
+            action={handleSave}
+            title={t('configuration.i18n.save', { defaultValue: 'Save' })}
+          >
+            {t('configuration.i18n.save', { defaultValue: 'Save' })}
+          </Button>
+        </div>
       </div>
       {status ? (
         <Toast variant={status.type} onDismiss={() => setStatus(null)}>
@@ -184,7 +265,7 @@ export function AdminConfigurationI18n() {
       ) : null}
       <NamespaceEditor
         defaults={data.defaults}
-        merged={data.merged}
+        merged={filteredMerged ?? {}}
         overrides={working}
         languages={languages}
         path={[]}

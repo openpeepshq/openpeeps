@@ -2481,7 +2481,10 @@
       "title": "Benutzerdefinierter Text",
       "description": "Texte in der gesamten Community ändern",
       "pageTitle": "Übersetzungen",
-      "save": "Speichern"
+      "save": "Speichern",
+      "searchPlaceholder": "Schlüssel suchen...",
+      "searchLabel": "Schlüssel suchen",
+      "clearSearch": "Suche löschen"
     },
     "pluginPage": {
       "description": "Dieses Plugin konfigurieren."
