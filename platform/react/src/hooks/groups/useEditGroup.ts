@@ -1,14 +1,20 @@
 import { useEffect, useState } from 'react';
-import type { GroupData } from '@openpeepshq/common/types';
+import {
+  HANDLE_RESERVED_MESSAGE,
+  isForbiddenHandle,
+  type GroupData,
+} from '@openpeepshq/common/types';
 import { checkGroupCapabilities } from '@openpeepshq/common/lib';
 import { useOpenpeeps } from '../../contexts/openpeeps';
 import { useNavigate } from '../../contexts/router';
 import { useT } from '../../i18n/context';
 import { useAuthData } from '../../components/layout/IdentityContext';
-import { apiErrorMessage } from '../../lib/apiErrorMessage';
+import { apiErrorKey, apiErrorMessage } from '../../lib/apiErrorMessage';
 import {
+  duplicateHandleMessage,
   groupFormFieldErrors,
   hasGroupFormFieldErrors,
+  isDuplicateHandleError,
   type GroupFormFieldErrors,
 } from '../../lib/groupFormErrors';
 
@@ -70,11 +76,24 @@ export const useEditGroup = (
     if (!group || !groupData) return;
     setError(null);
     if (section === 'info') {
-      const nextFieldErrors = groupFormFieldErrors(groupData, t, {
-        skipHandle: true,
-      });
+      const nextFieldErrors = groupFormFieldErrors(groupData, t);
       if (hasGroupFormFieldErrors(nextFieldErrors)) {
         setFieldErrors(nextFieldErrors);
+        return;
+      }
+      if (isForbiddenHandle(groupData.handle)) {
+        const msg = t('profile.form.handleReserved', {
+          defaultValue: 'That handle is reserved. Please choose another.',
+        });
+        setFieldErrors({ handle: msg });
+        return;
+      }
+      if (groupData.handle.length === 0) {
+        setFieldErrors({
+          handle: t('handle.validation.error', {
+            defaultValue: 'A handle or display name is required',
+          }),
+        });
         return;
       }
       setFieldErrors({});
@@ -87,6 +106,20 @@ export const useEditGroup = (
       )) as { handle: string };
       navigate({ type: 'group', handle: updated.handle });
     } catch (err) {
+      if (apiErrorKey(err) === HANDLE_RESERVED_MESSAGE) {
+        const msg = t('profile.form.handleReserved', {
+          defaultValue: 'That handle is reserved. Please choose another.',
+        });
+        setFieldErrors({ handle: msg });
+        setError(msg);
+        return;
+      }
+      if (isDuplicateHandleError(err)) {
+        const msg = duplicateHandleMessage(t);
+        setFieldErrors({ handle: msg });
+        setError(msg);
+        return;
+      }
       setError(apiErrorMessage(err, t));
     } finally {
       setSubmitting(false);

@@ -21,7 +21,6 @@ export interface GroupFormProps {
   groupData: GroupData;
   onChange: (data: GroupData) => void;
   fieldErrors?: GroupFormFieldErrors;
-  /** Hide handle when editing an existing group. */
   isEdit?: boolean;
   /** Which blocks to render. Create uses both; edit screens pass one. */
   sections?: GroupFormSection[];
@@ -77,27 +76,25 @@ export const GroupForm = ({
             ) : null}
           </View>
 
-          {!isEdit ? (
-            <View className="gap-y-2 px-1">
-              <Label nativeID="handle">
-                {t('common.labels.handle', { defaultValue: 'Handle' })}
-              </Label>
-              <Input
-                value={groupData.handle ?? ''}
-                onChangeText={(handle) => patch({ handle })}
-                className={fieldErrors?.handle ? 'border-destructive' : ''}
-                placeholder={t('groups.handle.placeholder', {
-                  defaultValue: 'my_group',
-                })}
-                autoCapitalize="none"
-              />
-              {fieldErrors?.handle ? (
-                <ThemedText className="text-destructive text-sm">
-                  {fieldErrors.handle}
-                </ThemedText>
-              ) : null}
-            </View>
-          ) : null}
+          <View className="gap-y-2 px-1">
+            <Label nativeID="handle">
+              {t('common.labels.handle', { defaultValue: 'Handle' })}
+            </Label>
+            <Input
+              value={groupData.handle ?? ''}
+              onChangeText={(handle) => patch({ handle })}
+              className={fieldErrors?.handle ? 'border-destructive' : ''}
+              placeholder={t('groups.handle.placeholder', {
+                defaultValue: 'my_group',
+              })}
+              autoCapitalize="none"
+            />
+            {fieldErrors?.handle ? (
+              <ThemedText className="text-destructive text-sm">
+                {fieldErrors.handle}
+              </ThemedText>
+            ) : null}
+          </View>
 
           <View className="gap-y-2 px-1">
             <Label nativeID="description">

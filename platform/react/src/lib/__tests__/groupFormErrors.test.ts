@@ -60,11 +60,19 @@ describe('groupFormFieldErrors', () => {
     expect(errors.handle).toMatch(/reserved/i);
   });
 
-  it('does not validate handle when skipHandle is set', () => {
+  it('validates the handle when editing a group (#2465)', () => {
     const errors = groupFormFieldErrors(
       { displayName: 'Board', handle: 'not a handle' },
       t,
-      { skipHandle: true },
+    );
+    expect(errors.handle).toMatch(/1–16 characters/i);
+    expect(hasGroupFormFieldErrors(errors)).toBe(true);
+  });
+
+  it('accepts a valid changed handle when editing a group', () => {
+    const errors = groupFormFieldErrors(
+      { displayName: 'Board', handle: 'renamed_handle' },
+      t,
     );
     expect(errors).toEqual({});
   });

@@ -14,7 +14,6 @@ export interface GroupFormProps {
   groupData: GroupData;
   onChange: (data: GroupData) => void;
   fieldErrors?: GroupFormFieldErrors;
-  /** Hide handle when editing an existing group. */
   isEdit?: boolean;
   /**
    * Which blocks to render. Create uses both.
@@ -82,37 +81,35 @@ export function GroupForm({
             ) : null}
           </div>
 
-          {!isEdit ? (
-            <div className="space-y-2 px-1">
-              <Label htmlFor="handle">
-                {t('common.labels.handle', { defaultValue: 'Handle' })}
-              </Label>
-              <Input
-                id="handle"
-                value={groupData.handle ?? ''}
-                error={Boolean(fieldErrors?.handle)}
-                aria-invalid={Boolean(fieldErrors?.handle)}
-                aria-describedby={
-                  fieldErrors?.handle ? 'handle-error' : undefined
-                }
-                placeholder={t('groups.handle.placeholder', {
-                  defaultValue: 'my_group',
-                })}
-                onChange={(e) => patch({ handle: e.target.value })}
-                data-testid="groups-handle-input"
-              />
-              {fieldErrors?.handle ? (
-                <p
-                  id="handle-error"
-                  role="alert"
-                  className="text-error text-sm"
-                  data-testid="groups-handle-error"
-                >
-                  {fieldErrors.handle}
-                </p>
-              ) : null}
-            </div>
-          ) : null}
+          <div className="space-y-2 px-1">
+            <Label htmlFor="handle">
+              {t('common.labels.handle', { defaultValue: 'Handle' })}
+            </Label>
+            <Input
+              id="handle"
+              value={groupData.handle ?? ''}
+              error={Boolean(fieldErrors?.handle)}
+              aria-invalid={Boolean(fieldErrors?.handle)}
+              aria-describedby={
+                fieldErrors?.handle ? 'handle-error' : undefined
+              }
+              placeholder={t('groups.handle.placeholder', {
+                defaultValue: 'my_group',
+              })}
+              onChange={(e) => patch({ handle: e.target.value })}
+              data-testid="groups-handle-input"
+            />
+            {fieldErrors?.handle ? (
+              <p
+                id="handle-error"
+                role="alert"
+                className="text-error text-sm"
+                data-testid="groups-handle-error"
+              >
+                {fieldErrors.handle}
+              </p>
+            ) : null}
+          </div>
 
           <div className="space-y-2 px-1">
             <Label htmlFor="description">

@@ -28,6 +28,7 @@ export const Input = groupDataSchema;
 export const Error = {
   403: forbidden(),
   404: notFound(),
+  409: conflict(),
   422: unprocessableRequest(),
 };
 

@@ -35,7 +35,6 @@ export const groupFormFieldErrors = (
   data: { displayName?: string; handle?: string },
   t: TFunction,
   options?: {
-    skipHandle?: boolean;
     additionalForbiddenHandles?: readonly string[];
   },
 ): GroupFormFieldErrors => {
@@ -45,10 +44,6 @@ export const groupFormFieldErrors = (
 
   if (displayName.length > GROUP_DISPLAY_NAME_MAX_LENGTH) {
     errors.displayName = displayNameMaxLengthMessage(t);
-  }
-
-  if (options?.skipHandle) {
-    return errors;
   }
 
   if (handle.length > 0) {
