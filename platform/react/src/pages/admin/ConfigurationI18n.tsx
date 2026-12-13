@@ -103,28 +103,30 @@ function NamespaceEditor({
         </div>
       }
     >
-      {Object.entries(current).map(([key, value]) =>
-        typeof value === 'string' ? (
-          <LeafEditor
-            key={key}
-            defaults={defaults}
-            overrides={overrides}
-            languages={languages}
-            path={[...path, key]}
-            onChange={onChange}
-          />
-        ) : (
-          <NamespaceEditor
-            key={key}
-            defaults={defaults}
-            merged={merged}
-            overrides={overrides}
-            languages={languages}
-            path={[...path, key]}
-            onChange={onChange}
-          />
-        ),
-      )}
+      {Object.entries(current)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([key, value]) =>
+          typeof value === 'string' ? (
+            <LeafEditor
+              key={key}
+              defaults={defaults}
+              overrides={overrides}
+              languages={languages}
+              path={[...path, key]}
+              onChange={onChange}
+            />
+          ) : (
+            <NamespaceEditor
+              key={key}
+              defaults={defaults}
+              merged={merged}
+              overrides={overrides}
+              languages={languages}
+              path={[...path, key]}
+              onChange={onChange}
+            />
+          ),
+        )}
     </ExpandableBox>
   );
 }
