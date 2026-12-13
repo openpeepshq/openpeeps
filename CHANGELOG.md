@@ -3,7 +3,10 @@ Changelog for OpenPeeps
 
 ## Current
 
-- No changes
+### Bug Fixes
+
+- **core**: isolate failing schema migrations, report unapplied ones
+- **core**: key 1:1 DM unread counts on the participant pair
 
 ## 2026-12-10
 
