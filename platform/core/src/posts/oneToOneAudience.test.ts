@@ -26,7 +26,8 @@ const dbPost = (id: string, creatorId: string, audienceIds: string[]): DbPost =>
   }) as unknown as DbPost;
 
 // `execute` calls resolve in invocation order: findReplyRootId first, then
-// the leaver walk (only when a participant is missing from the audience).
+// the leaver walk (every direct reply runs it — the suite asserts this
+// callCount on healthy audiences too).
 const makeDb = (executeResults: Record<string, unknown>[][]) => {
   let calls = 0;
   const db = {
@@ -43,7 +44,7 @@ const replyTo = (repliedToPost: DbPost) => ({
 });
 
 describe('resolveOneToOneAudience', () => {
-  it('returns a healthy 1:1 reply audience unchanged, without a leaver walk', async () => {
+  it('returns a healthy 1:1 reply audience unchanged, leaver walk still runs', async () => {
     const root = dbPost(ROOT_ID, A, [A, B]);
     vi.mocked(postsMapping.find).mockResolvedValue(root);
     const { db, callCount } = makeDb([[{ node_id: ROOT_ID }]]);
@@ -57,7 +58,7 @@ describe('resolveOneToOneAudience', () => {
     });
 
     expect(result).toBe(base);
-    expect(callCount()).toBe(1); // only findReplyRootId
+    expect(callCount()).toBe(2); // findReplyRootId + leaver walk
   });
 
   it('re-adds the creator to a sender-out reply', async () => {
@@ -94,7 +95,10 @@ describe('resolveOneToOneAudience', () => {
   it('leaves a leave note untouched', async () => {
     vi.mocked(postsMapping.find).mockResolvedValue(dbPost(ROOT_ID, A, [A, B]));
     // The thread already carries a leave note by B.
-    const { db } = makeDb([[{ node_id: ROOT_ID }], [{ creator_id: B }]]);
+    const { db, callCount } = makeDb([
+      [{ node_id: ROOT_ID }],
+      [{ creator_id: B }],
+    ]);
 
     const base = [profile(A)];
     const result = await resolveOneToOneAudience(db, {
@@ -105,6 +109,7 @@ describe('resolveOneToOneAudience', () => {
     });
 
     expect(result).toBe(base);
+    expect(callCount()).toBe(2); // findReplyRootId + leaver walk
   });
 
   it('does not re-add a partner who left the conversation', async () => {
@@ -184,8 +189,12 @@ describe('resolveOneToOneAudience', () => {
     expect(result).toBe(base);
   });
 
-  it('leaves a reply whose root is not a 1:1 conversation unchanged', async () => {
-    vi.mocked(postsMapping.find).mockResolvedValue(dbPost(ROOT_ID, A, [B, C]));
+  it('leaves a reply whose root is not a direct conversation unchanged', async () => {
+    // Non-direct root: base passes through unchanged.
+    vi.mocked(postsMapping.find).mockResolvedValue({
+      ...dbPost(ROOT_ID, A, [B, C]),
+      visibility: 'public',
+    } as unknown as DbPost);
     const { db, callCount } = makeDb([[{ node_id: ROOT_ID }]]);
 
     const base = [profile(B)];
@@ -197,7 +206,41 @@ describe('resolveOneToOneAudience', () => {
     });
 
     expect(result).toBe(base);
-    expect(callCount()).toBe(1);
+    expect(callCount()).toBe(1); // non-direct root: no leaver walk
+  });
+
+  it('returns base unchanged for a self-DM root (single root participant)', async () => {
+    // A root whose participant set is only its creator (self-DM) is not a
+    // 1:1 conversation: the reply passes through without a leaver walk.
+    vi.mocked(postsMapping.find).mockResolvedValue(dbPost(ROOT_ID, A, [A]));
+    const { db, callCount } = makeDb([[{ node_id: ROOT_ID }]]);
+
+    const base = [profile(A)];
+    const result = await resolveOneToOneAudience(db, {
+      creator: profile(A),
+      baseAudience: base,
+      ...replyTo(dbPost(REPLY_ID, A, [A])),
+      content: 'hello',
+    });
+
+    expect(result).toBe(base);
+    expect(callCount()).toBe(1); // findReplyRootId only — no leaver walk
+  });
+
+  it('heals a group reply audience to the root membership', async () => {
+    vi.mocked(postsMapping.find).mockResolvedValue(
+      dbPost(ROOT_ID, A, [A, B, C]),
+    );
+    const { db } = makeDb([[{ node_id: ROOT_ID }], []]);
+
+    const result = await resolveOneToOneAudience(db, {
+      creator: profile(A),
+      baseAudience: [profile(B)],
+      ...replyTo(dbPost(REPLY_ID, A, [B])),
+      content: 'hello',
+    });
+
+    expect(result).toEqual([profile(B), profile(A), profile(C)]);
   });
 
   it('adds the conversation pair to a third-party replier', async () => {
@@ -211,7 +254,7 @@ describe('resolveOneToOneAudience', () => {
       content: 'hello',
     });
 
-    expect(result).toEqual([profile(A), profile(C), { id: B }]);
+    expect(result).toEqual([profile(A), { id: B }, profile(C)]);
   });
 
   it('does not re-add a leaver for a third-party replier', async () => {
@@ -226,5 +269,98 @@ describe('resolveOneToOneAudience', () => {
     });
 
     expect(result).toEqual([profile(A), profile(C)]);
+  });
+
+  it('excludes a group leaver from a stale full-participant audience', async () => {
+    // The issue's scenario: a group of three, C leaves (leave note authored
+    // by C), then A's stale composer still sends the full old list
+    // [A, B, C] — exactly the root's participant set, so a set-equality
+    // fast path would miss it. The member-based rule must subtract C.
+    vi.mocked(postsMapping.find).mockResolvedValue(
+      dbPost(ROOT_ID, A, [A, B, C]),
+    );
+    const { db } = makeDb([[{ node_id: ROOT_ID }], [{ creator_id: C }]]);
+
+    const result = await resolveOneToOneAudience(db, {
+      creator: profile(A),
+      baseAudience: [profile(A), profile(B), profile(C)],
+      ...replyTo(dbPost(REPLY_ID, A, [A, B, C])),
+      content: 'hello',
+    });
+
+    expect(result).toEqual([profile(A), profile(B)]);
+  });
+
+  it('keeps a leaver out of every later group reply', async () => {
+    // After one post-leave message the newest post is no longer the leave
+    // note, so author-keyed detection would stop working; the member-based
+    // walk keeps excluding C no matter how many replies follow.
+    vi.mocked(postsMapping.find).mockResolvedValue(
+      dbPost(ROOT_ID, A, [A, B, C]),
+    );
+    const { db } = makeDb([[{ node_id: ROOT_ID }], [{ creator_id: C }]]);
+
+    const result = await resolveOneToOneAudience(db, {
+      creator: profile(B),
+      baseAudience: [profile(A), profile(B)],
+      ...replyTo(dbPost(REPLY_ID, B, [A, B])),
+      content: 'still here',
+    });
+
+    expect(result).toEqual([profile(A), profile(B)]);
+  });
+
+  it('keeps the leave note itself in the marker-free shape', async () => {
+    vi.mocked(postsMapping.find).mockResolvedValue(
+      dbPost(ROOT_ID, A, [A, B, C]),
+    );
+    const { db } = makeDb([[{ node_id: ROOT_ID }], []]);
+
+    const result = await resolveOneToOneAudience(db, {
+      creator: profile(C),
+      baseAudience: [profile(A), profile(B)],
+      ...replyTo(dbPost(REPLY_ID, C, [A, B])),
+      content: '',
+    });
+
+    expect(result).toEqual([profile(A), profile(B)]);
+  });
+
+  it('returns the passed-in audience unchanged on a healthy group reply', async () => {
+    vi.mocked(postsMapping.find).mockResolvedValue(
+      dbPost(ROOT_ID, A, [A, B, C]),
+    );
+    const { db, callCount } = makeDb([[{ node_id: ROOT_ID }], []]);
+
+    const base = [profile(A), profile(B), profile(C)];
+    const result = await resolveOneToOneAudience(db, {
+      creator: profile(A),
+      baseAudience: base,
+      ...replyTo(dbPost(REPLY_ID, A, [A, B, C])),
+      content: 'hello',
+    });
+
+    expect(result).toBe(base);
+    expect(callCount()).toBe(2); // findReplyRootId + leaver walk
+  });
+
+  it('excludes a leaver even when the stale audience matches the parent audience', async () => {
+    // The parent post predates the leave and its audience still names C;
+    // a stale full list agrees with it set-for-set. No cheap set-equality
+    // shortcut can tell this apart from a healthy reply, so the leaver walk
+    // runs and the rebuild subtracts C.
+    vi.mocked(postsMapping.find).mockResolvedValue(
+      dbPost(ROOT_ID, A, [A, B, C]),
+    );
+    const { db } = makeDb([[{ node_id: ROOT_ID }], [{ creator_id: C }]]);
+
+    const result = await resolveOneToOneAudience(db, {
+      creator: profile(B),
+      baseAudience: [profile(A), profile(B), profile(C)],
+      ...replyTo(dbPost(REPLY_ID, B, [A, B, C])),
+      content: 'hi',
+    });
+
+    expect(result).toEqual([profile(A), profile(B)]);
   });
 });

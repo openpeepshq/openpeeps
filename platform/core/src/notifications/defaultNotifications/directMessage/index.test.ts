@@ -40,6 +40,21 @@ describe('directMessage handler', () => {
     expect(maybeCreateNotification).not.toHaveBeenCalled();
   });
 
+  it('does not notify a group from a healed leave note that names the remaining members', async () => {
+    // resolveOneToOneAudience rebuilds a group leave note's audience to the
+    // remaining members (author stays outside it). The notification layer
+    // must still read that healed, multi-member audience as a leave and
+    // skip every recipient — never re-expand it into notifications.
+    await directMessage.eventHandler(
+      directPost({
+        inReplyToId: 'prev-1',
+        profile: profile('leaver'),
+        audience: [profile('alice'), profile('carol')],
+      }),
+    );
+    expect(maybeCreateNotification).not.toHaveBeenCalled();
+  });
+
   it('still notifies for a root direct post whose author is outside the audience', async () => {
     await directMessage.eventHandler(
       directPost({

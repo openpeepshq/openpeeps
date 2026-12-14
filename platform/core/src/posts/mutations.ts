@@ -1007,10 +1007,11 @@ const organizerPreviousResponse = (
  *   disappears from their inbox.
  * - The "left" post is recognized everywhere via isConversationLeavePost
  *   (common): a reply that leaves the author out of the audience. Thread
- *   and conversation-list renderers show the "left" label, the
- *   directMessage notification handler skips it, and the conversation
- *   post-creation endpoint uses it to block leavers and exclude them from
- *   future replies' audience.
+ *   and conversation-list renderers show the "left" label and the
+ *   directMessage notification handler skips it. Reply audiences are
+ *   rebuilt from the thread's membership by resolveOneToOneAudience, which
+ *   subtracts every leave-note author, so the exclusion holds for all
+ *   later posts — pairs and groups alike — no matter what a client sends.
  * - A 1:1 conversation can span several roots, so each root's thread gets
  *   its own "left" post — otherwise the leaver's inbox would keep the
  *   threads whose newest post is still in their audience.

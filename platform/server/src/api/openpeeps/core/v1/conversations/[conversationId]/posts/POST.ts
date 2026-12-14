@@ -29,14 +29,13 @@ import { postCreationDataSchema } from '@openpeepshq/common/types';
 import {
   isOneToOneDm,
   isBlockedPair,
-  isConversationLeavePost,
   validResourceCategoryPath,
 } from '@openpeepshq/common/lib';
 
 export const Input = postCreationDataSchema;
 export const Output = publicPostSchema;
 export const Param = z.object({
-  conversationId: z.string(),
+  conversationId: z.uuid(),
 });
 
 export const Error = {
@@ -80,24 +79,16 @@ export const apiEndpoint = endpoint({ Param, Input, Output, Error }).handle(
       throw forbidden();
     }
 
-    // Detect users who have left: leaveConversation ends the thread with
-    // a reply that leaves the leaver out of the audience. Block the
-    // leaver and exclude them from the inherited audience so future
-    // replies don't notify them.
-    const lastPostAuthorId = lastPost?.profile?.id;
-    const lastPostAuthorLeft =
-      !!lastPostAuthorId && isConversationLeavePost(lastPost);
-
-    if (lastPostAuthorLeft && lastPostAuthorId === profile.id) {
-      throw forbidden();
-    }
-
+    // The mutation layer (resolveOneToOneAudience) rebuilds the audience
+    // from the thread's membership: it intersects the inherited audience
+    // with the root's participants and subtracts anyone who posted a leave
+    // note in the thread. That member-based rule works for pairs and groups
+    // alike, and holds for every post after a leave — not only the one
+    // directly following it — so the endpoint no longer needs its own
+    // leave-post filtering copy. Leavers are still blocked from posting
+    // themselves by the audience check above.
     const baseAudience: { id: string }[] =
       input?.audience ?? lastPost?.audience ?? [];
-    const audience =
-      lastPostAuthorLeft && baseAudience.length
-        ? baseAudience.filter((p) => p.id !== lastPostAuthorId)
-        : baseAudience;
 
     const postData = postDataInputUnionSchema.parse(input.data);
     if (
@@ -116,7 +107,7 @@ export const apiEndpoint = endpoint({ Param, Input, Output, Error }).handle(
 
     return await createPost(postData, profile, object, {
       inReplyToId: lastPost.id,
-      audience: (audience.length ? audience : null) as never,
+      audience: (baseAudience.length ? baseAudience : null) as never,
     }).catch(rethrowIfOpenpeepsError);
   },
 );

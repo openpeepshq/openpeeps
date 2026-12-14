@@ -15,7 +15,7 @@ import { successResponseSchema } from '@openpeepshq/common/types';
 
 export const Output = successResponseSchema;
 export const Param = z.object({
-  conversationId: z.string(),
+  conversationId: z.uuid(),
 });
 
 export const Error = {
