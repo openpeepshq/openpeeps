@@ -1,5 +1,5 @@
 import { endpoint, z } from '#lib/endpoint';
-import { forbidden, notFound } from '#lib/errors';
+import { forbidden, notFound, unprocessableRequest } from '#lib/errors';
 import {
   type PostWithMeta,
   publicPostSchema,
@@ -21,6 +21,7 @@ export const Param = z.object({
 export const Error = {
   403: forbidden(),
   404: notFound(),
+  422: unprocessableRequest(),
 };
 
 export const apiEndpoint = endpoint({ Output, Param, Error }).handle(
@@ -51,6 +52,10 @@ export const apiEndpoint = endpoint({ Output, Param, Error }).handle(
       creatorId: profile.id,
     };
 
+    // Core OpenpeepsErrors from `createPost` (e.g. the draft-repost 422
+    // `error.postNotPublished`) are converted at the single conversion point
+    // in `#lib/endpoint`; the declared `Error` map keeps the 422 in the
+    // documented contract.
     return await createPost({ type: 'note' }, profile, post, {
       repostId: postToRepost?.id,
       groupId: postToRepost?.groupId || undefined,

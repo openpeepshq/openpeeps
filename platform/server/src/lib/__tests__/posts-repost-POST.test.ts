@@ -30,7 +30,12 @@ vi.mock('@openpeepshq/core/posts', () => ({
 
 import { ensureGroupCapabilities, ensureRoleCapabilities } from '#lib/auth';
 import { createPost, findPost } from '@openpeepshq/core/posts';
-import { apiEndpoint } from '../../api/openpeeps/core/v1/posts/[postId]/reposts/POST';
+import { unprocessableRequest as coreUnprocessableRequest } from '@openpeepshq/core/errors';
+import { forbidden, notFound, unprocessableRequest } from '#lib/errors';
+import {
+  Error as routeError,
+  apiEndpoint,
+} from '../../api/openpeeps/core/v1/posts/[postId]/reposts/POST';
 
 const event = {} as never;
 const call = (body?: { groupId?: string }) =>
@@ -124,5 +129,49 @@ describe('POST /posts/:postId/reposts default path (#1851 round-5)', () => {
     vi.mocked(findPost).mockResolvedValue(undefined);
     await expect(call()).rejects.toThrow();
     expect(vi.mocked(createPost)).not.toHaveBeenCalled();
+  });
+
+  // #2423: reposting an unpublished draft must fail with the core guard's
+  // 422 `error.postNotPublished` instead of a generic 500. The core guard
+  // throws 422 `error.postNotPublished` from inside `createPost` (mocked
+  // here with exactly that rejection, per this file's external-deps
+  // convention); the runtime 500 that the original report observed was
+  // eliminated repo-wide when `#lib/endpoint` became the single conversion
+  // point (2026-12-06), so what this route actually had to fix is its
+  // declared error contract — pinned by the `Error` map test below in this
+  // file. The runtime assertion alone also passes on the pre-fix route; the
+  // route-level regression value comes from that pin.
+  it('surfaces the draft guard as 422 error.postNotPublished', async () => {
+    vi.mocked(findPost).mockResolvedValue({
+      id: 'post-1',
+      groupId: null,
+      visibility: 'local',
+      type: 'note',
+      publishedAt: null,
+      isDraft: true,
+    } as never);
+    vi.mocked(createPost).mockRejectedValue(
+      coreUnprocessableRequest({
+        errorKey: 'error.postNotPublished',
+      }) as never,
+    );
+    await expect(call()).rejects.toMatchObject({
+      __HTTP_ERROR__: true,
+      status: 422,
+      key: 'error.postNotPublished',
+      errorKey: 'error.postNotPublished',
+    });
+  });
+
+  // The route's real fix for #2423 is its declared error contract: Riddl's
+  // OpenAPI document emits responses only from the per-route `Error` export
+  // (`dist/openapi.js`), so without the 422 entry the published spec omits
+  // the outcome the guard produces. Pin the exact documented set.
+  it('declares exactly the documented error contract (403/404/422)', () => {
+    expect(routeError).toEqual({
+      403: forbidden(),
+      404: notFound(),
+      422: unprocessableRequest(),
+    });
   });
 });
