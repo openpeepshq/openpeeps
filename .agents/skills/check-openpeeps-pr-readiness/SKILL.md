@@ -297,7 +297,8 @@ On push (`.forgejo/workflows/build.yaml`), for feature branches:
 2. Run Playwright integration tests against that image
 3. Tag/deploy image (`deploy-docker`)
 4. Run `node scripts/check-branch.mjs`, `node scripts/check-pr-references.mjs`,
-   and `node scripts/check-esbuild-patch.mjs` (`commit-check` job; skipped on
+   `node scripts/check-esbuild-patch.mjs`, and
+   `node scripts/check-css-what-patch.mjs` (`commit-check` job; skipped on
    `main`, `staging`, `stable`, and `weblate`)
 5. `i18n-check`: `node scripts/check-i18n-parity.mjs --strict` (en↔de parity)
 6. `lint`: `pnpm install --frozen-lockfile` → `pnpm exec prettier --check .`
@@ -310,7 +311,8 @@ On push (`.forgejo/workflows/build.yaml`), for feature branches:
    fanned into merge-gate, so it blocks the merge (skipped on release branches)
 
 Your local runs of `check-branch.mjs`, `check-pr-references.mjs`,
-`check-esbuild-patch.mjs`, the i18n scripts, `prettier --check .`, the
-per-package typechecks, `pnpm install --frozen-lockfile`, and
+`check-esbuild-patch.mjs`, `check-css-what-patch.mjs`, the i18n scripts,
+`prettier --check .`, the per-package typechecks,
+`pnpm install --frozen-lockfile`, and
 `sh scripts/check-npm-drift.sh` (on a full clone) mirror steps 4–8
 (see [Verifying the implementation round](#verifying-the-implementation-round-before-pushing)).

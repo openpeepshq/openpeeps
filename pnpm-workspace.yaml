@@ -200,8 +200,20 @@ overrides:
   underscore: "1.13.8"
   # --- Wave-3 dev-tooling override batch: vulnerable transitive deps whose
   # consumers pin majors older than the patched release; all consumers are
-  # dev tooling or server-side, none ship in RN/browser bundles ---
+  # dev tooling or server-side. None ship in browser/web bundles; the one RN
+  # exception is css-what below (react-native-svg > css-select, parse-time
+  # only) ---
   # socks ^10.1.1 <- RN CLI doctor (ip-address 9.0.5: 1 high, 5 moderate)
+  # css-what 6.1.0 (via react-native-svg > css-select@^5.1.0) carries 3
+  # moderate advisories (GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942,
+  # GHSA-9j36-46c5-8qff), all fixed in >=8.1.0. No 15.x release of
+  # react-native-svg moves to a css-select that declares css-what ^8, so a
+  # tree-wide cross-major override is the only fix path. css-select 5.1.0
+  # consumes only parse/SelectorType/AttributeAction from css-what, and that
+  # surface is unchanged in 8.1.0 (verified by runtime probe in the #2467
+  # plan).
+  css-what: "8.1.0"
+
   "ip-address@<10.7.6": "10.7.6"
   # @rollup/plugin-terser ^7.0.3 <- vite 7 build (serialize-javascript 6.0.2: RCE-class + DoS)
   "serialize-javascript@<7.1.3": "7.1.4"

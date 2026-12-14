@@ -489,15 +489,17 @@ jobs:
           apk add --no-cache python3 make g++ imagemagick libheif poppler-utils
           corepack enable
           pnpm install
-      - name: Run server otelOverride test
-        # Fail-fast CI gate for the #2251 fedify sdk-metrics override: it
-        # parses pnpm-workspace.yaml + pnpm-lock.yaml only, so it needs no
-        # build step and no Postgres/Redis, and signals early on lockfile
+      - name: Run server dependency-override tests
+        # Fail-fast CI gates for the server-side dependency-override guards
+        # (#2251 fedify sdk-metrics override, #2467 css-what override): they
+        # parse pnpm-workspace.yaml + pnpm-lock.yaml only, so they need no
+        # build step and no Postgres/Redis, and signal early on lockfile
         # changes ahead of the package build and full server unit suite
         # that follow.
         run: >
-          pnpm --filter @openpeepshq/server
-          exec vitest run src/lib/__tests__/otelOverride.test.ts
+          pnpm --filter @openpeepshq/server exec vitest run
+          src/lib/__tests__/otelOverride.test.ts
+          src/lib/__tests__/cssWhatOverride.test.ts
       - name: Build packages needed by unit tests
         run: >
           pnpm --filter @openpeepshq/common...
@@ -1225,7 +1227,12 @@ jobs:
           git branch main origin/main
           node scripts/check-branch.mjs
           node scripts/check-pr-references.mjs
+          # The next two lines are the patch gates, kept adjacent so a future
+          # override gate has an obvious home: the second one is the css-what
+          # override gate (#2467) and may be asserted on as a pair with the
+          # esbuild gate.
           node scripts/check-esbuild-patch.mjs
+          node scripts/check-css-what-patch.mjs
 
   # Workflow-shape regression guard (see scripts/check-ci-invariants.sh): the
   # multi-arch guarantee depends on several workflow/script shapes that a

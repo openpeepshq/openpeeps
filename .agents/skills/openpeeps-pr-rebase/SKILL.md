@@ -152,6 +152,8 @@ against the **post-rebase** diff and apply any that are missing.
    git commit --amend --no-edit          # keep the conventional subject + sign-off
    git --no-pager rev-list --count main..HEAD   # still expect 1
    node scripts/check-branch.mjs                 # must print "All checks passed."
+   node scripts/check-esbuild-patch.mjs          # ...and the rest of the commit-check
+   node scripts/check-css-what-patch.mjs         # gate list (see AGENTS.md)
    ```
 
    Note this is an *amend of the rebase's own single commit* (the branch is
