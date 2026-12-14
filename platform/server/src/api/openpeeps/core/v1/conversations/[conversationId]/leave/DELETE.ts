@@ -15,7 +15,9 @@ import { successResponseSchema } from '@openpeepshq/common/types';
 
 export const Output = successResponseSchema;
 export const Param = z.object({
-  conversationId: z.string(),
+  // Same shape as the sibling conversation endpoints: a malformed id must
+  // fail validation instead of reaching the DB lookup and 500ing.
+  conversationId: z.uuid(),
 });
 
 export const Error = {

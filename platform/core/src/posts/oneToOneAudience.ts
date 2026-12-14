@@ -38,28 +38,36 @@ const threadLeaverIds = async (db: PgDb, rootId: string): Promise<string[]> => {
 };
 
 /**
- * Enforce the invariant that every 1:1 direct post reaches both
- * participants, and return the audience that should be linked for the post
+ * Normalize the audience of a direct post against the conversation it
+ * belongs to, and return the audience that should be linked for the post
  * being created.
  *
  * Inbox previews, notifications, and reply inheritance are all driven by the
  * audience edge, and leave detection is marker-free (a reply whose audience
- * lacks its author reads as "left the conversation"). A post whose audience
- * misses one participant — the one-sided "blind spot" composers produced
- * before the author-in-audience fix — therefore hides the post from one side
- * and turns its replies into phantom leaves. This re-adds the missing
- * participant:
+ * lacks its author reads as "left the conversation"). Two shapes break that
+ * system: one-sided edges from pre-fix composers hide the post from one side
+ * and turn replies into phantom leaves, and a stale client audience re-adds
+ * participants who already left the conversation. This rebuilds the reply
+ * audience from the conversation's own membership:
  *
- * - a fresh root that is a pair (creator + one audience member) missing the
- *   creator gets the creator;
- * - a reply inside a 1:1 conversation gets any missing partner, except a
- *   partner who posted a leave note in the thread (a full exit stays final)
- *   and the leave note itself (empty content, author outside audience);
- * - self-DMs (1 participant), group DMs (3+), and replies whose root is not
- *   a 1:1 conversation pass through unchanged.
+ * - a fresh root defines its own conversation: creator plus the selected
+ *   audience. Only an exact pair is a 1:1 conversation; a missing member can
+ *   only be the creator (no thread history to check — a new root starts a
+ *   new conversation);
+ * - a reply inside a direct conversation (pair or group) is rebuilt from the
+ *   root's participant set: the incoming audience is intersected with it,
+ *   missing participants are re-added, and everyone who posted a leave note
+ *   in the thread is excluded — a full exit stays final no matter how many
+ *   messages were posted since, and no matter what audience a client sends.
+ *   The leave note itself keeps its author out of its own audience (its
+ *   empty content is the leave marker) or it would stop being recognized as
+ *   a leave everywhere;
+ * - self-DMs and replies whose root is not a direct post pass through
+ *   unchanged.
  *
- * It only ever adds the conversation's own participants — never anyone else —
- * and never removes existing members.
+ * It only ever includes the conversation's own participants (plus the
+ * creator of the post, who may be a third-party replier) — never anyone
+ * else.
  */
 export const resolveOneToOneAudience = async (
   db: PgDb,
@@ -99,27 +107,35 @@ export const resolveOneToOneAudience = async (
   if (!root) return base;
   // isOneToOneDm/participantIds expect the public post shape — their profile
   // type requires public-only fields (memberships) the hydrated DbPost
-  // profile lacks — so the 1:1 pair check is inlined with the same
-  // semantics: direct visibility, exactly two distinct participants.
-  const pairIds = [
+  // profile lacks — so the participant check is inlined with the same
+  // semantics: direct visibility, two or more distinct participants.
+  const participants = [
     ...new Set(
       [...root.audience.map((member) => member.id), root.creatorId].filter(
         (id): id is string => !!id,
       ),
     ),
   ];
-  if (root.visibility !== 'direct' || pairIds.length !== 2) return base;
+  if (root.visibility !== 'direct' || participants.length < 2) return base;
+
+  // The leave note itself keeps its author out of its own audience: the
+  // empty content + missing author edge is the marker-free leave shape that
+  // leave detection (isConversationLeavePost, threadLeaverIds) keys on.
   const leavers = new Set<string>(isLeave ? [args.creator.id] : []);
-  const candidates = pairIds.filter((id) => !baseIds.has(id));
-  // Only walk for leavers when something is actually missing: a healthy
-  // audience is returned without the extra query.
-  if (candidates.length) {
-    for (const id of await threadLeaverIds(db, root.id)) {
-      if (pairIds.includes(id)) leavers.add(id);
-    }
+  for (const id of await threadLeaverIds(db, root.id)) {
+    if (participants.includes(id)) leavers.add(id);
   }
-  const missing = candidates.filter((id) => !leavers.has(id));
-  if (!missing.length) return base;
+  const memberIds = new Set(participants);
+  // Keep only current participants, drop everyone who left, and heal
+  // one-sided pre-fix edges by re-adding missing members. Group replies get
+  // the same treatment as pairs: a stale client list never wins over the
+  // conversation's membership.
+  const kept = base.filter(
+    (member) => memberIds.has(member.id) && !leavers.has(member.id),
+  );
+  const missing = participants.filter(
+    (id) => !baseIds.has(id) && !leavers.has(id),
+  );
 
   // Hydrate from the already-loaded root instead of a profile lookup: a
   // missing participant is either the creator of this post or a member of
@@ -129,7 +145,19 @@ export const resolveOneToOneAudience = async (
     const fromAudience = root.audience.find((member) => member.id === id);
     if (fromAudience) return fromAudience;
     if (id === root.creatorId) return root.profile;
-    return { id } as unknown as Profile; // unreachable: missing ⊆ pair
+    return { id } as unknown as Profile; // unreachable: missing ⊆ participants
   };
-  return [...base, ...missing.map(hydrate)];
+  const out = [...kept];
+  const outIds = new Set(out.map((member) => member.id));
+  if (!outIds.has(args.creator.id) && !leavers.has(args.creator.id)) {
+    out.push(args.creator);
+    outIds.add(args.creator.id);
+  }
+  for (const id of missing) {
+    if (!outIds.has(id)) {
+      out.push(hydrate(id));
+      outIds.add(id);
+    }
+  }
+  return out;
 };

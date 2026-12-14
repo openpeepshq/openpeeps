@@ -5,6 +5,7 @@ Changelog for OpenPeeps
 
 ### Bug Fixes
 
+- **conversations**: rebuild DM reply audience from conversation membership
 - **core**: isolate failing schema migrations, report unapplied ones
 - **core**: key 1:1 DM unread counts on the participant pair
 
