@@ -3,10 +3,22 @@ Changelog for OpenPeeps
 
 ## Current
 
+### Features
+
+- **groups**: allow group handles to be changed when editing a group
+- **react**: add key search filter to i18n customization screen
+- **notifications**: notify the reporter when their report is resolved
+
 ### Bug Fixes
 
+- **deps**: override css-what to 8.1.0 to clear 3 moderate advisories
+- **react**: sort translation key branches alphabetically in the admin i18n screen
 - **core**: isolate failing schema migrations, report unapplied ones
 - **core**: key 1:1 DM unread counts on the participant pair
+
+### Chores
+
+- **deps**: move all pnpm overrides to package.json for consistent resolution
 
 ## 2026-12-10
 
