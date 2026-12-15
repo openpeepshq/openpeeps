@@ -149,7 +149,7 @@ services:
   # Mailpit — catch-all SMTP for dev email (bound to the host only)
   # ────────────────────────────────────────────────────────────────────
   mailpit:
-    image: axllent/mailpit:v1.21
+    image: axllent/mailpit:v1.35.1
     networks:
       ap-net:
         ipv4_address: 172.50.0.25
@@ -167,7 +167,7 @@ services:
   # Docker 29.x daemons reject (minimum 1.40).
   # ────────────────────────────────────────────────────────────────────
   traefik:
-    image: traefik:v3.0
+    image: traefik:v3.8.2
     networks:
       ap-net:
         ipv4_address: 172.50.0.30
@@ -318,7 +318,7 @@ services:
   # Mastodon  (mastodon.<DNS_SUFFIX>)
   # ────────────────────────────────────────────────────────────────────
   mastodon-web:
-    image: tootsuite/mastodon:v4.3.4
+    image: tootsuite/mastodon:v4.3.23
     networks:
       ap-net:
         ipv4_address: 172.50.0.60
@@ -349,7 +349,7 @@ services:
         condition: service_started
 
   mastodon-streaming:
-    image: tootsuite/mastodon:v4.3.4
+    image: ghcr.io/mastodon/mastodon-streaming:v4.3.23
     networks:
       ap-net:
         ipv4_address: 172.50.0.61
@@ -360,13 +360,13 @@ services:
       DB_NAME: mastodon_production
       SECRET_KEY_BASE: '${MASTODON_SECRET_KEY_BASE}'
       OTP_SECRET: '${MASTODON_OTP_SECRET}'
-    command: ['npm', 'run', '--', 'start']
+      TRUSTED_PROXY_IP: loopback,uniquelocal
     extra_hosts: *test_hosts
     depends_on:
       - mastodon-web
 
   mastodon-sidekiq:
-    image: tootsuite/mastodon:v4.3.4
+    image: tootsuite/mastodon:v4.3.23
     networks:
       ap-net:
         ipv4_address: 172.50.0.62
