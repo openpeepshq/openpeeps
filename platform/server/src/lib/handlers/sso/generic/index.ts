@@ -136,7 +136,9 @@ export const handle = async (
         }).then((accessToken) => accessToken.signedToken);
 
         if (!token) {
-          throw forbidden('sso.access-token-creation-failed');
+          throw forbidden('sso.access-token-creation-failed', {
+            errorKey: 'error.ssoAccessTokenCreationFailed',
+          });
         }
 
         return {
@@ -172,7 +174,9 @@ export const handle = async (
       }).then((accessToken) => accessToken.signedToken);
 
       if (!token) {
-        throw forbidden('sso.access-token-creation-failed');
+        throw forbidden('sso.access-token-creation-failed', {
+          errorKey: 'error.ssoAccessTokenCreationFailed',
+        });
       }
 
       return {

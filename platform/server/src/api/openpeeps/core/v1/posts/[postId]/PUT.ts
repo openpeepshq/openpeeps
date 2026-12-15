@@ -48,7 +48,9 @@ export const apiEndpoint = endpoint({ Param, Input, Output, Error }).handle(
         categoryPathKey(storedPath ?? []) ===
         categoryPathKey(postData.categoryPath ?? []);
       if (!pathUnchanged && !validResourceCategoryPath(postData.categoryPath)) {
-        throw badRequest('invalidCategoryPath');
+        throw badRequest('invalidCategoryPath', {
+          errorKey: 'error.invalidCategoryPath',
+        });
       }
     }
 

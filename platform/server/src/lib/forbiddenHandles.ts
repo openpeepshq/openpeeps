@@ -11,6 +11,8 @@ export const assertHandleAllowed = async (handle: string) => {
   if (
     isForbiddenHandle(handle, community.settings.additionalForbiddenHandles)
   ) {
-    throw unprocessableRequest(HANDLE_RESERVED_MESSAGE);
+    throw unprocessableRequest(HANDLE_RESERVED_MESSAGE, {
+      errorKey: 'error.handleReserved',
+    });
   }
 };

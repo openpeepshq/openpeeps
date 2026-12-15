@@ -41,7 +41,9 @@ export const apiEndpoint = endpoint({ Param, Input, Output, Error }).handle(
     }
 
     if (input.maxUses == null && input.expiresAt == null) {
-      throw badRequest('maxUses or expiresAt is required');
+      throw badRequest('maxUses or expiresAt is required', {
+        errorKey: 'validation.inviteLink.maxUsesOrExpiresAtRequired',
+      });
     }
 
     // A cap below redemptions already recorded cannot be used and makes the
@@ -52,6 +54,7 @@ export const apiEndpoint = endpoint({ Param, Input, Output, Error }).handle(
     ) {
       throw badRequest(
         'Number of uses cannot be lower than the number of accounts that already joined',
+        { errorKey: 'validation.inviteLink.maxUsesBelowRedemptions' },
       );
     }
 

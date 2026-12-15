@@ -27,13 +27,18 @@ const previewMaxWidth = 700;
 
 /**
  * Thrown when file content does not match its declared type (e.g. a text file
- * renamed to `.jpg`). The upload handler maps this to HTTP 400 so the client
- * gets a clear message instead of a 500.
+ * renamed to `.jpg`) or violates a media limit. The upload handler maps this
+ * to HTTP 400 so the client gets a clear message instead of a 500. The
+ * optional `errorKey` distinguishes the user-facing limit violations
+ * (`validation.media.*`) from operator-facing probe failures, which have no
+ * key and fall back to the generic upload-rules copy.
  */
 export class MediaContentError extends Error {
-  constructor(message: string) {
+  errorKey?: string;
+  constructor(message: string, errorKey?: string) {
     super(message);
     this.name = 'MediaContentError';
+    this.errorKey = errorKey;
   }
 }
 
@@ -248,6 +253,7 @@ export const transcodeIncomingMedia = async (
     if (duration > VOICE_NOTE_MAX_SECONDS) {
       throw new MediaContentError(
         `Audio exceeds the ${VOICE_NOTE_MAX_SECONDS}s voice-note limit.`,
+        'validation.media.voiceNoteLimit',
       );
     }
     if (!['audio/mp4', 'audio/aac'].includes(sourceMimetype)) {
@@ -378,7 +384,10 @@ const createImagePreview = async (
       .webp({ quality: 80 })
       .toFile(outputPath);
   } catch {
-    throw new MediaContentError("This file isn't a supported image.");
+    throw new MediaContentError(
+      "This file isn't a supported image.",
+      'validation.media.unsupportedImage',
+    );
   } finally {
     if (decodePath !== inputPath) {
       await fs.rm(decodePath, { force: true }).catch(() => undefined);

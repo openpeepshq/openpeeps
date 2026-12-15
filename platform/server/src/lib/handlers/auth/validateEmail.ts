@@ -7,7 +7,9 @@ export const validateEmailHandler = async (input: {
 }): Promise<SuccessResponse> => {
   const success = await validateEmail(input.token);
   if (!success) {
-    throw badRequest('Invalid or expired validation token');
+    throw badRequest('Invalid or expired validation token', {
+      errorKey: 'auth.validateEmail.invalidToken',
+    });
   }
   return { success: true };
 };

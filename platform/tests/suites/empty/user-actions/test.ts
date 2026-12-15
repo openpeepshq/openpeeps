@@ -996,8 +996,8 @@ test.describe('user actions (API)', () => {
     );
     expect(tooLow.status()).toBe(400);
     expect(await tooLow.json()).toMatchObject({
-      message:
-        'Number of uses cannot be lower than the number of accounts that already joined',
+      message: 'validation.inviteLink.maxUsesBelowRedemptions',
+      errorKey: 'validation.inviteLink.maxUsesBelowRedemptions',
     });
   });
 

@@ -40,7 +40,9 @@ export const apiEndpoint = endpoint({ Input, Output, Error }).handle(
       postData.type === 'resource' &&
       !validResourceCategoryPath(postData.categoryPath)
     ) {
-      throw badRequest('invalidCategoryPath');
+      throw badRequest('invalidCategoryPath', {
+        errorKey: 'error.invalidCategoryPath',
+      });
     }
     const object = postDataSchema.parse({ ...input, creatorId: profile.id });
     const { inReplyToId, mentions, groupId, audience, draft } = input;
@@ -67,7 +69,9 @@ export const apiEndpoint = endpoint({ Input, Output, Error }).handle(
           (groupId && (await findGroup(groupId))) || undefined,
         )
       ) {
-        throw forbidden('postCreateForbidden');
+        throw forbidden('postCreateForbidden', {
+          errorKey: 'error.postCreateForbidden',
+        });
       }
     }
 

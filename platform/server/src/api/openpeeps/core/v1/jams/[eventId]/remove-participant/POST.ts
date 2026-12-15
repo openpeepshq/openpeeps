@@ -50,7 +50,9 @@ export const apiEndpoint = endpoint({
   await ensureJamModeration(event, jamEvent);
 
   if (profile.id === input.identity) {
-    throw unprocessableRequest('A moderator cannot remove themselves');
+    throw unprocessableRequest('A moderator cannot remove themselves', {
+      errorKey: 'error.jamModeratorSelfRemoval',
+    });
   }
 
   // A moderator (host or co-moderator) can be demoted from the jam config but
@@ -60,6 +62,7 @@ export const apiEndpoint = endpoint({
   if (canModerateJam({ id: input.identity }, jamEvent)) {
     throw unprocessableRequest(
       'A jam moderator cannot be removed from the jam',
+      { errorKey: 'error.jamModeratorNotRemovable' },
     );
   }
 

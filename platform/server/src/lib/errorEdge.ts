@@ -13,6 +13,14 @@
  *
  *   { success: false, message: <string>, errorKey?: <string> }
  *
+ * A normalized body emits exactly: `success: false`, `status`, `message`
+ * (a key when one exists, else the raw non-validation message, else a
+ * status-generic fallback), the `errorKey`/`key` pair when a key resolved,
+ * and `parameters` when the keyed body carries template values. Nothing
+ * else is emitted — a thrown `__HTTP_ERROR__` marker and raw Riddl
+ * validation dumps stay off the wire (nothing consumes them), and no
+ * original body field is forwarded beyond the contract.
+ *
  * During the transition to the not-yet-complete Phase 2 client migration we
  * additionally keep two fields the existing clients still read:
  *   - `status` — `apiErrorMessage`'s `errorStatus` reads it for the localized
@@ -20,9 +28,12 @@
  *     to their raw English message;
  *   - `key`   — old clients resolve `errorKey ?? key`; `errorKey` is emitted
  *     alongside it.
- * Both are dropped in Phase 4 once the old clients are confirmed gone. We do
- * NOT emit `__HTTP_ERROR__`, `parameters`, or the structured validation dump
- * (nothing consumes them; keeping them off the wire is simpler and safer).
+ * `parameters` (the `errorKey`'s template values, e.g. `{ max }` for the 413
+ * oversize key) are forwarded verbatim so the client can re-render the
+ * translated copy with `t(errorKey, parameters)`. `status` is kept for the
+ * client's localized 401/403/404/5xx fallback copy, `parameters` for the
+ * key's interpolated copy; both are dropped in Phase 4 together with the
+ * rest of the transition fields.
  */
 
 /** Riddl's validation-failure prefixes (see `@riddl/core/dist/validation.js`). */
@@ -52,6 +63,7 @@ interface ParsedErrorBody {
   errorKey?: unknown;
   key?: unknown;
   status?: unknown;
+  parameters?: unknown;
 }
 
 const stringOr = (value: unknown): string | undefined =>
@@ -96,8 +108,13 @@ export const normalizeErrorEdge = async (
     stringOr(parsed.key) ??
     (status === 400 && isValidationDump ? 'error.validation' : undefined);
 
+  // An already-keyed body echoes its key as the message: legacy clients
+  // resolve the candidate verbatim, modern clients localize it through
+  // t(). This includes the synthesized `error.validation` — emitting the
+  // raw English dump (or a generic fallback) instead of the key was the
+  // untranslated-UI-string bug this edge had (issue #2472).
   const message =
-    errorKey !== undefined && errorKey !== 'error.validation'
+    errorKey !== undefined
       ? errorKey
       : rawMessage !== undefined && !isValidationDump
         ? rawMessage
@@ -111,6 +128,16 @@ export const normalizeErrorEdge = async (
   if (errorKey !== undefined) {
     body.errorKey = errorKey;
     body.key = errorKey;
+  }
+  // Template values for the key's copy (e.g. `{ max }` for the 413 oversize
+  // key) ride to the client so it can re-render the translated string with
+  // `t(errorKey, parameters)`.
+  if (
+    typeof parsed.parameters === 'object' &&
+    parsed.parameters !== null &&
+    !Array.isArray(parsed.parameters)
+  ) {
+    body.parameters = parsed.parameters;
   }
 
   const serialized = JSON.stringify(body);

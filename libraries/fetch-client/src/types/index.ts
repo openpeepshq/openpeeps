@@ -180,7 +180,9 @@ export interface TypedPayloadProgressObserverEndpoint<
 /**
  * Error surfaced when an SSE stream fails to open (non-OK response, dropped
  * connection). `key`/`message` mirror the JSON error body's `errorKey ?? key`
- * and `message` fields so callers can map the machine key to copy.
+ * and `message` fields so callers can map the machine key to copy, and
+ * `parameters` mirrors the body's `parameters` field so the key's copy can
+ * be interpolated.
  */
 export interface SseError {
   /** HTTP status of the response, if one was received. */
@@ -188,6 +190,11 @@ export interface SseError {
   /** Machine-readable error key from the JSON body, if present. */
   key?: string;
   message?: string;
+  /**
+   * Template values for the key's copy (e.g. `{ max: 25 }` for the 413
+   * oversize key), mirroring the JSON error body's `parameters` field.
+   */
+  parameters?: Record<string, unknown>;
 }
 
 export interface EventSourceOptions<

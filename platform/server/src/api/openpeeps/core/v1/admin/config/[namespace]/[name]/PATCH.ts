@@ -41,12 +41,15 @@ const normalizeAdditionalForbiddenHandles = (config: unknown) => {
     .array(z.string())
     .safeParse(settings.additionalForbiddenHandles);
   if (!parsed.success) {
-    throw badRequest('Forbidden usernames must be a list of strings');
+    throw badRequest('Forbidden usernames must be a list of strings', {
+      errorKey: 'validation.adminConfig.forbiddenHandlesList',
+    });
   }
   const { handles, issues } = collectAdditionalForbiddenHandles(parsed.data);
   if (issues.length) {
     throw badRequest(
       'Forbidden usernames must be 1–16 letters, numbers, underscores, or hyphens',
+      { errorKey: 'validation.adminConfig.forbiddenHandles' },
     );
   }
   settings.additionalForbiddenHandles = handles;
@@ -61,7 +64,9 @@ const rejectEmptyProfileFieldKeys = (config: unknown) => {
     .array(communityProfileAdditionalFieldSchema)
     .safeParse(fields);
   if (!parsed.success) {
-    throw badRequest('Profile field keys must be non-empty');
+    throw badRequest('Profile field keys must be non-empty', {
+      errorKey: 'validation.adminConfig.profileFieldKeys',
+    });
   }
 };
 
@@ -72,7 +77,9 @@ const validateAutoFollowHandles = async (config: unknown) => {
   if (autoFollow === undefined) return;
   const parsed = z.array(z.string()).safeParse(autoFollow);
   if (!parsed.success) {
-    throw badRequest('Auto-follow handles must be a list of strings');
+    throw badRequest('Auto-follow handles must be a list of strings', {
+      errorKey: 'validation.adminConfig.autoFollowHandles',
+    });
   }
   const unresolved: string[] = [];
   for (const rawHandle of parsed.data) {
@@ -83,7 +90,12 @@ const validateAutoFollowHandles = async (config: unknown) => {
     }
   }
   if (unresolved.length) {
-    throw badRequest(`Unknown auto-follow handles: ${unresolved.join(', ')}`);
+    // Static key: the client only shows the candidate when the catalog has
+    // it, so a handle-list suffix would surface raw to admins. The English
+    // message keeps the specific list for old clients.
+    throw badRequest(`Unknown auto-follow handles: ${unresolved.join(', ')}`, {
+      errorKey: 'validation.autoFollow.unknownHandles',
+    });
   }
 };
 

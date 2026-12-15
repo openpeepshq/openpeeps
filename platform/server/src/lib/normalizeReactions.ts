@@ -14,10 +14,14 @@ export const normalizeAllowedReactions = (config: unknown) => {
   if (!content || content.allowedReactions === undefined) return;
   const parsed = z.array(z.string()).safeParse(content.allowedReactions);
   if (!parsed.success) {
-    throw badRequest('Post reactions must be a list of emojis');
+    throw badRequest('Post reactions must be a list of emojis', {
+      errorKey: 'validation.reactions.invalid',
+    });
   }
   if (parsed.data.some((emoji) => emoji.trim().length > 32)) {
-    throw badRequest('Post reactions must each be at most 32 characters');
+    throw badRequest('Post reactions must each be at most 32 characters', {
+      errorKey: 'validation.reactions.emojiTooLong',
+    });
   }
   const cleaned = [
     ...new Set(
@@ -27,7 +31,9 @@ export const normalizeAllowedReactions = (config: unknown) => {
     ),
   ];
   if (cleaned.length > 64) {
-    throw badRequest('Post reactions must contain at most 64 emojis');
+    throw badRequest('Post reactions must contain at most 64 emojis', {
+      errorKey: 'validation.reactions.tooMany',
+    });
   }
   content.allowedReactions = cleaned;
 };

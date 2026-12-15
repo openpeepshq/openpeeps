@@ -112,6 +112,9 @@
     },
     "sso": {
       "signingIn": "Sie werden angemeldet…"
+    },
+    "validateEmail": {
+      "invalidToken": "Ungültiges oder abgelaufenes Bestätigungstoken"
     }
   },
   "previewLink": {
@@ -4222,6 +4225,7 @@
     "notFound": "Profil nicht gefunden"
   },
   "error": {
+    "validation": "Validierung fehlgeschlagen.",
     "eventAtCapacity": "Diese Veranstaltung ist voll.",
     "eventEnded": "Diese Veranstaltung ist beendet.",
     "eventTentativeNotAllowed": "Diese Veranstaltung akzeptiert nur Ja- oder Nein-Antworten.",
@@ -4258,7 +4262,17 @@
     "configExists": "Diese Konfiguration existiert bereits.",
     "profileRequired": "Für diese Aktion wird ein Profil benötigt.",
     "forbidden": "Sie haben keine Berechtigung, diese Aktion auszuführen.",
-    "notFound": "Nicht gefunden."
+    "notFound": "Nicht gefunden.",
+    "handleReserved": "Handle ist reserviert",
+    "invalidCategoryPath": "Ungültiger Kategoriepfad.",
+    "jamActivityForbidden": "Sie können nur Ihre eigene Aktivität für diesen Jam melden.",
+    "jamParticipantRequired": "Sie sind nicht Teilnehmender dieses Jams.",
+    "jamModeratorSelfRemoval": "Eine Moderation kann sich nicht selbst entfernen.",
+    "jamModeratorNotRemovable": "Eine Jam-Moderation kann nicht aus dem Jam entfernt werden.",
+    "jamExportForbidden": "Sie können die Teilnehmenden dieses Jams nicht exportieren.",
+    "eventExportForbidden": "Sie können die RSVPs dieser Veranstaltung nicht exportieren.",
+    "subscriptionRequired": "Abonnement erforderlich",
+    "ssoAccessTokenCreationFailed": "Single Sign-on fehlgeschlagen. Bitte versuche es erneut."
   },
   "payment": {
     "cancelled": "Bezahlvorgang wurde abgebrochen.",
@@ -4359,7 +4373,45 @@
     },
     "required": "Dieses Feld ist erforderlich",
     "invalidJson": "Der Anfrageinhalt muss gültiges JSON sein",
-    "bodyRequired": "Ein JSON-Body mit dem aktuellen Passwort ist erforderlich"
+    "bodyRequired": "Ein JSON-Body mit dem aktuellen Passwort ist erforderlich",
+    "fileRequired": "Für diesen Upload ist eine Datei erforderlich",
+    "currentPassword": {
+      "incorrect": "Das aktuelle eingegebene Passwort ist falsch"
+    },
+    "reactions": {
+      "invalid": "Post-Reaktionen müssen eine Liste von Emojis sein",
+      "emojiTooLong": "Jede Post-Reaktion darf höchstens 32 Zeichen lang sein",
+      "tooMany": "Post-Reaktionen dürfen höchstens 64 Emojis enthalten"
+    },
+    "media": {
+      "content": "Diese Mediendatei verstößt gegen die Upload-Regeln.",
+      "unsupportedImage": "Diese Datei ist kein unterstütztes Bild.",
+      "voiceNoteLimit": "Audio überschreitet das 90s-Sprachnotiz-Limit.",
+      "oversize": "Datei überschreitet die maximale Uploadgröße von {{max}} MB.",
+      "invalidId": "Ungültige Medien-ID"
+    },
+    "stream": {
+      "rtmpUrl": "Ungültige RTMP-URL"
+    },
+    "occurrence": {
+      "invalid": "Ungültiger Termin"
+    },
+    "vod": {
+      "url": "Die URL muss eine von diesem Server bereitgestellte Speicher-URL sein"
+    },
+    "inviteLink": {
+      "maxUsesOrExpiresAtRequired": "maxUses oder expiresAt ist erforderlich",
+      "maxUsesBelowRedemptions": "Die Anzahl der Nutzungen darf nicht niedriger sein als die Anzahl der bereits beigetretenen Konten"
+    },
+    "autoFollow": {
+      "unknownHandles": "Unbekannte Auto-Follow-Handles."
+    },
+    "adminConfig": {
+      "forbiddenHandles": "Verbotene Nutzernamen dürfen 1–16 Buchstaben, Zahlen, Unterstriche oder Bindestriche sein",
+      "forbiddenHandlesList": "Verbotene Nutzernamen müssen eine Liste von Zeichenketten sein",
+      "profileFieldKeys": "Schlüssel von Profilfeldern dürfen nicht leer sein",
+      "autoFollowHandles": "Auto-Follow-Handles müssen eine Liste von Zeichenketten sein"
+    }
   },
   "oauth": {
     "consent": {

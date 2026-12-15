@@ -30,6 +30,10 @@ export const createMediaAttachmentHandler = async (
   if (file.size > maxBytes || (thumbnail && thumbnail.size > maxBytes)) {
     throw payloadTooLarge(
       `File exceeds the maximum upload size of ${media.maxUploadMb} MB`,
+      {
+        errorKey: 'validation.media.oversize',
+        parameters: { max: media.maxUploadMb },
+      },
     );
   }
 
@@ -77,7 +81,13 @@ export const createMediaAttachmentHandler = async (
       });
     } catch (error) {
       if (error instanceof MediaContentError) {
-        throw badRequest(error.message);
+        // User-facing limit violations carry their own `validation.media.*`
+        // key (unsupported image, voice-note limit). Probe failures have no
+        // key — their messages are operator diagnostics — and deliberately
+        // collapse onto the generic upload-rules copy.
+        throw badRequest(error.message, {
+          errorKey: error.errorKey ?? 'validation.media.content',
+        });
       }
       throw error;
     }

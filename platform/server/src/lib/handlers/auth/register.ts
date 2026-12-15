@@ -51,7 +51,9 @@ export const registerHandler = async (
     (inviteLinkDetails.redemptions?.length || 0) < inviteLinkDetails.maxUses;
 
   if (inviteCode && !inviteLinkUsable) {
-    throw forbidden('auth.register.inviteInactive');
+    throw forbidden('auth.register.inviteInactive', {
+      errorKey: 'auth.register.inviteInactive',
+    });
   }
 
   const authResult = checkAccountCreateAuthorization(authData);
@@ -66,7 +68,9 @@ export const registerHandler = async (
           : 'auth.register.missingCapabilities',
       );
     }
-    throw forbidden('auth.register.signupsClosed');
+    throw forbidden('auth.register.signupsClosed', {
+      errorKey: 'auth.register.signupsClosed',
+    });
   }
 
   const markAsBot = bot === true && authResult.success;

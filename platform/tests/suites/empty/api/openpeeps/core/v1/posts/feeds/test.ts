@@ -28,7 +28,7 @@ const RANGE = { from: '2026-11-01T00:00:00Z', to: '2026-12-01T00:00:00Z' };
 const INVALID_QUERY_400 = {
   success: false,
   status: 400,
-  message: 'Invalid request',
+  message: 'error.validation',
   errorKey: 'error.validation',
   key: 'error.validation',
 };

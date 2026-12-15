@@ -56,13 +56,23 @@ extendZodWithOpenApi(z);
  * The server's error wire contract (Phase 3 of the error-standardization
  * effort, issue #86/#1917). Every error response body the server emits is
  * normalized to this shape at the API edge: `success` is the machine signal
- * (always `false`), `message` is always a human-readable fallback, and
- * `errorKey` is an optional i18n key the client resolves with `t()`.
+ * (always `false`), `message` is either the `errorKey` itself (legacy
+ * clients resolve it verbatim, modern ones through `t()`; issue #2472) or a
+ * human-readable fallback, and `errorKey` is an optional i18n key the client
+ * resolves with `t()`.
  */
 export const apiErrorResponseBodySchema = z.object({
   success: z.literal(false),
   message: z.string(),
   errorKey: z.string().optional(),
+  /** HTTP status of the error response (kept for `apiErrorMessage`'s
+   * localized 401/403/404/5xx fallback copy; dropped in Phase 4). */
+  status: z.number().int().optional(),
+  /** Template values for the `errorKey` copy, forwarded verbatim so the
+   * client re-renders the translated string with `t(errorKey, parameters)`
+   * (e.g. 413 `validation.media.oversize` with `{ max }`; dropped in
+   * Phase 4). */
+  parameters: z.record(z.string(), z.unknown()).optional(),
 });
 export type ApiErrorResponseBody = z.infer<typeof apiErrorResponseBodySchema>;
 

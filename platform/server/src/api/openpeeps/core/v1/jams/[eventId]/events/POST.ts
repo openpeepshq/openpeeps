@@ -53,14 +53,18 @@ export const apiEndpoint = endpoint({ Input, Param, Output, Error }).handle(
     // server-only lifecycle types (start/close/kicked/record*/stream*) are
     // rejected outright rather than persisted and counted.
     if (!(clientLegitTypes as readonly string[]).includes(data.type)) {
-      throw forbidden('You can only report your own activity for this jam');
+      throw forbidden('You can only report your own activity for this jam', {
+        errorKey: 'error.jamActivityForbidden',
+      });
     }
 
     // The profileId is normalized to the authenticated actor server-side for
     // every type: a client may not mint a join or a chat message/reaction
     // attributed to someone else (a client-supplied foreign id is rejected).
     if (data.profileId && data.profileId !== profile.id) {
-      throw forbidden('You can only report your own activity for this jam');
+      throw forbidden('You can only report your own activity for this jam', {
+        errorKey: 'error.jamActivityForbidden',
+      });
     }
     data.profileId = profile.id;
 
@@ -68,7 +72,9 @@ export const apiEndpoint = endpoint({ Input, Param, Output, Error }).handle(
     if (data.type === 'message' || data.type === 'reaction') {
       const participantIds = await listParticipantIds(input.eventId);
       if (!participantIds.includes(profile.id)) {
-        throw forbidden('You are not a participant in this jam');
+        throw forbidden('You are not a participant in this jam', {
+          errorKey: 'error.jamParticipantRequired',
+        });
       }
     }
 

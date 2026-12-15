@@ -25,12 +25,16 @@ export const refreshAuthTokenHandler = async (
 
   const accessToken = await refreshSignedAccessToken(token);
   if (!accessToken?.signedToken) {
-    throw forbidden('auth.refresh.invalid-or-expired');
+    throw forbidden('auth.refresh.invalid-or-expired', {
+      errorKey: 'auth.refresh.invalid-or-expired',
+    });
   }
 
   const authorization = await verifySignedAccessToken(accessToken.signedToken);
   if (!authorization) {
-    throw forbidden('auth.refresh.invalid-or-expired');
+    throw forbidden('auth.refresh.invalid-or-expired', {
+      errorKey: 'auth.refresh.invalid-or-expired',
+    });
   }
 
   const profile = await loadCurrentProfile(authorization);

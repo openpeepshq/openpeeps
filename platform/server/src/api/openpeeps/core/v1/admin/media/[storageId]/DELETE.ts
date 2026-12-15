@@ -28,7 +28,9 @@ export const apiEndpoint = endpoint({ Param, Output, Error }).handle(
   async (param, event: RequestEvent) => {
     await ensureRoleCapabilities(event, ['core-media-delete']);
     if (!isStorageId(param.storageId)) {
-      throw badRequest('Invalid media id');
+      throw badRequest('Invalid media id', {
+        errorKey: 'validation.media.invalidId',
+      });
     }
     if (!(await mediaFileExists(param.storageId))) {
       throw notFound('Media file');

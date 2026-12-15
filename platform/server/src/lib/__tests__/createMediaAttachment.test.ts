@@ -27,9 +27,11 @@ import { createMediaAttachmentHandler } from '#lib/handlers/media/createAttachme
 // destructured consts, which are still in their TDZ when a factory runs.
 const h = vi.hoisted(() => {
   class MediaContentError extends Error {
-    constructor(message: string) {
+    errorKey?: string;
+    constructor(message: string, errorKey?: string) {
       super(message);
       this.name = 'MediaContentError';
+      this.errorKey = errorKey;
     }
   }
   return {
@@ -106,6 +108,30 @@ describe('createMediaAttachmentHandler — over-cap audio 400 shape', () => {
       status: 400,
       __HTTP_ERROR__: true,
       message: 'Audio exceeds the 90s voice-note limit.',
+      errorKey: 'validation.media.content',
+    });
+  });
+
+  it('maps a keyed MediaContentError to its specific validation key', async () => {
+    // Keyed limit violations keep their specific key; only keyless
+    // (operator-facing probe failures) collapse onto the generic copy.
+    runProcessing.mockRejectedValue(
+      new MediaContentError(
+        'Audio exceeds the 90s voice-note limit.',
+        'validation.media.voiceNoteLimit',
+      ),
+    );
+
+    await expect(
+      createMediaAttachmentHandler(
+        makeRequest(makeAudioFile(100_000)),
+        {} as never,
+      ),
+    ).rejects.toMatchObject({
+      status: 400,
+      __HTTP_ERROR__: true,
+      message: 'Audio exceeds the 90s voice-note limit.',
+      errorKey: 'validation.media.voiceNoteLimit',
     });
   });
 

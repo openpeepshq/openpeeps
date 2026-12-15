@@ -39,7 +39,9 @@ export const apiEndpoint = endpoint({ Param, Query, Output, Error }).handle(
     const jamParticipantIds = await listParticipantIds(input.eventId);
 
     if (!jamParticipantIds.includes(profile?.id ?? '')) {
-      throw forbidden('You are not a participant in this jam');
+      throw forbidden('You are not a participant in this jam', {
+        errorKey: 'error.jamParticipantRequired',
+      });
     }
 
     return listJamEvents(input.eventId, Query.parse(input));

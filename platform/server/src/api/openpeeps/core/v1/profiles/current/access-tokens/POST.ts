@@ -38,7 +38,9 @@ export const apiEndpoint = endpoint({ Input, Output, Error }).handle(
     const tokenWithMeta = await findAccessToken(createdToken.id);
 
     if (!tokenWithMeta?.ownedBy) {
-      throw forbidden('Could not resolve access token owner');
+      throw forbidden('Could not resolve access token owner', {
+        errorKey: 'error.forbidden',
+      });
     }
 
     const result: z.infer<typeof Output> = {

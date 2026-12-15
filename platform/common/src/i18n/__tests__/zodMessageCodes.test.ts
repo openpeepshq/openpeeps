@@ -38,6 +38,16 @@ const enValidationLeaves = () => {
   return leafKeys(en.validation);
 };
 
+/** `en.json` value at a `validation.*` leaf (used for copy-sync checks). */
+const enLeafValue = (code: string): string => {
+  const en = JSON.parse(readFileSync(enLocalePath, 'utf-8')) as JsonObject;
+  let node: unknown = en.validation;
+  for (const part of code.replace(/^validation\./, '').split('.')) {
+    node = (node as JsonObject)[part];
+  }
+  return node as string;
+};
+
 describe('zodMessageCodes', () => {
   it('every code has a non-empty English fallback', () => {
     for (const code of ALL_ZOD_MESSAGE_CODES) {
@@ -75,5 +85,23 @@ describe('zodMessageCodes', () => {
   it('ZOD_MESSAGE_CODES values are all unique', () => {
     const values = Object.values(ZOD_MESSAGE_CODES);
     expect(new Set(values).size).toBe(values.length);
+  });
+
+  it('every fallback mirrors its en.json leaf, with placeholders preserved', () => {
+    // The registry comment requires DEFAULT_ZOD_MESSAGES to "mirror the
+    // en.json value" — this pins it. Placeholders are compared structurally:
+    // a code whose copy gains or loses a {{token}} must fail here even when
+    // the surrounding prose drifts, because interpolation is wire-visible
+    // through the client's t(key, parameters) call.
+    const placeholder = (s: string): string[] =>
+      [...s.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]).sort();
+    for (const code of ALL_ZOD_MESSAGE_CODES) {
+      const fallback = DEFAULT_ZOD_MESSAGES[code];
+      const locale = enLeafValue(code);
+      expect(placeholder(fallback), code).toEqual(placeholder(locale));
+      expect(fallback.replace(/\{\{\w+\}\}/g, 'X'), code).toBe(
+        locale.replace(/\{\{\w+\}\}/g, 'X').trim(),
+      );
+    }
   });
 });

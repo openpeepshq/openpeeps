@@ -19,7 +19,9 @@ export const apiEndpoint = endpoint({ Input, Output, Error }).handle(
     const verification = await jwt.verify(input.token);
 
     if (!verification) {
-      throw forbidden('Invalid webhook token');
+      throw forbidden('Invalid webhook token', {
+        errorKey: 'error.forbidden',
+      });
     }
 
     return {

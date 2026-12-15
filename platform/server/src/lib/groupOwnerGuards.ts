@@ -40,7 +40,9 @@ export const ensureGroupRoleChangeAllowed = async (
     throw conflict('groups.leave.lastOwnerError');
   }
   if (blocked === 'owner-assignment') {
-    throw forbidden('groups.changeRoles.ownerForbidden');
+    throw forbidden('groups.changeRoles.ownerForbidden', {
+      errorKey: 'groups.changeRoles.ownerForbidden',
+    });
   }
 };
 

@@ -259,7 +259,9 @@ const ensureProfileMaybe = async (
     subscriptionRequired &&
     !(await checkSubscription(profile, account))
   ) {
-    throw forbidden('Subscription needed');
+    throw forbidden('Subscription needed', {
+      errorKey: 'error.subscriptionRequired',
+    });
   }
 
   return profile;
@@ -396,7 +398,9 @@ export const ensureScope = async (
       `[auth] Scope denied: ${scopeLevel ?? 'any'} on ${resource.type}:${resource.id}`,
       JSON.stringify(event.context.authorization),
     );
-    throw forbidden('auth.scope.not-authorized');
+    throw forbidden('auth.scope.not-authorized', {
+      errorKey: 'auth.scope.not-authorized',
+    });
   }
 };
 

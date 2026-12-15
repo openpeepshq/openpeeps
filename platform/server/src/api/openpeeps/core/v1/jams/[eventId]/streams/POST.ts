@@ -45,7 +45,9 @@ export const apiEndpoint = endpoint({ Input, Output, Param, Error }).handle(
 
     const rtmpUrl = assembleRtmpUrl(input.url, input.streamKey);
     if (!rtmpUrl) {
-      throw unprocessableRequest('Invalid RTMP URL');
+      throw unprocessableRequest('Invalid RTMP URL', {
+        errorKey: 'validation.stream.rtmpUrl',
+      });
     }
 
     const recording = await startRtmpStream(

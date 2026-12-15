@@ -28,6 +28,10 @@ const DICT: Record<string, string> = {
   'chain.positionErrorErrorKey': 'error.errorKey position won',
   'chain.positionErrorMessage': 'error.message position won',
   'chain.positionMessage': 'message position won',
+  // Parameterized server key (413 oversize): the copy interpolates {{max}},
+  // so the mapper must forward the wire `parameters` into `t()`.
+  'validation.media.oversize':
+    'File exceeds the maximum upload size of {{max}} MB.',
 };
 
 const i18n = i18next.createInstance();
@@ -189,6 +193,43 @@ describe('apiErrorMessage', () => {
         t,
       ),
     ).toBe('You are the last owner. Assign another owner before leaving.');
+  });
+
+  it('forwards wire parameters into t() for parameterized server keys', () => {
+    // The server emits the 413 oversize rejection with
+    // `{ errorKey: 'validation.media.oversize', parameters: { max } }` (see
+    // `createAttachment.ts`). A mapper that drops the second `t()` argument
+    // would degrade every 413 to the raw key or an un-interpolated template,
+    // so the rendered copy is pinned here with the parameter applied.
+    expect(
+      apiErrorMessage(
+        {
+          status: 413,
+          message: 'validation.media.oversize',
+          errorKey: 'validation.media.oversize',
+          parameters: { max: 25 },
+        },
+        t,
+      ),
+    ).toBe('File exceeds the maximum upload size of 25 MB.');
+    // No parameters on the wire → the raw i18next `{{max}}` placeholder
+    // stays visible, which is still better than the key itself.
+    expect(
+      apiErrorMessage({ status: 413, message: 'validation.media.oversize' }, t),
+    ).toBe('File exceeds the maximum upload size of {{max}} MB.');
+    // The SSE relay path: an `SseError` built from the same wire body must
+    // carry `parameters` too (relayed by `buildSource`), so a rejection
+    // reaching the mapper through an SSE stream renders the same
+    // interpolated copy instead of the raw `{{max}}` placeholder.
+    const sseOversize: SseError = {
+      status: 413,
+      key: 'validation.media.oversize',
+      message: 'validation.media.oversize',
+      parameters: { max: 25 },
+    };
+    expect(apiErrorMessage(sseOversize, t)).toBe(
+      'File exceeds the maximum upload size of 25 MB.',
+    );
   });
 
   it('passes through human-readable server messages', () => {
@@ -430,6 +471,23 @@ guardrailI18n.init({
 const guardrailT = guardrailI18n.getFixedT('en');
 
 describe('apiErrorMessage wire shapes (A/B guardrail)', () => {
+  it('a wire parameter named defaultValue cannot override the empty-guard', () => {
+    // The mapper always translates-or-empty: `defaultValue: ''` must win over
+    // any wire parameter of the same name, or a missing key would surface the
+    // attacker-controlled parameter text instead of the status/candidate copy.
+    // Spread order in the mapper puts the literal last (round-6 suggestion 5).
+    expect(
+      apiErrorMessage(
+        {
+          status: 400,
+          errorKey: 'not.a.real.key',
+          parameters: { defaultValue: 'spoofed copy' },
+        },
+        guardrailT,
+      ),
+    ).toBe('not.a.real.key');
+  });
+
   it('key-only error body resolves through the key', () => {
     // Dominant server style: `conflict('groups.handleExists')` — the Riddl
     // body carries the i18n key with no `message` field at all.

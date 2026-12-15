@@ -112,6 +112,9 @@
     },
     "sso": {
       "signingIn": "Signing you in…"
+    },
+    "validateEmail": {
+      "invalidToken": "Invalid or expired validation token"
     }
   },
   "previewLink": {
@@ -4174,6 +4177,7 @@
     "title": "Code of conduct"
   },
   "error": {
+    "validation": "Validation failed.",
     "eventAtCapacity": "This event is full.",
     "eventEnded": "This event has ended.",
     "eventTentativeNotAllowed": "This event only accepts yes or no responses.",
@@ -4210,7 +4214,17 @@
     "configExists": "This configuration already exists.",
     "profileRequired": "A profile is required to do this.",
     "forbidden": "You don't have permission to perform this action.",
-    "notFound": "Not found."
+    "notFound": "Not found.",
+    "handleReserved": "Handle is reserved",
+    "invalidCategoryPath": "Invalid category path.",
+    "jamActivityForbidden": "You can only report your own activity for this jam.",
+    "jamParticipantRequired": "You are not a participant in this jam.",
+    "jamModeratorSelfRemoval": "A moderator cannot remove themselves.",
+    "jamModeratorNotRemovable": "A jam moderator cannot be removed from the jam.",
+    "jamExportForbidden": "You cannot export attendees for this jam.",
+    "eventExportForbidden": "You cannot export RSVPs for this event.",
+    "subscriptionRequired": "Subscription needed",
+    "ssoAccessTokenCreationFailed": "Single sign-on failed. Please try again."
   },
   "infos": {
     "emailNotVerified": {
@@ -4359,7 +4373,45 @@
     },
     "required": "This field is required",
     "invalidJson": "Request body must be valid JSON",
-    "bodyRequired": "A JSON body with the current password is required"
+    "bodyRequired": "A JSON body with the current password is required",
+    "fileRequired": "A file is required for this upload",
+    "currentPassword": {
+      "incorrect": "The current password you entered is incorrect"
+    },
+    "reactions": {
+      "invalid": "Post reactions must be a list of emojis",
+      "emojiTooLong": "Post reactions must each be at most 32 characters",
+      "tooMany": "Post reactions must contain at most 64 emojis"
+    },
+    "media": {
+      "content": "This media file violates the upload rules.",
+      "unsupportedImage": "This file isn't a supported image.",
+      "voiceNoteLimit": "Audio exceeds the 90s voice-note limit.",
+      "oversize": "File exceeds the maximum upload size of {{max}} MB.",
+      "invalidId": "Invalid media id"
+    },
+    "stream": {
+      "rtmpUrl": "Invalid RTMP URL"
+    },
+    "occurrence": {
+      "invalid": "Invalid occurrence"
+    },
+    "vod": {
+      "url": "url must be a storage url served by this server"
+    },
+    "inviteLink": {
+      "maxUsesOrExpiresAtRequired": "maxUses or expiresAt is required",
+      "maxUsesBelowRedemptions": "Number of uses cannot be lower than the number of accounts that already joined"
+    },
+    "autoFollow": {
+      "unknownHandles": "Unknown auto-follow handles."
+    },
+    "adminConfig": {
+      "forbiddenHandles": "Forbidden usernames must be 1–16 letters, numbers, underscores, or hyphens",
+      "forbiddenHandlesList": "Forbidden usernames must be a list of strings",
+      "profileFieldKeys": "Profile field keys must be non-empty",
+      "autoFollowHandles": "Auto-follow handles must be a list of strings"
+    }
   },
   "oauth": {
     "consent": {

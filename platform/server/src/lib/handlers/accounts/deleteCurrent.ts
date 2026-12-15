@@ -44,7 +44,9 @@ const readDeletePassword = async (event: RequestEvent): Promise<string> => {
   if (!parsed.success) {
     // One field today; join all issues so the message stays complete if the
     // schema grows.
-    throw badRequest(parsed.error.issues.map((i) => i.message).join(', '));
+    throw badRequest(parsed.error.issues.map((i) => i.message).join(', '), {
+      errorKey: 'error.validation',
+    });
   }
   return parsed.data.password;
 };

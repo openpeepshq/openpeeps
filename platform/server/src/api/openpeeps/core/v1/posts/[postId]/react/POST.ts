@@ -51,7 +51,9 @@ export const apiEndpoint = endpoint({ Input, Param, Output, Error }).handle(
     if (
       isBlockedPair(profile, mergedPost.creatorId ?? mergedPost.profile?.id)
     ) {
-      throw forbidden('error.cannotInteractBlocked');
+      throw forbidden('error.cannotInteractBlocked', {
+        errorKey: 'error.cannotInteractBlocked',
+      });
     }
 
     await ensurePostCapabilities(event, mergedPost, ['core-posts-react']);
@@ -61,7 +63,9 @@ export const apiEndpoint = endpoint({ Input, Param, Output, Error }).handle(
     // stays retractable (handled by the DELETE endpoint).
     const allowedReactions = resolveAllowedReactions(await communityConfig());
     if (!allowedReactions.includes(reactionData.reaction)) {
-      throw badRequest('error.reactionNotAllowed');
+      throw badRequest('error.reactionNotAllowed', {
+        errorKey: 'error.reactionNotAllowed',
+      });
     }
 
     // Leavers stay in the audience of older messages; only the audience of

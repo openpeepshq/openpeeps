@@ -32,6 +32,7 @@ export const apiEndpoint = endpoint({ Param, Output, Error }).handle(
     ) {
       throw forbidden(
         'You do not have permission to delete this push subscription',
+        { errorKey: 'error.forbidden' },
       );
     }
 

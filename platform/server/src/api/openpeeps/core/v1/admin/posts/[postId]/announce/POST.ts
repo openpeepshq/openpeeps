@@ -30,7 +30,9 @@ export const apiEndpoint = endpoint({ Param, Output, Error }).handle(
     // this, a moderator could leak a private DM or group post to the whole
     // community through their notifications.
     if (!isCommunityWideVisibility(post.visibility)) {
-      throw forbidden('Only public and local posts can be announced');
+      throw forbidden('Only public and local posts can be announced', {
+        errorKey: 'error.postCreateForbidden',
+      });
     }
 
     await hub.emit('postAnnounced', post);

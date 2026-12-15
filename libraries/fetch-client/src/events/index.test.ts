@@ -107,6 +107,29 @@ describe('buildSource onError relay', () => {
     });
   });
 
+  it('relays the body `parameters` so parameterized keys stay interpolatable', async () => {
+    const onError = vi.fn();
+    await createSource()({ handler: vi.fn(), start: true, onError });
+    // The wire error body carries `parameters` (e.g. the 413 oversize
+    // rejection's `{ max }`); dropping it would render the raw
+    // `{{max}}` placeholder through the apiErrorMessage mapper.
+    lastXhr().deliverResponse(
+      413,
+      JSON.stringify({
+        status: 413,
+        errorKey: 'validation.media.oversize',
+        message: 'validation.media.oversize',
+        parameters: { max: 25 },
+      }),
+    );
+    expect(onError).toHaveBeenCalledWith({
+      status: 413,
+      key: 'validation.media.oversize',
+      message: 'validation.media.oversize',
+      parameters: { max: 25 },
+    });
+  });
+
   it('sets `message` (no key) for a non-JSON body', async () => {
     const onError = vi.fn();
     await createSource()({ handler: vi.fn(), start: true, onError });

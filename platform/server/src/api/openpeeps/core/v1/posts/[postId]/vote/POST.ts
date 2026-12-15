@@ -40,6 +40,7 @@ export const apiEndpoint = endpoint({ Input, Param, Output, Error }).handle(
     if (mergedPost.type !== 'question') {
       throw unprocessableRequest(
         `Post with id ${mergedPost.id} is not of type 'question'`,
+        { errorKey: 'error.invalidPollVote' },
       );
     }
 

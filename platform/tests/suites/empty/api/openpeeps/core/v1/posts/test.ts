@@ -83,7 +83,7 @@ test.describe('posts API', () => {
     const blank = await createResource(request, ownerToken, ['HR', '   ']);
     expect(blank.status()).toBe(400);
     expect(await blank.json()).toMatchObject({
-      message: 'invalidCategoryPath',
+      message: 'error.invalidCategoryPath',
     });
   });
 
@@ -99,7 +99,7 @@ test.describe('posts API', () => {
     const padded = await createResource(request, ownerToken, [' HR ']);
     expect(padded.status()).toBe(400);
     expect(await padded.json()).toMatchObject({
-      message: 'invalidCategoryPath',
+      message: 'error.invalidCategoryPath',
     });
   });
 
@@ -151,7 +151,7 @@ test.describe('posts API', () => {
     const changedInvalid = await put(['A', ' ']);
     expect(changedInvalid.status()).toBe(400);
     expect(await changedInvalid.json()).toMatchObject({
-      message: 'invalidCategoryPath',
+      message: 'error.invalidCategoryPath',
     });
   });
 });

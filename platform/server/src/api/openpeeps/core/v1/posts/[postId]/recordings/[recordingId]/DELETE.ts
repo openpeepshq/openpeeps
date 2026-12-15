@@ -30,7 +30,9 @@ export const apiEndpoint = endpoint({ Param, Output, Error }).handle(
     }
 
     if (!canAccessJamRecordings(profile, post)) {
-      throw forbidden('error.jamRecordingForbidden');
+      throw forbidden('error.jamRecordingForbidden', {
+        errorKey: 'error.jamRecordingForbidden',
+      });
     }
 
     try {

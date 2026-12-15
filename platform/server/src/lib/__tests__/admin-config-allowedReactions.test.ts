@@ -7,8 +7,20 @@ import { normalizeAllowedReactions } from '../normalizeReactions';
 import { badRequest } from '../errors';
 
 const badRequestKey = (err: unknown) =>
-  (err as { key?: string; message?: string })?.key ??
+  (err as { errorKey?: string })?.errorKey ??
+  (err as { key?: string })?.key ??
   (err as { message?: string })?.message;
+
+// The thrown error now also carries the translation key (issue #2472), so
+// match on the message alone for the copy-pinning assertions below.
+const badRequestWithMessage = (message: string) => {
+  const expected = badRequest(message);
+  return expect.objectContaining({
+    __HTTP_ERROR__: true,
+    status: 400,
+    message: expected.message,
+  });
+};
 
 describe('normalizeAllowedReactions', () => {
   it('trims whitespace around each emoji', () => {
@@ -28,7 +40,9 @@ describe('normalizeAllowedReactions', () => {
       content: { allowedReactions: ['👍', 'x'.repeat(33)] },
     };
     expect(() => normalizeAllowedReactions(config)).toThrow(
-      badRequest('Post reactions must each be at most 32 characters'),
+      badRequestWithMessage(
+        'Post reactions must each be at most 32 characters',
+      ),
     );
   });
 
@@ -39,7 +53,9 @@ describe('normalizeAllowedReactions', () => {
       },
     };
     expect(() => normalizeAllowedReactions(config)).toThrow(
-      badRequest('Post reactions must each be at most 32 characters'),
+      badRequestWithMessage(
+        'Post reactions must each be at most 32 characters',
+      ),
     );
   });
 
@@ -72,7 +88,7 @@ describe('normalizeAllowedReactions', () => {
     const many = Array.from({ length: 65 }, (_, i) => `e${i}`.padEnd(2, 'x'));
     const config = { content: { allowedReactions: many } };
     expect(() => normalizeAllowedReactions(config)).toThrow(
-      badRequest('Post reactions must contain at most 64 emojis'),
+      badRequestWithMessage('Post reactions must contain at most 64 emojis'),
     );
   });
 
@@ -88,14 +104,14 @@ describe('normalizeAllowedReactions', () => {
     // Add duplicates that collapse after dedupe, but keep 65 distinct.
     const config = { content: { allowedReactions: [...many, many[0]] } };
     expect(() => normalizeAllowedReactions(config)).toThrow(
-      badRequest('Post reactions must contain at most 64 emojis'),
+      badRequestWithMessage('Post reactions must contain at most 64 emojis'),
     );
   });
 
   it('rejects a non-array value', () => {
     const config = { content: { allowedReactions: '👍' } };
     expect(() => normalizeAllowedReactions(config)).toThrow(
-      badRequest('Post reactions must be a list of emojis'),
+      badRequestWithMessage('Post reactions must be a list of emojis'),
     );
   });
 
@@ -104,7 +120,7 @@ describe('normalizeAllowedReactions', () => {
       content: { allowedReactions: ['👍', 42] as unknown as string[] },
     };
     expect(() => normalizeAllowedReactions(config)).toThrow(
-      badRequest('Post reactions must be a list of emojis'),
+      badRequestWithMessage('Post reactions must be a list of emojis'),
     );
   });
 
@@ -134,7 +150,11 @@ describe('normalizeAllowedReactions', () => {
     } catch (err) {
       expect(err).toHaveProperty('__HTTP_ERROR__', true);
       expect(err).toHaveProperty('status', 400);
-      expect(badRequestKey(err)).toBe(
+      // The wire contract carries the translation key (issue #2472); the
+      // English literal stays only as the message fallback for old clients.
+      expect(badRequestKey(err)).toBe('validation.reactions.invalid');
+      expect(err).toHaveProperty(
+        'message',
         'Post reactions must be a list of emojis',
       );
     }

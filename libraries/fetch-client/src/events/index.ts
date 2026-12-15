@@ -95,20 +95,23 @@ const buildSource = async <
       }
       let key: string | undefined;
       let message: string | undefined;
+      let parameters: Record<string, unknown> | undefined;
       if (typeof event.data === 'string' && event.data.length > 0) {
         try {
           const body = JSON.parse(event.data) as {
             errorKey?: string;
             key?: string;
             message?: string;
+            parameters?: Record<string, unknown>;
           };
           key = body.errorKey ?? body.key;
           message = body.message;
+          parameters = body.parameters;
         } catch {
           message = event.data;
         }
       }
-      onError({ status: event.responseCode, key, message });
+      onError({ status: event.responseCode, key, message, parameters });
     },
   );
   if (start) {

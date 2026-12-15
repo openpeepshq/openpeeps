@@ -58,7 +58,9 @@ export const apiEndpoint = endpoint({ Param, Input, Output, Error }).handle(
     }
 
     if (isBlockedPair(profile, post.creatorId ?? post.profile?.id)) {
-      throw forbidden('error.cannotInteractBlocked');
+      throw forbidden('error.cannotInteractBlocked', {
+        errorKey: 'error.cannotInteractBlocked',
+      });
     }
 
     await ensurePostCapabilities(event, post, ['core-posts-reply']);
@@ -102,7 +104,9 @@ export const apiEndpoint = endpoint({ Param, Input, Output, Error }).handle(
       postData.type === 'resource' &&
       !validResourceCategoryPath(postData.categoryPath)
     ) {
-      throw badRequest('invalidCategoryPath');
+      throw badRequest('invalidCategoryPath', {
+        errorKey: 'error.invalidCategoryPath',
+      });
     }
     const object: PostData = postDataSchema.parse({
       ...input,

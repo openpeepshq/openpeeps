@@ -73,7 +73,9 @@ export const followProfileHandler = async (
   }
 
   if (isBlockedPair(profile, profileToFollow.id)) {
-    throw forbidden('error.cannotInteractBlocked');
+    throw forbidden('error.cannotInteractBlocked', {
+      errorKey: 'error.cannotInteractBlocked',
+    });
   }
 
   const { success, missingCapabilities } = await canFollowProfile(
@@ -82,6 +84,9 @@ export const followProfileHandler = async (
     event.context.authData,
   );
   if (!success) {
+    // Raw listing, not `error.forbidden`: the capability names are the useful
+    // content here and every `auth.ts` `ensure*` sibling sends the same raw
+    // list, so keys would only hide it behind generic copy.
     throw forbidden(`Missing capabilities: ${missingCapabilities.join(', ')}`);
   }
 

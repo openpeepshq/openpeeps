@@ -69,6 +69,25 @@ describe('admin config PATCH — autoFollow validation', () => {
     expect(updateConfigValues).not.toHaveBeenCalled();
   });
 
+  it('splits the additionalForbiddenHandles conditions onto their own keys', async () => {
+    // The list-type failure and the charset failure are distinct conditions:
+    // a JSON-type error must not render as a charset complaint (round-4
+    // suggestion 4).
+    await expect(
+      call({ settings: { additionalForbiddenHandles: 'news' } }),
+    ).rejects.toMatchObject({
+      status: 400,
+      errorKey: 'validation.adminConfig.forbiddenHandlesList',
+    });
+    await expect(
+      call({ settings: { additionalForbiddenHandles: ['@@bad!'] } }),
+    ).rejects.toMatchObject({
+      status: 400,
+      errorKey: 'validation.adminConfig.forbiddenHandles',
+    });
+    expect(updateConfigValues).not.toHaveBeenCalled();
+  });
+
   it('accepts a save whose handles all resolve to local profiles', async () => {
     vi.mocked(getLocalProfileByHandle).mockResolvedValue(localProfile);
 

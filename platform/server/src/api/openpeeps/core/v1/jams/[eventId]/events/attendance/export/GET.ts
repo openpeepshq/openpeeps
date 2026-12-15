@@ -24,7 +24,9 @@ export const apiEndpoint = endpoint({ Param, Error }).handle(
     }
 
     if (!canViewJamAttendees(profile, jamEvent)) {
-      throw forbidden('You cannot export attendees for this jam');
+      throw forbidden('You cannot export attendees for this jam', {
+        errorKey: 'error.jamExportForbidden',
+      });
     }
 
     const csv = await exportJamAttendanceCsv(input.eventId);

@@ -28,7 +28,9 @@ export const apiEndpoint = endpoint({ Param, Output, Error }).handle(
     const profile = await ensureLocalProfile(event);
 
     if (!canAccessJamRecordings(profile, post)) {
-      throw forbidden('error.jamRecordingForbidden');
+      throw forbidden('error.jamRecordingForbidden', {
+        errorKey: 'error.jamRecordingForbidden',
+      });
     }
 
     const recordings = await listPostRecordings(post.id);

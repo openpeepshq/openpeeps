@@ -5,6 +5,7 @@ import {
 } from '@openpeepshq/common/types';
 import type { RequestEvent } from '@riddl/core';
 import { forbidden, rethrowIfOpenpeepsError } from '#lib/errors';
+import { ZOD_MESSAGE_CODES } from '@openpeepshq/common';
 import { checkPassword, updateAccount } from '@openpeepshq/core/accounts';
 
 export const updateCurrentAccountPasswordHandler = async (
@@ -20,7 +21,12 @@ export const updateCurrentAccountPasswordHandler = async (
       (await checkPassword(account, updateCurrentAccountRequest.oldPassword))
     )
   ) {
-    throw forbidden('Invalid credentials');
+    // Not the login-credentials key: inside the change-password flow there is
+    // no email field, so the login copy would read as a login failure. This
+    // code says which field to fix.
+    throw forbidden(ZOD_MESSAGE_CODES.currentPasswordIncorrect, {
+      errorKey: ZOD_MESSAGE_CODES.currentPasswordIncorrect,
+    });
   }
 
   await updateAccount({

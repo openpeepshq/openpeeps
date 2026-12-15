@@ -2,6 +2,7 @@ import { endpoint, z } from '#lib/endpoint';
 import type { RequestEvent } from '@riddl/core';
 import { forbidden, badRequest } from '#lib/errors';
 import { ensureRoleCapabilities } from '#lib/auth';
+import { ZOD_MESSAGE_CODES } from '@openpeepshq/common';
 import { restoreBackups } from '@openpeepshq/core/backups';
 import { successResponseSchema } from '@openpeepshq/common/types';
 import { tmpdir } from 'node:os';
@@ -23,7 +24,9 @@ export const apiEndpoint = endpoint({ Input, Error, Output }).handle(
     await ensureRoleCapabilities(event, ['core-backups-restore']);
 
     if (!event.request.body) {
-      throw badRequest('No file stream detected in the request body.');
+      throw badRequest(ZOD_MESSAGE_CODES.fileRequired, {
+        errorKey: ZOD_MESSAGE_CODES.fileRequired,
+      });
     }
 
     const restoreFileName = 'allpeep-restore-' + uuidv7();

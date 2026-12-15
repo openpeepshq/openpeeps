@@ -35,6 +35,7 @@ export const apiEndpoint = endpoint({ Input, Output, Error }).handle(
     if (instanceScoped && !canUseInstanceScopedSlug(profile.roles)) {
       throw forbidden(
         'Instance-scoped slugs require the instance-slug permission',
+        { errorKey: 'error.forbidden' },
       );
     }
     const isTaken = (slug: string) =>

@@ -33,14 +33,18 @@ export const apiEndpoint = endpoint({ Param, Query, Error }).handle(
     }
 
     if (!canManageEventRsvps(profile, post)) {
-      throw forbidden('You cannot export RSVPs for this event');
+      throw forbidden('You cannot export RSVPs for this event', {
+        errorKey: 'error.eventExportForbidden',
+      });
     }
 
     const occurrenceId = input.occurrence
       ? parseOccurrenceQuery(input.occurrence)
       : undefined;
     if (input.occurrence && !occurrenceId) {
-      throw unprocessableRequest('Invalid occurrence');
+      throw unprocessableRequest('Invalid occurrence', {
+        errorKey: 'validation.occurrence.invalid',
+      });
     }
 
     const csv = await exportEventRsvpsCsv(post, { occurrenceId });

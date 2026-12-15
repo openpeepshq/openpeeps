@@ -61,6 +61,25 @@ const errorStatus = (err: unknown): number | undefined => {
   return typeof status === 'number' ? status : undefined;
 };
 
+/**
+ * Template values for the server key's copy (`Record<string, unknown>` on
+ * the wire, e.g. `{ max: 25 }` for the 413 oversize key); a plain object
+ * only — anything else is treated as absent.
+ */
+const apiErrorParameters = (
+  err: unknown,
+): Record<string, unknown> | undefined => {
+  if (typeof err !== 'object' || err === null) return undefined;
+  const parameters = (err as { parameters?: unknown }).parameters;
+  if (
+    typeof parameters !== 'object' ||
+    parameters === null ||
+    Array.isArray(parameters)
+  )
+    return undefined;
+  return parameters as Record<string, unknown>;
+};
+
 const statusMessage = (status: number, t: TFunction): string | undefined => {
   if (status === 401) {
     return t('common.errors.unauthorized', {
@@ -120,6 +139,9 @@ export const apiErrorMessage = (
 ): string => {
   const candidate = apiErrorKey(err);
   const status = errorStatus(err);
+  // Template values the server attached to the key (`{ max: 25 }` for the
+  // 413 oversize key); forwarded into every `t()` interpolation call.
+  const parameters = apiErrorParameters(err);
 
   if (candidate.length > 0) {
     if (NETWORK_ERROR_MESSAGES.has(candidate)) {
@@ -128,8 +150,16 @@ export const apiErrorMessage = (
       });
     }
     // i18next resolves a missing key to its `defaultValue` (here `''`), so a
-    // non-empty result is a reliable translate-if-exists test.
-    const translated = t(candidate, { defaultValue: '' });
+    // non-empty result is a reliable translate-if-exists test. The wire's
+    // `parameters` (template values for this key, e.g. `{ max }` for the 413
+    // oversize rejection) must ride into `t()` so the rendered copy is
+    // interpolated; dropping the second argument was review finding
+    // round-2 (test). The spread precedes the literal `defaultValue: ''` so a
+    // wire parameter named `defaultValue` cannot override the guard.
+    const translated = t(candidate, {
+      ...(parameters ?? {}),
+      defaultValue: '',
+    });
     if (typeof translated === 'string' && translated.length > 0) {
       return translated;
     }
