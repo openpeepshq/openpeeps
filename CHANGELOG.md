@@ -11,6 +11,7 @@ Changelog for OpenPeeps
 
 ### Bug Fixes
 
+- **server**: surface the draft repost guard as 422 error.postNotPublished
 - **deps**: override css-what to 8.1.0 to clear 3 moderate advisories
 - **react**: sort translation key branches alphabetically in the admin i18n screen
 - **core**: isolate failing schema migrations, report unapplied ones
