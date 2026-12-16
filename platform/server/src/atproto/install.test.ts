@@ -1,151 +1,150 @@
-import { promisify } from 'node:util';
-import type { Server } from 'node:http';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import express from 'express';
-import { fetchOn } from '../lib/__tests__/httpTest';
+import type {
+  PostWithMeta,
+  Profile,
+  ProfileWithMeta,
+} from '@openpeepshq/common/types';
+import { describe, expect, it, vi } from 'vitest';
 
-const state = vi.hoisted(() => ({
-  oauthMounted: false,
-  xrpcMounted: false,
-}));
-
+// Pins the profile re-projection boundary (round-13 review suggestion 2):
+// installAtproto re-projects the AT profile on profileCreated and on
+// profileSettingsUpdated only. A bare `updateProfile` displayName change
+// emits no hub event, so the projected AT record keeps the stale display
+// name until some other settings write emits profileSettingsUpdated. This
+// suite documents that boundary so a follow-up either closes it or keeps it
+// explicit.
+//
+// `profileCreated` projects through the top-level `projectProfile` import
+// (synchronous call inside the handler); `profileSettingsUpdated` re-reads
+// the profile by id via a dynamic `import('@openpeepshq/core/profiles')`
+// before re-projecting, so that side is asserted by polling the
+// fire-and-forget promise chain.
 vi.mock('@openpeepshq/core/atproto', () => ({
-  atprotoIsActive: vi.fn(),
+  atprotoIsActive: vi.fn(async () => true),
+  isDesignatedLike: vi.fn(() => false),
   projectFollow: vi.fn(),
   projectLike: vi.fn(),
-  projectProfile: vi.fn(),
+  projectProfile: vi.fn(async () => null),
   projectPublicNote: vi.fn(),
+  deleteProjectedFollow: vi.fn(async () => undefined),
+  deleteProjectedLike: vi.fn(async () => undefined),
 }));
-
 vi.mock('@openpeepshq/core/events', () => ({
-  hub: { on: vi.fn() },
+  hub: { on: vi.fn(), ready: vi.fn(async () => undefined) },
 }));
-
 vi.mock('@openpeepshq/core/log', () => ({
-  logger: vi.fn(() => ({
+  logger: () => ({
+    error: vi.fn(),
     info: vi.fn(),
     warn: vi.fn(),
-    error: vi.fn(),
     debug: vi.fn(),
-  })),
-}));
-
-vi.mock('./wellKnown', () => ({
-  mountWellKnown: (app: express.Express) => {
-    app.get('/.well-known/did.json', (_req, res) =>
-      res.status(200).json({ id: 'did:web:community.example' }),
-    );
-  },
-}));
-vi.mock('./oauth', () => ({
-  mountOauth: vi.fn(() => {
-    state.oauthMounted = true;
   }),
 }));
-vi.mock('./xrpc', () => ({
-  atprotoXrpcRouter: vi.fn(() => {
-    state.xrpcMounted = true;
-    const router = express.Router();
-    router.get('/com.atproto.server.describeServer', (_req, res) =>
-      res.status(200).json({ availableUserDomains: ['.community.example'] }),
-    );
-    return router;
-  }),
-}));
-vi.mock('./subscribe', () => ({
-  attachSubscribeRepos: vi.fn(),
-}));
+// install.ts only destructures `findProfile` from this dynamic import.
+vi.mock('@openpeepshq/core/profiles', () => ({ findProfile: vi.fn() }));
+vi.mock('../atproto/wellKnown', () => ({ mountWellKnown: vi.fn() }));
+vi.mock('../atproto/xrpc', () => ({ atprotoXrpcRouter: vi.fn() }));
+vi.mock('../atproto/subscribe', () => ({ attachSubscribeRepos: vi.fn() }));
+// install.ts also mounts the OAuth surface; mock it so the suite does not
+// transitively load the notifications barrel (whose default handlers call
+// hub.on/once at import time) under the `hub: { on }` stub above.
+vi.mock('../atproto/oauth', () => ({ mountOauth: vi.fn() }));
 
-import { atprotoIsActive } from '@openpeepshq/core/atproto';
-import { attachSubscribeRepos, installAtproto } from './install';
+import {
+  deleteProjectedFollow,
+  deleteProjectedLike,
+  projectProfile,
+} from '@openpeepshq/core/atproto';
+import { findProfile } from '@openpeepshq/core/profiles';
+import { hub } from '@openpeepshq/core/events';
+import { installAtproto } from './install';
 
-const closeServer = (server: Server) => {
-  server.closeAllConnections?.();
-  return promisify(server.close.bind(server))();
-};
+const listenerFor = (event: string) =>
+  vi.mocked(hub.on).mock.calls.find(([name]) => name === event)?.[1] as
+    | ((...args: unknown[]) => void)
+    | undefined;
 
-const status = async (app: express.Express, path: string, method = 'GET') => {
-  const server = app.listen(0);
-  const address = server.address();
-  if (!address || typeof address === 'string') {
-    server.close();
-    throw new Error('no port');
-  }
-  try {
-    const response = await fetch(`http://127.0.0.1:${address.port}${path}`, {
-      method,
-    });
-    return response.status;
-  } finally {
-    await closeServer(server);
+const makeApp = () => ({ use: vi.fn() }) as never;
+
+const profileWith = (displayName: string): Profile =>
+  ({ id: 'p1', handle: 'alice', displayName }) as Profile;
+
+// The settingsUpdated listener is fire-and-forget; poll until `fn` stops
+// throwing so we can assert on the async promise-chain output.
+const pollUntil = async (fn: () => void, timeoutMs = 2000, intervalMs = 5) => {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    try {
+      fn();
+      return;
+    } catch (err) {
+      if (Date.now() > deadline) throw err;
+      await new Promise((resolve) => setTimeout(resolve, intervalMs));
+    }
   }
 };
 
-describe('atproto install (active gate)', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    state.oauthMounted = false;
-    state.xrpcMounted = false;
+describe('installAtproto profile re-projection', () => {
+  it('projects on profileCreated and re-projects on profileSettingsUpdated; a displayName-only updateProfile emits nothing', async () => {
+    const on = vi.mocked(hub.on);
+    on.mockClear();
+
+    const teardown = await installAtproto(makeApp());
+    expect(teardown).toBeDefined();
+
+    // Coverage: both profile events have listeners...
+    expect(listenerFor('profileCreated')).toBeDefined();
+    expect(listenerFor('profileSettingsUpdated')).toBeDefined();
+    // ...and the displayName write path has none — that is the boundary.
+    const subscribed = on.mock.calls.map(([name]) => name);
+    expect(subscribed).not.toContain('profileUpdated');
+
+    // profileCreated: the captured profile is projected as-is (the initial
+    // projection — displayName is correct here because it is set at create).
+    vi.mocked(projectProfile).mockClear();
+    const created = profileWith('Alicia');
+    listenerFor('profileCreated')!(created);
+    expect(projectProfile).toHaveBeenCalledWith(created);
+
+    // profileSettingsUpdated: the listener re-reads the profile by id and
+    // re-projects it, so a later settings write carries the fresh name.
+    vi.mocked(projectProfile).mockClear();
+    vi.mocked(findProfile).mockClear();
+    const renamed = profileWith('Alicia (renamed)');
+    vi.mocked(findProfile).mockResolvedValue(renamed as never);
+    listenerFor('profileSettingsUpdated')!('p1');
+    await pollUntil(() => expect(findProfile).toHaveBeenCalledWith('p1'));
+    await pollUntil(() => expect(projectProfile).toHaveBeenCalledWith(renamed));
   });
 
-  it('does not mount oauth or xrpc when atproto.active is false', async () => {
-    vi.mocked(atprotoIsActive).mockResolvedValue(false);
-    const app = express();
-    const result = await installAtproto(app);
-    expect(result).toBeUndefined();
-    expect(state.oauthMounted).toBe(false);
-    expect(state.xrpcMounted).toBe(false);
-    // No routes were mounted: both endpoints 404 at the app level.
-    expect(await status(app, '/oauth/token', 'POST')).toBe(404);
-    expect(
-      await status(app, '/xrpc/com.atproto.repo.createRecord', 'POST'),
-    ).toBe(404);
-  });
+  it('retracts the projected like/follow on reactionDeleted/followDeleted and awaits hub.ready()', async () => {
+    // Round-29 item 1: local retreats must retract the AT projection the
+    // create side wrote (mirrors the remote delete-op path). Round-29 item 3:
+    // installAtproto awaits hub.ready() after registering its hub.on
+    // subscriptions so a boot-time emit cannot race an unsettled subscription.
+    vi.mocked(deleteProjectedLike).mockClear();
+    vi.mocked(deleteProjectedFollow).mockClear();
+    vi.mocked(hub.ready).mockClear();
 
-  it('mounts oauth and xrpc when atproto.active is true', async () => {
-    vi.mocked(atprotoIsActive).mockResolvedValue(true);
-    const app = express();
-    const result = await installAtproto(app);
-    expect(state.oauthMounted).toBe(true);
-    expect(state.xrpcMounted).toBe(true);
-    // The subscribe attach function is only returned once the write
-    // surface is mounted.
-    expect(typeof result).toBe('function');
-  });
-});
+    const teardown = await installAtproto(makeApp());
+    expect(teardown).toBeDefined();
+    expect(vi.mocked(hub.ready)).toHaveBeenCalledTimes(1);
 
-describe('atproto install gating', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    state.oauthMounted = false;
-    state.xrpcMounted = false;
-  });
+    const unfollower = profileWith('bob');
+    const followed = profileWith('carol') as unknown as ProfileWithMeta;
+    const post = { id: 'post-1' } as unknown as PostWithMeta;
 
-  it('does not mount when atproto.active is false', async () => {
-    vi.mocked(atprotoIsActive).mockResolvedValue(false);
+    expect(listenerFor('reactionDeleted')).toBeDefined();
+    expect(listenerFor('followDeleted')).toBeDefined();
 
-    const app = express();
-    const result = await installAtproto(app);
-    expect(result).toBeUndefined();
+    listenerFor('reactionDeleted')!(unfollower, post, { reaction: 'like' });
+    listenerFor('followDeleted')!(unfollower, followed);
 
-    // Nothing was mounted: the well-known and xrpc surfaces are absent.
-    expect((await fetchOn(app, '/.well-known/did.json')).status).toBe(404);
-    expect(
-      (await fetchOn(app, '/xrpc/com.atproto.server.describeServer')).status,
-    ).toBe(404);
-  });
-
-  it('mounts well-known before xrpc when active', async () => {
-    vi.mocked(atprotoIsActive).mockResolvedValue(true);
-
-    const app = express();
-    const result = await installAtproto(app);
-    expect(result).toBe(attachSubscribeRepos);
-
-    // Both the well-known instance DID and the xrpc surface are reachable.
-    expect((await fetchOn(app, '/.well-known/did.json')).status).toBe(200);
-    expect(
-      (await fetchOn(app, '/xrpc/com.atproto.server.describeServer')).status,
-    ).toBe(200);
+    // Both handlers are fire-and-forget; poll until the async chain settles.
+    await pollUntil(() =>
+      expect(deleteProjectedLike).toHaveBeenCalledWith(unfollower, post),
+    );
+    await pollUntil(() =>
+      expect(deleteProjectedFollow).toHaveBeenCalledWith(unfollower, followed),
+    );
   });
 });

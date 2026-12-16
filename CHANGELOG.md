@@ -5,9 +5,10 @@ Changelog for OpenPeeps
 
 ### Features
 
+- **atproto**: ingest, sync, and AppView-lite
 - **groups**: allow group handles to be changed when editing a group
-- **react**: add key search filter to i18n customization screen
 - **notifications**: notify the reporter when their report is resolved
+- **react**: add key search filter to i18n customization screen
 
 ### Bug Fixes
 

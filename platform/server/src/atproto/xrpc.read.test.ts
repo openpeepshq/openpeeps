@@ -31,6 +31,7 @@ vi.mock('@openpeepshq/core/atproto', () => ({
   getRelationships: vi.fn(),
   createAtprotoTokens: vi.fn(),
   verifyAtprotoRefresh: vi.fn(),
+  getRepoCarStream: vi.fn(),
   ATPROTO_ACCESS_SCOPE: 'com.atproto.access',
 }));
 
@@ -196,7 +197,9 @@ describe('atproto xrpc read surface', () => {
     }
 
     // getRepoStatus never 404s: an unknown DID reports takendown.
-    vi.mocked(getLatestCommit).mockResolvedValueOnce(null as unknown);
+    vi.mocked(getLatestCommit).mockResolvedValueOnce(
+      null as Awaited<ReturnType<typeof getLatestCommit>>,
+    );
     const status = await fetchOn(
       app,
       `/xrpc/com.atproto.sync.getRepoStatus?did=${ALICE_DID.replace(
@@ -307,8 +310,8 @@ describe('atproto xrpc read surface', () => {
   });
 
   it('sync.getRepo returns 404 for unknown repo', async () => {
-    const { getRepoCar } = await import('@openpeepshq/core/atproto');
-    vi.mocked(getRepoCar).mockResolvedValue(null);
+    const { getRepoCarStream } = await import('@openpeepshq/core/atproto');
+    vi.mocked(getRepoCarStream).mockResolvedValue(null);
     const app = await mount();
     const res = await fetchOn(
       app,
@@ -317,6 +320,23 @@ describe('atproto xrpc read surface', () => {
     expect(res.status).toBe(404);
     expect(res.json().error).toBe('NotFound');
     expect(res.json().message).toBe('Unknown repo');
+  });
+
+  it('sync.getRepo passes the since cursor to the incremental CAR builder', async () => {
+    const { getRepoCarStream } = await import('@openpeepshq/core/atproto');
+    vi.mocked(getRepoCarStream).mockResolvedValue({
+      rev: '3rev',
+      commitCid: 'bafyhead1',
+      car: new Uint8Array([0x0a, 0x01, 0x00, 0xde, 0xad, 0xbe, 0xef]),
+    } as Awaited<ReturnType<typeof getRepoCarStream>>);
+    const app = await mount();
+    const res = await fetchOn(
+      app,
+      `/xrpc/com.atproto.sync.getRepo?did=${ALICE_DID}&since=2rev`,
+    );
+    expect(res.status).toBe(200);
+    expect(res.contentType).toContain('application/vnd.ipld.car');
+    expect(getRepoCarStream).toHaveBeenCalledWith(ALICE_DID, '2rev');
   });
 
   it('sync.getBlob returns 400 for missing cid', async () => {

@@ -62,12 +62,13 @@ import {
   atprotoHandleDnsWorker,
   atprotoIngestQueue,
   atprotoIngestWorker,
+  atprotoProjectWorker,
   backfillLocalAtprotoIdentities,
   enqueueLocalHandleTxtSync,
   startAllowlistedIngest,
 } from '@openpeepshq/core/atproto';
 
-const startWorkers = () => {
+export const startWorkers = () => {
   console.log('Starting email worker ...');
   sendEmailWorker();
   console.log('Starting once worker ...');
@@ -102,6 +103,8 @@ const startWorkers = () => {
   atprotoIngestWorker();
   console.log('Starting AT Protocol handle DNS worker ...');
   atprotoHandleDnsWorker();
+  console.log('Starting AT Protocol projection worker ...');
+  atprotoProjectWorker();
   void startAllowlistedIngest().catch((error: unknown) => {
     console.error('AT Protocol allowlisted ingest failed', error);
   });
