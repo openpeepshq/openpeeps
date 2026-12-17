@@ -55,10 +55,11 @@ export const defaultConfig: CoreConfig = {
   network: {
     port: readEnvInteger('NETWORK_PORT', 5173),
   },
+  // Relative defaults resolve from `platform/server`, where dev and start run.
   plugins: {
-    path: path.resolve(process.env.PLUGINS_PATH || '../plugins'),
+    path: path.resolve(process.env.PLUGINS_PATH || '../../plugins'),
     rootPackageJsonPath: path.resolve(
-      process.env.ROOT_PACKAGE_JSON_PATH || '../package.json',
+      process.env.ROOT_PACKAGE_JSON_PATH || '../../package.json',
     ),
   },
   secrets: {

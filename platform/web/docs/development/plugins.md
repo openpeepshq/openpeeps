@@ -19,14 +19,14 @@ OpenPeeps ships with a lightweight plugin loader that runs at boot time.
 
 ### Where it lives
 
-| File                                        | Role                                                                                                                                                   |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `platform/core/src/plugins/index.ts`        | Plugin loader (`initializePlugins`, `getPlugins`, `getPluginModule`, `getPluginManifests`)                                                             |
-| `platform/core/src/plugins/helpers.ts`      | `enumeratePluginInfos` (filesystem scan), `enumerateReferencedPluginInfos` (root `package.json` refs), `sortByDependencies`                            |
-| `platform/common/src/types/plugins.ts`      | `Plugin`, `PluginManifest`, `PluginInfo`, `PluginConfigResponse`                                                                                       |
-| `platform/common/src/types/config.ts`       | Config schema for `plugins.path` and `plugins.rootPackageJsonPath`                                                                                     |
-| `platform/core/src/config/defaults/core.ts` | Defaults for `plugins.path` (`PLUGINS_PATH` env or `../plugins`) and `plugins.rootPackageJsonPath` (`ROOT_PACKAGE_JSON_PATH` env or `../package.json`) |
-| `platform/server/src/lib/plugins.ts`        | `buildPluginRouters`, `pluginAssetsMiddleware` (route mounting + static asset serving)                                                                 |
+| File                                        | Role                                                                                                                                                         |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `platform/core/src/plugins/index.ts`        | Plugin loader (`initializePlugins`, `getPlugins`, `getPluginModule`, `getPluginManifests`)                                                                   |
+| `platform/core/src/plugins/helpers.ts`      | `enumeratePluginInfos` (filesystem scan), `enumerateReferencedPluginInfos` (root `package.json` refs), `sortByDependencies`                                  |
+| `platform/common/src/types/plugins.ts`      | `Plugin`, `PluginManifest`, `PluginInfo`, `PluginConfigResponse`                                                                                             |
+| `platform/common/src/types/config.ts`       | Config schema for `plugins.path` and `plugins.rootPackageJsonPath`                                                                                           |
+| `platform/core/src/config/defaults/core.ts` | Defaults for `plugins.path` (`PLUGINS_PATH` env or `../../plugins`) and `plugins.rootPackageJsonPath` (`ROOT_PACKAGE_JSON_PATH` env or `../../package.json`) |
+| `platform/server/src/lib/plugins.ts`        | `buildPluginRouters`, `pluginAssetsMiddleware` (route mounting + static asset serving)                                                                       |
 
 ### Plugin Contract
 
@@ -47,9 +47,9 @@ A plugin is a folder with a `package.json` and a backend entry point `src/index.
 
 ### Backend Loading
 
-1. **Scan:** `initializePlugins()` reads `config.plugins.path` (default `path.join(base, '../plugins')`) and enumerates subdirectories matching `package.json`.
+1. **Scan:** `initializePlugins()` reads `config.plugins.path` (default `../../plugins`, resolved from `platform/server`, i.e. the repo root's `plugins/`) and enumerates subdirectories matching `package.json`.
 2. **Enable:** A scanned plugin is skipped unless its `package.json` contains `{ "openpeeps": { "enabled": true } }`. Omitting the field also enables the plugin; set `"enabled": false` to disable it without removing the folder.
-3. **Referenced plugins:** Plugins outside `plugins/<namespace>/<name>/` are not scanned. `enumerateReferencedPluginInfos()` reads `config.plugins.rootPackageJsonPath` (default `path.join(base, '../package.json')`, env `ROOT_PACKAGE_JSON_PATH`) and loads the paths listed in that file's `openpeeps.plugins` array. There is no separate enable flag for these — presence in the array is the only gate.
+3. **Referenced plugins:** Plugins outside `plugins/<namespace>/<name>/` are not scanned. `enumerateReferencedPluginInfos()` reads `config.plugins.rootPackageJsonPath` (default `../../package.json`, i.e. the root `package.json`; env `ROOT_PACKAGE_JSON_PATH`) and loads the paths listed in that file's `openpeeps.plugins` array. There is no separate enable flag for these — presence in the array is the only gate.
 4. **Sort:** All discovered plugins (scanned + referenced) are topologically sorted by `dependencies` declared in `package.json`. Cycles or unresolved dependencies are logged and dropped.
 5. **Load:** Each plugin is dynamically imported via `import(\`${pluginPath}/dist/index.js\`)`.
 6. **Hook:** If the module exports `interceptors()`, handlers are registered on the core event `hub`.
@@ -95,7 +95,7 @@ sequenceDiagram
 
 - Backend loader is production-ready for event interception, config extension, and API route extension.
 - Frontend registry is implemented as a React context (`PluginRegistryProvider`) and loads plugin scripts from `/plugin-assets/<namespace>/<name>/...`.
-- No plugins are enabled by default; the default `../plugins` directory is empty and the root `package.json`'s `openpeeps.plugins` array is empty unless a project opts a plugin in.
+- No plugins are enabled by default; the default `plugins/` directory at the repo root is empty and the root `package.json`'s `openpeeps.plugins` array is empty unless a project opts a plugin in.
 - Scanned plugins (`plugins/<namespace>/<name>/`) support an `{ "openpeeps": { "enabled": false } }` flag to disable without removing the folder; any folder found is otherwise loaded. Referenced plugins (`openpeeps.plugins` in the root `package.json`) have no separate enable flag — listing the path is the enable/disable switch.
 - There is **no sandboxing** — plugins run in the same Node process with full access to `@openpeepshq/core` and the configured Express app.
 
