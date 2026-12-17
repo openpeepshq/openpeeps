@@ -633,6 +633,128 @@ describe('postHelpers', () => {
       expect(countYesRsvps(postWithRsvps, occurrenceB)).toBe(0);
     });
 
+    it('matches RSVP rows stored against pre-fix drifted ids', () => {
+      // A weekly LA series whose Nov 4 slot was re-materialized 15:00Z →
+      // 16:00Z by the wall-clock fix; the RSVP row predates the fix and
+      // keys the drifted id.
+      const event = {
+        type: 'event' as const,
+        start: '2026-10-14T15:00:00.000Z',
+        end: '2026-10-14T16:00:00.000Z',
+        wholeDay: false,
+        timeZone: 'America/Los_Angeles',
+        recurrence: { freq: 'WEEKLY' as const },
+        maxAttendees: 1,
+      } as Event;
+      const post = {
+        ...mockPost,
+        data: event,
+        rsvps: [
+          {
+            profile: { ...mockPublicProfile, id: 'profile1' },
+            response: 'yes' as const,
+            recurrenceId: '2026-11-04T15:00:00.000Z',
+            createdAt: '2023-01-01T00:00:00Z',
+          },
+        ] as PublicRsvp[],
+      };
+      // Capacity must not silently free up for the regenerated slot.
+      expect(countYesRsvps(post, '2026-11-04T16:00:00.000Z')).toBe(1);
+      // Other slots stay untouched.
+      expect(countYesRsvps(post, '2026-11-11T16:00:00.000Z')).toBe(0);
+      expect(
+        getEffectiveRsvp(post, 'profile1', '2026-11-04T16:00:00.000Z')
+          ?.response,
+      ).toBe('yes');
+    });
+
+    it('groups a drifted-id cancellation into its regenerated-slot history', () => {
+      // The guest left via a row keyed pre-fix (drifted id). Grouped under
+      // the raw ids the leave would fall back to the series map, record
+      // nothing, and a later repeat would double the entry.
+      const event = {
+        type: 'event' as const,
+        start: '2026-10-14T15:00:00.000Z',
+        end: '2026-10-14T16:00:00.000Z',
+        wholeDay: false,
+        timeZone: 'America/Los_Angeles',
+        recurrence: { freq: 'WEEKLY' as const },
+      } as Event;
+      const post = {
+        ...mockPost,
+        data: event,
+        rsvps: [
+          {
+            profile: { ...mockPublicProfile, id: 'profile1' },
+            response: 'yes' as const,
+            recurrenceId: '2026-11-04T16:00:00.000Z',
+            createdAt: '2023-01-01T00:00:00Z',
+          },
+          {
+            profile: { ...mockPublicProfile, id: 'profile1' },
+            response: 'no' as const,
+            recurrenceId: '2026-11-04T15:00:00.000Z',
+            createdAt: '2023-01-02T00:00:00Z',
+          },
+          {
+            profile: { ...mockPublicProfile, id: 'profile1' },
+            response: 'no' as const,
+            recurrenceId: '2026-11-04T16:00:00.000Z',
+            createdAt: '2023-01-03T00:00:00Z',
+          },
+        ] as PublicRsvp[],
+      };
+      expect(listRsvpCancellations(post)).toEqual([
+        expect.objectContaining({
+          recurrenceId: '2026-11-04T15:00:00.000Z',
+          canceledAt: '2023-01-02T00:00:00Z',
+          series: false,
+        }),
+      ]);
+    });
+
+    it('returns regenerated instance ids for rows keyed pre-fix', () => {
+      // The series-RSVP overlay writes instance rows keyed by these ids, so
+      // a drifted id leaking through would create rows the expansion no
+      // longer carries.
+      const event = {
+        type: 'event' as const,
+        start: '2026-10-14T15:00:00.000Z',
+        end: '2026-10-14T16:00:00.000Z',
+        wholeDay: false,
+        timeZone: 'America/Los_Angeles',
+        recurrence: { freq: 'WEEKLY' as const },
+      } as Event;
+      const post = {
+        ...mockPost,
+        data: event,
+        rsvps: [
+          {
+            profile: { ...mockPublicProfile, id: 'profile1' },
+            response: 'yes' as const,
+            recurrenceId: '2026-11-04T15:00:00.000Z',
+            createdAt: '2023-01-01T00:00:00Z',
+          },
+          {
+            profile: { ...mockPublicProfile, id: 'profile1' },
+            response: 'yes' as const,
+            recurrenceId: '2026-11-04T16:00:00.000Z',
+            createdAt: '2023-01-02T00:00:00Z',
+          },
+          {
+            profile: { ...mockPublicProfile, id: 'profile1' },
+            response: 'yes' as const,
+            recurrenceId: '2026-11-11T15:00:00.000Z',
+            createdAt: '2023-01-03T00:00:00Z',
+          },
+        ] as PublicRsvp[],
+      };
+      expect(instanceRsvpIdsForProfile(post, 'profile1')).toEqual([
+        '2026-11-04T16:00:00.000Z',
+        '2026-11-11T16:00:00.000Z',
+      ]);
+    });
+
     it('collects distinct instance RSVP ids for a profile', () => {
       const occurrenceA = '2026-09-08T16:00:00.000Z';
       const occurrenceB = '2026-09-15T16:00:00.000Z';
@@ -1206,6 +1328,31 @@ describe('postHelpers', () => {
           series: true,
         }).series,
       ).toBe(true);
+    });
+
+    it('labels a pre-fix drifted notice id with the regenerated slot time', () => {
+      // A notice recorded before the wall-clock fix keys the drifted id
+      // (15:00Z); the label must show the real time of the regenerated slot
+      // (16:00Z after the fall-back) instead of falling back to series
+      // times.
+      const zoneSeries = (rsvps: PublicRsvp[]) =>
+        ({
+          ...mockEventPost,
+          data: {
+            ...mockEventPost.data,
+            type: 'event',
+            start: '2026-10-14T15:00:00.000Z',
+            timeZone: 'America/Los_Angeles',
+            recurrence: { freq: 'WEEKLY' },
+          },
+          rsvps,
+        }) as PublicPost;
+      const labels = rsvpCancelWhenLabels(zoneSeries([]), {
+        occurrenceIds: ['2026-11-04T15:00:00.000Z'],
+        series: false,
+      });
+      expect(labels.series).toBe(false);
+      expect(labels.labels[0]).toContain('08:00');
     });
   });
 

@@ -27,9 +27,9 @@ import {
 import {
   defaultRsvpRecurrenceId,
   effectiveEventTimes,
+  eventRecurrenceId,
   isRecurringEvent,
   listRsvpOccurrences,
-  normalizeRecurrenceId,
   sameRecurrenceId,
 } from './eventRecurrence';
 import { formatEventWhen } from './eventTime';
@@ -223,6 +223,15 @@ export const collectVotes = (
   };
 };
 
+// Records (RSVPs, notices) stored before the wall-clock fix key drifted
+// ids that no expanded slot carries anymore; matching through the
+// wall-clock key of the requested id resolves those rows to the same
+// nominal occurrence (see eventRecurrenceId).
+const rsvpIdForEvent = (
+  event: Event | undefined,
+  recurrenceId: string,
+): string => eventRecurrenceId(event, recurrenceId) ?? recurrenceId;
+
 const latestRsvpPerProfile = (rsvps: PublicRsvp[], recurrenceId?: string) => {
   const scoped = rsvps.filter((rsvp) => {
     if (recurrenceId) {
@@ -253,10 +262,19 @@ const latestRsvpPerProfile = (rsvps: PublicRsvp[], recurrenceId?: string) => {
 export const calculateEffectiveRsvps = (
   post: PublicPost,
   recurrenceId?: string,
-) =>
-  latestRsvpPerProfile(post.rsvps || [], recurrenceId).filter(
-    (rsvp): rsvp is PublicRsvp => !!rsvp,
-  );
+) => {
+  const event = post.data?.type === 'event' ? post.data : undefined;
+  return latestRsvpPerProfile(
+    (post.rsvps ?? []).map((rsvp) => {
+      if (!rsvp.recurrenceId || !event) return rsvp;
+      return {
+        ...rsvp,
+        recurrenceId: rsvpIdForEvent(event, rsvp.recurrenceId),
+      };
+    }),
+    recurrenceId && event ? rsvpIdForEvent(event, recurrenceId) : recurrenceId,
+  ).filter((rsvp): rsvp is PublicRsvp => !!rsvp);
+};
 
 export const getEffectiveRsvp = (
   post: PublicPost,
@@ -343,12 +361,17 @@ export type RsvpCancellation = {
 };
 
 const instanceRsvpKey = (profileId: string, recurrenceId: string) =>
-  `${profileId}|${normalizeRecurrenceId(recurrenceId)}`;
+  `${profileId}|${recurrenceId}`;
 
 /** Attending → no transitions, newest first. Later re-RSVPs do not erase them. */
 export const listRsvpCancellations = (post: PublicPost): RsvpCancellation[] => {
   const event = post.data?.type === 'event' ? post.data : undefined;
   const recurring = event ? isRecurringEvent(event) : false;
+  // Key by the wall-clock id: a pre-fix drifted id and the regenerated id of
+  // the same nominal occurrence (or a lookup bridged from either) must group
+  // as one instance.
+  const keyFor = (profileId: string, recurrenceId: string) =>
+    instanceRsvpKey(profileId, rsvpIdForEvent(event, recurrenceId));
   const seriesResponse = new Map<string, PublicRsvp['response']>();
   const instanceResponse = new Map<string, PublicRsvp['response']>();
   const records: RsvpCancellation[] = [];
@@ -357,7 +380,7 @@ export const listRsvpCancellations = (post: PublicPost): RsvpCancellation[] => {
     const profileId = rsvp.profile.id;
     if (rsvp.response === 'no') {
       if (rsvp.recurrenceId) {
-        const key = instanceRsvpKey(profileId, rsvp.recurrenceId);
+        const key = keyFor(profileId, rsvp.recurrenceId);
         const previous = instanceResponse.has(key)
           ? instanceResponse.get(key)
           : seriesResponse.get(profileId);
@@ -379,10 +402,7 @@ export const listRsvpCancellations = (post: PublicPost): RsvpCancellation[] => {
     }
 
     if (rsvp.recurrenceId) {
-      instanceResponse.set(
-        instanceRsvpKey(profileId, rsvp.recurrenceId),
-        rsvp.response,
-      );
+      instanceResponse.set(keyFor(profileId, rsvp.recurrenceId), rsvp.response);
     } else {
       seriesResponse.set(profileId, rsvp.response);
     }
@@ -409,7 +429,12 @@ export const rsvpCancelWhenLabels = (
   return {
     series: false,
     labels: notice.occurrenceIds.map((id) => {
-      const times = effectiveEventTimes(event, id);
+      // A notice recorded before the wall-clock fix keys the drifted id;
+      // resolve it to the regenerated slot so the label shows the real time.
+      const times = effectiveEventTimes(
+        event,
+        eventRecurrenceId(event, id) ?? id,
+      );
       return format(times.start, times.end);
     }),
   };
@@ -419,10 +444,11 @@ export const instanceRsvpIdsForProfile = (
   post: PublicPost,
   profileId: string,
 ): string[] => {
+  const event = post.data?.type === 'event' ? post.data : undefined;
   const ids = new Set<string>();
   for (const rsvp of post.rsvps ?? []) {
     if (rsvp.profile.id !== profileId || !rsvp.recurrenceId) continue;
-    ids.add(normalizeRecurrenceId(rsvp.recurrenceId));
+    ids.add(rsvpIdForEvent(event, rsvp.recurrenceId));
   }
   return [...ids];
 };
