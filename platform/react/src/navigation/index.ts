@@ -11,3 +11,4 @@ export type Navigator = {
 
 export * from './targets';
 export * from './menuItems';
+export * from './mainNavPluginSlots';

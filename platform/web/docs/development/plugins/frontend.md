@@ -77,12 +77,16 @@ The greeter is a hand-written script and has no front-end build. If you compile 
 
 These are the slots the web app renders today. A component registered for any other name stays in the registry until some future `PluginSlot` asks for it.
 
-| Slot                                 | Page                                | Extra props                         |
-| ------------------------------------ | ----------------------------------- | ----------------------------------- |
-| `plugins.header`                     | Community feed and the Plugins page | —                                   |
-| `plugins.footer`                     | Plugins page                        | —                                   |
-| `plugins.admin.analytics.<slug>`     | `/admin/analytics/<slug>`           | `analyticsRange`, `analyticsGroups` |
-| `plugins.admin.configuration.<slug>` | `/admin/configuration/<slug>`       | —                                   |
+| Slot                                     | Page                                | Extra props                         |
+| ---------------------------------------- | ----------------------------------- | ----------------------------------- |
+| `plugins.header`                         | Community feed and the Plugins page | —                                   |
+| `plugins.footer`                         | Plugins page                        | —                                   |
+| `plugins.navigation.main.replace`        | Sidebar main menu                   | `navigate`, `currentPath`           |
+| `plugins.navigation.main.top`            | Sidebar main menu                   | `navigate`, `currentPath`           |
+| `plugins.navigation.main.beforeSettings` | Sidebar main menu                   | `navigate`, `currentPath`           |
+| `plugins.navigation.main.afterSettings`  | Sidebar main menu                   | `navigate`, `currentPath`           |
+| `plugins.admin.analytics.<slug>`         | `/admin/analytics/<slug>`           | `analyticsRange`, `analyticsGroups` |
+| `plugins.admin.configuration.<slug>`     | `/admin/configuration/<slug>`       | —                                   |
 
 ### Article editor
 
@@ -92,6 +96,43 @@ composer (between the title and the body) — it is no longer a plugin slot.
 The registry also exposes `window.__OPENPEEPS_PLUGINS__.authFetch(url, init)` — a `fetch` that attaches the signed-in user's Bearer token. The app authenticates with a token (not a cookie), so use `authFetch` for any call to a secured plugin API route; a bare `fetch` with `credentials: 'include'` sends no token and will 401.
 
 `<slug>` is one kebab-case segment: lowercase letters, digits, and single hyphens (`ai-insights`). A second dot (`plugins.admin.analytics.ai.extra`) is ignored, and the page redirects away.
+
+### Navigation
+
+Four slots in the sidebar's main menu, on web and mobile web only. The React
+Native app has no plugin registry, so a plugin cannot change the native menu.
+
+`plugins.navigation.main.replace` takes over the core link list: register a
+component there and Community through Settings stop rendering. Two things stay
+host-rendered under a replacement — the admin section and Log out. They are the
+way back out: `/admin/plugins` is where a community admin disables a plugin
+whose menu is broken, and sign-out exists nowhere else in the web UI. The three
+positional slots are skipped as well, since there is no Settings link left for
+`beforeSettings` to sit above. The host keeps the surrounding
+`<nav aria-label="Primary">`, so a replacement renders inside that landmark.
+
+Without a replacement, the menu renders in this order:
+
+```
+plugins.navigation.main.top
+Community … Drafts
+plugins.navigation.main.beforeSettings
+Settings
+plugins.navigation.main.afterSettings
+admin section (when the member can see it), Log out
+```
+
+All four slots receive:
+
+```js
+navigate; // (path: string) => void
+currentPath; // string
+```
+
+`navigate` routes without a page reload and closes the mobile drawer on the
+way; `currentPath` is the active pathname, for marking your own active item. A
+plugin asset has no router, so a plain `<a href>` reloads the whole app on
+every click — navigate through the prop instead.
 
 ### Analytics
 

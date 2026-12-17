@@ -172,3 +172,15 @@ export const usePluginRegistry = () => {
   }
   return context;
 };
+
+/**
+ * Whether any plugin component is registered for `slot` — for a host that
+ * renders its own default only while no plugin has taken the slot over.
+ * Reports `false` without a provider (the React Native case), mirroring
+ * `PluginSlot`; `usePluginRegistry` throws there instead, which would make
+ * this unusable in shared code.
+ */
+export const useHasPluginComponents = (slot: string): boolean => {
+  const context = useContext(PluginRegistryContext);
+  return (context?.getComponentsForSlot(slot).length ?? 0) > 0;
+};

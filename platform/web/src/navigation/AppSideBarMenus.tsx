@@ -35,7 +35,9 @@ import {
   Wrench,
 } from 'lucide-react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import type { MainNavPluginSlotProps } from '@openpeepshq/react';
 import {
+  MAIN_NAV_PLUGIN_SLOTS,
   useAdminRoles,
   useOpenpeeps,
   subscribePushNotifications,
@@ -43,8 +45,10 @@ import {
 } from '@openpeepshq/react';
 import {
   NavWithTooltip,
+  PluginSlot,
   sideBarNavLinkClass,
   useCurrentProfile,
+  useHasPluginComponents,
   useServerInfo,
   useSidebarNavClose,
   useToast,
@@ -208,114 +212,145 @@ export function AppSideBarMainMenu() {
 
   const adminToggleLabel = t('navigation.tooltips.administration');
 
+  // A plugin menu is a plain script with no router, so it gets SPA navigation
+  // (closing the mobile drawer on the way) and the active path as props.
+  const navigate = useNavigate();
+  const closeDrawer = useSidebarNavClose();
+  const navSlotProps: MainNavPluginSlotProps = {
+    navigate: (path: string) => {
+      closeDrawer?.();
+      navigate(path);
+    },
+    currentPath: pathname,
+  };
+  const menuReplaced = useHasPluginComponents(MAIN_NAV_PLUGIN_SLOTS.replace);
+
   return (
     <TooltipProvider delayDuration={300}>
       <nav
         aria-label={t('navigation.primary', { defaultValue: 'Primary' })}
         className="flex flex-col gap-0.5 py-2 pr-2"
       >
-        <NavItem
-          to={href({ type: 'feed', feed: 'local' })}
-          icon={Home}
-          tooltip={t('navigation.tooltips.community')}
-        >
-          {t('navigation.community')}
-        </NavItem>
-        <NavItem
-          to={href({ type: 'welcome' })}
-          icon={BookCheck}
-          tooltip={t('navigation.tooltips.welcome')}
-        >
-          {t('navigation.goToWelcomePage')}
-        </NavItem>
-        <NavItem
-          to={href({ type: 'explore' })}
-          icon={Search}
-          tooltip={t('navigation.tooltips.explore')}
-        >
-          {t('navigation.explore')}
-        </NavItem>
-        <NavItem
-          to={href({ type: 'feed', feed: 'my' })}
-          icon={Newspaper}
-          tooltip={t('navigation.tooltips.myFeed')}
-        >
-          {t('navigation.myFeed')}
-        </NavItem>
-        {jamsEnabled && (
-          <NavItem
-            to={href({ type: 'jams' })}
-            icon={PhoneCall}
-            tooltip={t('navigation.tooltips.jams')}
-          >
-            {t('navigation.jams')}
-          </NavItem>
+        {menuReplaced ? (
+          <PluginSlot
+            name={MAIN_NAV_PLUGIN_SLOTS.replace}
+            props={navSlotProps}
+          />
+        ) : (
+          <>
+            <PluginSlot name={MAIN_NAV_PLUGIN_SLOTS.top} props={navSlotProps} />
+            <NavItem
+              to={href({ type: 'feed', feed: 'local' })}
+              icon={Home}
+              tooltip={t('navigation.tooltips.community')}
+            >
+              {t('navigation.community')}
+            </NavItem>
+            <NavItem
+              to={href({ type: 'welcome' })}
+              icon={BookCheck}
+              tooltip={t('navigation.tooltips.welcome')}
+            >
+              {t('navigation.goToWelcomePage')}
+            </NavItem>
+            <NavItem
+              to={href({ type: 'explore' })}
+              icon={Search}
+              tooltip={t('navigation.tooltips.explore')}
+            >
+              {t('navigation.explore')}
+            </NavItem>
+            <NavItem
+              to={href({ type: 'feed', feed: 'my' })}
+              icon={Newspaper}
+              tooltip={t('navigation.tooltips.myFeed')}
+            >
+              {t('navigation.myFeed')}
+            </NavItem>
+            {jamsEnabled && (
+              <NavItem
+                to={href({ type: 'jams' })}
+                icon={PhoneCall}
+                tooltip={t('navigation.tooltips.jams')}
+              >
+                {t('navigation.jams')}
+              </NavItem>
+            )}
+            <NavItem
+              to={href({ type: 'groups' })}
+              icon={Users}
+              pill={unreadGroupPosts}
+              tooltip={t('navigation.tooltips.groups')}
+            >
+              {t('common.entities.groups')}
+            </NavItem>
+            <NavItem
+              to={href({ type: 'events' })}
+              icon={CalendarDays}
+              tooltip={t('navigation.tooltips.events')}
+            >
+              {t('common.entities.events')}
+            </NavItem>
+            <NavItem
+              to={href({ type: 'articles' })}
+              icon={ScrollText}
+              tooltip={t('navigation.tooltips.articles')}
+            >
+              {t('navigation.articles')}
+            </NavItem>
+            <NavItem
+              to={href({ type: 'resources' })}
+              icon={Library}
+              tooltip={t('navigation.tooltips.resources')}
+            >
+              {t('navigation.resources')}
+            </NavItem>
+            <NavItem
+              to={href({ type: 'conversation' })}
+              icon={MessageSquareText}
+              pill={unreadConversationThreads}
+              tooltip={t('navigation.tooltips.messages')}
+            >
+              {t('navigation.messages')}
+            </NavItem>
+            <NavItem
+              to={href({ type: 'members' })}
+              icon={BookUser}
+              tooltip={t('navigation.tooltips.members')}
+            >
+              {t('common.entities.members')}
+            </NavItem>
+            <NavItem
+              to={href({ type: 'feed', feed: 'bookmarks' })}
+              icon={Bookmark}
+              tooltip={t('navigation.tooltips.bookmarks')}
+            >
+              {t('common.entities.bookmarks')}
+            </NavItem>
+            <NavItem
+              to={href({ type: 'feed', feed: 'drafts' })}
+              icon={Feather}
+              tooltip={t('navigation.tooltips.drafts')}
+            >
+              {t('common.entities.drafts')}
+            </NavItem>
+            <PluginSlot
+              name={MAIN_NAV_PLUGIN_SLOTS.beforeSettings}
+              props={navSlotProps}
+            />
+            <NavItem
+              to={href({ type: 'settings' })}
+              icon={Settings}
+              tooltip={t('navigation.tooltips.settings')}
+            >
+              {t('navigation.settings')}
+            </NavItem>
+            <PluginSlot
+              name={MAIN_NAV_PLUGIN_SLOTS.afterSettings}
+              props={navSlotProps}
+            />
+          </>
         )}
-        <NavItem
-          to={href({ type: 'groups' })}
-          icon={Users}
-          pill={unreadGroupPosts}
-          tooltip={t('navigation.tooltips.groups')}
-        >
-          {t('common.entities.groups')}
-        </NavItem>
-        <NavItem
-          to={href({ type: 'events' })}
-          icon={CalendarDays}
-          tooltip={t('navigation.tooltips.events')}
-        >
-          {t('common.entities.events')}
-        </NavItem>
-        <NavItem
-          to={href({ type: 'articles' })}
-          icon={ScrollText}
-          tooltip={t('navigation.tooltips.articles')}
-        >
-          {t('navigation.articles')}
-        </NavItem>
-        <NavItem
-          to={href({ type: 'resources' })}
-          icon={Library}
-          tooltip={t('navigation.tooltips.resources')}
-        >
-          {t('navigation.resources')}
-        </NavItem>
-        <NavItem
-          to={href({ type: 'conversation' })}
-          icon={MessageSquareText}
-          pill={unreadConversationThreads}
-          tooltip={t('navigation.tooltips.messages')}
-        >
-          {t('navigation.messages')}
-        </NavItem>
-        <NavItem
-          to={href({ type: 'members' })}
-          icon={BookUser}
-          tooltip={t('navigation.tooltips.members')}
-        >
-          {t('common.entities.members')}
-        </NavItem>
-        <NavItem
-          to={href({ type: 'feed', feed: 'bookmarks' })}
-          icon={Bookmark}
-          tooltip={t('navigation.tooltips.bookmarks')}
-        >
-          {t('common.entities.bookmarks')}
-        </NavItem>
-        <NavItem
-          to={href({ type: 'feed', feed: 'drafts' })}
-          icon={Feather}
-          tooltip={t('navigation.tooltips.drafts')}
-        >
-          {t('common.entities.drafts')}
-        </NavItem>
-        <NavItem
-          to={href({ type: 'settings' })}
-          icon={Settings}
-          tooltip={t('navigation.tooltips.settings')}
-        >
-          {t('navigation.settings')}
-        </NavItem>
         {showAdminMenu && (
           <div className="border-border mt-2 border-t pt-2">
             <NavWithTooltip label={adminToggleLabel}>

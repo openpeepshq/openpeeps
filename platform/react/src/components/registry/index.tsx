@@ -2,6 +2,7 @@ import type { ComponentType } from 'react';
 import { ErrorComponent } from './ErrorComponent';
 import {
   PluginRegistryProvider,
+  useHasPluginComponents,
   usePluginRegistry,
 } from './PluginRegistryProvider';
 import { PluginSlot } from './PluginSlot';
@@ -42,6 +43,7 @@ export {
   PluginLoader,
   PluginRegistryProvider,
   PluginSlot,
+  useHasPluginComponents,
   usePluginRegistry,
 };
 export type { ErrorComponentProps } from './ErrorComponent';
