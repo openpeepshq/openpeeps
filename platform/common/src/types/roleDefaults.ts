@@ -176,6 +176,30 @@ const grantInstanceSlugToAdminAndModerator = (roles: RoleData[]): RoleData[] =>
   );
 
 /**
+ * Grant the built-in admin the billing capabilities behind the subscriptions
+ * admin section, so a freshly seeded admin (and a customized one rebased onto
+ * current defaults) can actually reach `/admin/subscriptions` instead of
+ * getting 403 until someone edits the capability matrix by hand. Owner is
+ * covered by its `*` capability.
+ */
+const grantBillingToAdmin = (roles: RoleData[]): RoleData[] =>
+  roles.map((role) =>
+    role.key === 'admin'
+      ? {
+          ...role,
+          capabilities: {
+            add: [
+              ...(role.capabilities?.add ?? []),
+              'core-billing-read',
+              'core-billing-update',
+            ],
+            remove: [...(role.capabilities?.remove ?? [])],
+          },
+        }
+      : role,
+  );
+
+/**
  * Grant the built-in admin the `core-local` community-membership capability so
  * an admin who does *not* also hold Member can still Like, Reply and RSVP on
  * local posts. Write capabilities on community (local) posts are granted only
@@ -256,6 +280,26 @@ export const roleDefaultsHistory: RoleDefaultsVersion[] = [
         grantInstanceSlugToAdminAndModerator(
           adminCanReadAuditLog(
             adminCanManageFederation(adminCanManageMedia(builtinRoles)),
+          ),
+        ),
+      ),
+    ),
+  },
+  {
+    // Appended (never edited in place) as its own entry rather than folded
+    // into '2026-12-03': rebaseRoleToCurrentDefaults skips roles whose
+    // baseVersion already equals the current version, so a role that already
+    // rebased onto the core-local entry would silently miss the billing grant
+    // unless it lives under a newer version string.
+    version: '2026-12-15',
+    roles: versionedRoles(
+      '2026-12-15',
+      grantBillingToAdmin(
+        grantLocalToAdmin(
+          grantInstanceSlugToAdminAndModerator(
+            adminCanReadAuditLog(
+              adminCanManageFederation(adminCanManageMedia(builtinRoles)),
+            ),
           ),
         ),
       ),

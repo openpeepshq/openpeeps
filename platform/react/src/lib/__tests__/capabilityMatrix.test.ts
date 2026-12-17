@@ -71,6 +71,11 @@ describe('capabilityMatrix helpers', () => {
     );
   });
 
+  it('exposes the billing capabilities in the role editor', () => {
+    expect(roleCapabilityEditorKeys).toContain('core-billing-read');
+    expect(roleCapabilityEditorKeys).toContain('core-billing-update');
+  });
+
   it('cascades the none column to other relationships', () => {
     const caps = { none: { add: ['core-profiles-read'] } };
     expect(

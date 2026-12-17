@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Role } from '../../types';
+import { currentRoleDefaults } from '../../types/roleDefaults';
 import {
   canAccessAdminMenu,
   canAccessAdminSection,
@@ -74,9 +75,39 @@ describe('adminSections', () => {
     expect(getVisibleAdminSections(roles).map((s) => s.key)).toEqual(['media']);
   });
 
+  it('shows subscriptions when the profile can read billing', () => {
+    const roles = [roleWith(['core-billing-read'])];
+    expect(getVisibleAdminSections(roles).map((s) => s.key)).toContain(
+      'subscriptions',
+    );
+    expect(
+      canAccessAdminSection(roles, {
+        key: 'subscriptions',
+        path: '/admin/subscriptions',
+        capabilities: ['core-billing-read'],
+      }),
+    ).toBe(true);
+    expect(getVisibleAdminSections(roles).map((s) => s.path)).toContain(
+      '/admin/subscriptions',
+    );
+  });
+
   it('shows all sections for the owner wildcard', () => {
     const roles = [roleWith(['*'])];
-    expect(getVisibleAdminSections(roles).length).toBe(13);
+    expect(getVisibleAdminSections(roles).length).toBe(14);
+  });
+
+  it('shows subscriptions for a built-in admin with the default role', () => {
+    // The admin role default must grant `core-billing-read` (issue #73
+    // review S9): a freshly seeded admin otherwise keeps getting 403 on
+    // /admin/subscriptions until someone edits the capability matrix.
+    const admin = currentRoleDefaults.roles.find((r) => r.key === 'admin');
+    if (!admin) throw new Error('missing admin default role');
+    expect(
+      getVisibleAdminSections([roleWith([...admin.capabilities.add])]).map(
+        (s) => s.key,
+      ),
+    ).toContain('subscriptions');
   });
 
   it('shows database when the profile has core-db-access', () => {

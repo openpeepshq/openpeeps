@@ -65,6 +65,7 @@ export { AdminInvites } from './admin/Invites';
 export { AdminMembers } from './admin/Members';
 export { AdminMemberDetail } from './admin/MemberDetail';
 export { AdminModeration } from './admin/Moderation';
+export { AdminSubscriptions } from './admin/Subscriptions';
 export { PaymentSuccess } from './payment/Success';
 export { TestMarkdown } from './test/Markdown';
 export { TestError } from './test/Error';

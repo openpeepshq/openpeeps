@@ -97,6 +97,7 @@ import {
   AdminMembers,
   AdminMemberDetail,
   AdminModeration,
+  AdminSubscriptions,
   PaymentSuccess,
   TestMarkdown,
   TestError,
@@ -371,6 +372,7 @@ const Admin = {
   AnalyticsReports: AnalyticsReportSettingsPage,
   Moderation: AdminModeration,
   ModerationReports: AdminReports,
+  Subscriptions: AdminSubscriptions,
   Groups: AdminGroups,
   GroupMembers: AdminGroupMembers,
   Config: {
@@ -801,6 +803,15 @@ function AppShell() {
                       <Route
                         path="/admin/moderation/reports/:handle"
                         element={<Admin.ModerationReports />}
+                      />
+                    </Route>
+
+                    <Route
+                      element={<RequireAdminSection section="subscriptions" />}
+                    >
+                      <Route
+                        path="/admin/subscriptions"
+                        element={<Admin.Subscriptions />}
                       />
                     </Route>
 

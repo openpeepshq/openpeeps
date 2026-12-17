@@ -231,6 +231,8 @@ export const roleCapabilities = [
   'core-serviceTokens-update',
   'core-serviceTokens-delete',
   'core-plugins-manage',
+  'core-billing-read',
+  'core-billing-update',
 ] as const;
 
 export type RoleCapability = (typeof roleCapabilities)[number];

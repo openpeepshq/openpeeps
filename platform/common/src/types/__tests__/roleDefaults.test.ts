@@ -90,5 +90,15 @@ describe('roleDefaultsHistory', () => {
       (cap) => !adminCaps('2026-11-26').includes(cap),
     );
     expect(gainedAudit).toContain('core-auditLog-read');
+
+    // And the billing grant behind the subscriptions admin section lives in
+    // its own newest entry (issue #73 review S9), so already-rebased custom
+    // admin roles observe it too.
+    const gainedBilling = adminCaps('2026-12-15').filter(
+      (cap) => !adminCaps('2026-12-03').includes(cap),
+    );
+    expect(gainedBilling).toContain('core-billing-read');
+    expect(gainedBilling).toContain('core-billing-update');
+    expect(adminCaps('2026-12-15')).toContain('core-local');
   });
 });

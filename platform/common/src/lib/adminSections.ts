@@ -28,6 +28,11 @@ export const adminSections = [
     capabilities: ['core-reports-read'],
   },
   {
+    key: 'subscriptions',
+    path: '/admin/subscriptions',
+    capabilities: ['core-billing-read'],
+  },
+  {
     key: 'backups',
     path: '/admin/backups',
     capabilities: ['core-backups-read'],

@@ -98,6 +98,9 @@ const EXPECTED_ADMIN_WRITE_ROUTES = [
   'server/restart/POST.ts',
   'service-access-tokens/POST.ts',
   'service-access-tokens/[accessTokenId]/DELETE.ts',
+  'subscriptions/[customerId]/cancel-immediately/POST.ts',
+  'subscriptions/[customerId]/cancel/POST.ts',
+  'subscriptions/[customerId]/refund/POST.ts',
 ].sort();
 
 describe('admin write routes are instrumented with audit entries', () => {

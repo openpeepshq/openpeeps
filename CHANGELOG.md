@@ -5,6 +5,7 @@ Changelog for OpenPeeps
 
 ### Features
 
+- **admin**: community subscription admin area
 - **groups**: allow group handles to be changed when editing a group
 - **react**: add key search filter to i18n customization screen
 - **notifications**: notify the reporter when their report is resolved

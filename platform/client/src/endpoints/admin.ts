@@ -63,6 +63,8 @@ import {
   PluginInstallSource,
   AuditLogEntry,
   AuditLogListQuery,
+  AdminSubscriber,
+  AdminRefundResult,
 } from '@openpeepshq/common';
 import { FetchClient } from '@openpeepshq/fetch-client';
 import { allpeepNoPayloadEndpoint } from './helpers';
@@ -284,6 +286,21 @@ export type Admin = {
   groups: {
     list: OpenpeepsNoPayloadEndpoint<AdminGroup[]>;
     delete: OpenpeepsNoPayloadEndpoint<SuccessResponse, { groupId: string }>;
+  };
+  subscriptions: {
+    list: OpenpeepsNoPayloadEndpoint<AdminSubscriber[]>;
+    cancelAtPeriodEnd: OpenpeepsNoPayloadEndpoint<
+      SuccessResponse,
+      { customerId: string }
+    >;
+    cancelImmediately: OpenpeepsNoPayloadEndpoint<
+      SuccessResponse,
+      { customerId: string }
+    >;
+    refund: OpenpeepsNoPayloadEndpoint<
+      AdminRefundResult,
+      { customerId: string }
+    >;
   };
   serviceAccessTokens: {
     list: OpenpeepsNoPayloadEndpoint<PublicAccessToken[]>;
@@ -661,6 +678,25 @@ export const admin = (rawClient: FetchClient): Admin => ({
       rawClient,
       '/admin/groups/:groupId',
       'delete',
+    ),
+  },
+  subscriptions: {
+    list: allpeepNoPayloadEndpoint<AdminSubscriber[]>(
+      rawClient,
+      '/admin/subscriptions',
+    ),
+    cancelAtPeriodEnd: allpeepNoPayloadEndpoint<
+      SuccessResponse,
+      { customerId: string }
+    >(rawClient, '/admin/subscriptions/:customerId/cancel', 'post'),
+    cancelImmediately: allpeepNoPayloadEndpoint<
+      SuccessResponse,
+      { customerId: string }
+    >(rawClient, '/admin/subscriptions/:customerId/cancel-immediately', 'post'),
+    refund: allpeepNoPayloadEndpoint<AdminRefundResult, { customerId: string }>(
+      rawClient,
+      '/admin/subscriptions/:customerId/refund',
+      'post',
     ),
   },
   serviceAccessTokens: {

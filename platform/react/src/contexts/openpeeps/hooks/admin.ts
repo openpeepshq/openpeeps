@@ -144,6 +144,19 @@ const adminPeopleContent = (client: OpenpeepsClientInstance) => ({
     ['admin', 'groups'],
     ['groups'],
   ]),
+  useSubscribersList: () => apiHook(client.admin.subscriptions.list),
+  cancelSubscriptionAction: noPayloadMutation(
+    client.admin.subscriptions.cancelAtPeriodEnd,
+    [['admin', 'subscriptions']],
+  ),
+  cancelSubscriptionNowAction: noPayloadMutation(
+    client.admin.subscriptions.cancelImmediately,
+    [['admin', 'subscriptions']],
+  ),
+  refundSubscriptionAction: noPayloadMutation(
+    client.admin.subscriptions.refund,
+    [['admin', 'subscriptions']],
+  ),
 });
 type AdminPeopleContent = ReturnType<typeof adminPeopleContent>;
 

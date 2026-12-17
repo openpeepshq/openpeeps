@@ -170,6 +170,7 @@
     "breadcrumbs": "Breadcrumbs",
     "primary": "Primär",
     "about": "Über",
+    "subscriptions": "Abonnements",
     "openMenu": "Menü öffnen",
     "openMessages": "Nachrichten öffnen",
     "tooltips": {
@@ -205,7 +206,8 @@
       "diagnostics": "Systemdiagnose anzeigen",
       "database": "Datenbankverwaltung öffnen",
       "drafts": "Zeige deine unveröffentlichten Beiträge",
-      "auditLog": "Das Audit-Protokoll der Verwaltungsvorgänge öffnen"
+      "auditLog": "Das Audit-Protokoll der Verwaltungsvorgänge öffnen",
+      "subscriptions": "Community-Abonnements verwalten"
     }
   },
   "profile": {
@@ -1358,6 +1360,46 @@
     }
   },
   "admin": {
+    "subscriptions": {
+      "title": "Abonnements",
+      "searchPlaceholder": "Abonnent nach Name oder Handle durchsuchen",
+      "noSubscribers": "Keine Abonnenten",
+      "profileColumn": "Profil",
+      "handleColumn": "Handle",
+      "statusColumn": "Status",
+      "paymentMethodColumn": "Zahlungsmethode",
+      "periodEndColumn": "Periode endet am",
+      "actionsColumn": "Aktionen",
+      "status": {
+        "incomplete": "Unvollständig",
+        "incomplete_expired": "Unvollständig abgelaufen",
+        "trialing": "Testphase",
+        "active": "Aktiv",
+        "past_due": "Zahlung überfällig",
+        "canceled": "Gekündigt",
+        "unpaid": "Unbezahlt",
+        "paused": "Pausiert",
+        "cancelAtPeriodEnd": "Wird am Ende der Periode gekündigt"
+      },
+      "noPaymentMethod": "Keine Zahlungsmethode hinterlegt",
+      "cancelAtPeriodEnd": "Am Ende der Periode kündigen",
+      "cancelAtPeriodEndTitle": "Abonnement am Ende der Periode kündigen",
+      "cancelAtPeriodEndDescription": "Der Abonnent behält den Zugang bis zum Ende der von ihm bezahlten Periode. Es wird nichts berechnet oder erstattet.",
+      "cancelNow": "Sofort kündigen",
+      "cancelNowTitle": "Abonnement sofort kündigen",
+      "cancelNowDescription": "Der Abonnent verliert sofort den Zugang zur bezahlten Community. Die laufende Periode wird nicht erstattet.",
+      "cancelSuccess": "Abonnement wird am Ende der Periode gekündigt",
+      "cancelNowSuccess": "Abonnement gekündigt",
+      "cancelError": "Abonnement konnte nicht aktualisiert werden",
+      "refund": "Letzte Rechnung erstatten",
+      "refundTitle": "Letzte Rechnung erstatten",
+      "refundDescription": "Erstatte die zuletzt bezahlte Rechnung. Diese Aktion ist nicht umkehrbar und wird im Audit-Protokoll erfasst.",
+      "refundSuccess": "Rechnung erstattet: {{amount}}",
+      "refundError": "Rechnung konnte nicht erstattet werden",
+      "disabled": "Die bezahlte Mitgliedschaft ist auf dieser Instanz nicht aktiv. Aktiviere sie unter Konfiguration → Zahlungen, um Abonnements zu verwalten.",
+      "loading": "Wird geladen…",
+      "loadError": "Die Abonnentenliste konnte nicht geladen werden."
+    },
     "plugins": {
       "title": "Plugins",
       "empty": "Keine Plugins geladen.",

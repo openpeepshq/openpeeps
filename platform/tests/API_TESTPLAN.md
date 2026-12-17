@@ -373,6 +373,15 @@ Unless noted: Bearer + `ensureRoleCapabilities`. Matrix: unauth `401`, member
 | API-ADM-TOK-02 | `POST /admin/service-access-tokens`       | create                    | token          |
 | API-ADM-TOK-03 | `DELETE /admin/service-access-tokens/:id` | revoke                    | revoked        |
 
+### 12.7 Subscriptions
+
+| ID             | Endpoint                                                   | Cap                   | Expected                   | Notes                   |
+| -------------- | ---------------------------------------------------------- | --------------------- | -------------------------- | ----------------------- |
+| API-ADM-SUB-01 | `GET /admin/subscriptions`                                 | `core-billing-read`   | subscriber list            |                         |
+| API-ADM-SUB-02 | `POST /admin/subscriptions/:customerId/cancel`             | `core-billing-update` | `cancel_at_period_end` set | Stripe env              |
+| API-ADM-SUB-03 | `POST /admin/subscriptions/:customerId/cancel-immediately` | `core-billing-update` | subscription canceled      | Stripe env, destructive |
+| API-ADM-SUB-04 | `POST /admin/subscriptions/:customerId/refund`             | `core-billing-update` | latest invoice refunded    | Stripe env, destructive |
+
 ---
 
 ## 13. Payments

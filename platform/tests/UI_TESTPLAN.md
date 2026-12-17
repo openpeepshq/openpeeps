@@ -311,49 +311,55 @@ Existing suite folders (for gap awareness only): `suites/empty/ui`,
 
 Gates: `adminSections` in `platform/common/src/lib/adminSections.ts`.
 
-| ID        | Interaction                                                  | Preconditions        | Expected                   | Notes               |
-| --------- | ------------------------------------------------------------ | -------------------- | -------------------------- | ------------------- |
-| UI-ADM-01 | Dashboard `/admin`                                           | any admin section    | Overview loads             |                     |
-| UI-ADM-02 | Members: search                                              | members section      | Rows filter                |                     |
-| UI-ADM-03 | Members: CSV download                                        | members section      | File download              |                     |
-| UI-ADM-04 | Members: edit email                                          | account update cap   | Email updated              |                     |
-| UI-ADM-05 | Members: edit roles                                          | roles update cap     | Roles saved                |                     |
-| UI-ADM-06 | Members: delete profile                                      | profiles delete      | Profile removed            |                     |
-| UI-ADM-07 | Members: delete account                                      | accounts delete      | Account removed            |                     |
-| UI-ADM-08 | Members: new invite (link)                                   | invite create        | Link created/copied        |                     |
-| UI-ADM-09 | Members: new invite (email)                                  | invite create        | Email sent (Mailpit)       |                     |
-| UI-ADM-10 | Invites page manage activate/deactivate                      | invites section      | State toggles              |                     |
-| UI-ADM-11 | Admin groups list                                            | groups read          | Cards listed               |                     |
-| UI-ADM-12 | Admin groups create → `/groups/new`                          | create               | Form opens                 |                     |
-| UI-ADM-13 | Admin groups members                                         | groups               | Members view               |                     |
-| UI-ADM-14 | Admin groups delete                                          | `core-groups-delete` | Group deleted              |                     |
-| UI-ADM-15 | Moderation list tabs/filters                                 | reports read         | Open/resolved filters      |                     |
-| UI-ADM-16 | Resolve report: ignore                                       | reports update       | Resolved                   |                     |
-| UI-ADM-17 | Resolve report: remove post/profile                          | reports update       | Content removed + resolved |                     |
-| UI-ADM-18 | Reopen report                                                | resolved report      | Open again                 |                     |
-| UI-ADM-19 | Per-handle reports route                                     | moderation           | Filtered list              |                     |
-| UI-ADM-20 | API keys: create + copy                                      | serviceTokens create | Token shown once           |                     |
-| UI-ADM-21 | API keys: revoke                                             | existing token       | Revoked                    |                     |
-| UI-ADM-22 | Backups: create                                              | backups create       | Backup appears             |                     |
-| UI-ADM-23 | Backups: download                                            | backups download     | Zip download               |                     |
-| UI-ADM-24 | Backups: restore upload                                      | backups restore      | Restore starts             | destructive         |
-| UI-ADM-25 | Analytics page                                               | analytics read       | Charts/view render         |                     |
-| UI-ADM-26 | Configuration hub → server settings save                     | config update        | Persists                   |                     |
-| UI-ADM-27 | Community: info / language / theme save                      | config update        | Persists                   | empty/forms (info)  |
-| UI-ADM-28 | Community: favicons / profile fields / about / CoC / welcome | config update        | Persists                   |                     |
-| UI-ADM-29 | Community: roles / links / welcome email / welcome page      | config update        | Persists                   | empty/forms (links) |
-| UI-ADM-30 | i18n overrides save                                          | i18n update          | Overrides persist          |                     |
-| UI-ADM-31 | Email configuration test                                     | config               | Test email in Mailpit      |                     |
-| UI-ADM-32 | Diagnostics index                                            | config read          | Page loads                 |                     |
-| UI-ADM-33 | Diagnostics: email queue test/stats                          | diagnostics          | Stats + test OK            |                     |
-| UI-ADM-34 | Diagnostics: logs                                            | logs read            | Log rows                   |                     |
-| UI-ADM-35 | Diagnostics: job detail                                      | known job            | Detail shown               |                     |
-| UI-ADM-36 | DB explorer: list tables                                     | `core-db-access`     | Tables listed              |                     |
-| UI-ADM-37 | DB explorer: browse/filter/paginate rows                     | db access            | Rows shown                 |                     |
-| UI-ADM-38 | DB explorer: edit row                                        | db access            | Row updated                |                     |
-| UI-ADM-39 | DB explorer: CSV export                                      | db access            | Download                   |                     |
-| UI-ADM-40 | DB explorer: run SQL                                         | db access            | Result/error shown         | careful             |
-| UI-ADM-41 | Access denied for each admin section                         | missing caps         | Denied UI                  | matrix              |
+| ID        | Interaction                                                  | Preconditions        | Expected                   | Notes                   |
+| --------- | ------------------------------------------------------------ | -------------------- | -------------------------- | ----------------------- |
+| UI-ADM-01 | Dashboard `/admin`                                           | any admin section    | Overview loads             |                         |
+| UI-ADM-02 | Members: search                                              | members section      | Rows filter                |                         |
+| UI-ADM-03 | Members: CSV download                                        | members section      | File download              |                         |
+| UI-ADM-04 | Members: edit email                                          | account update cap   | Email updated              |                         |
+| UI-ADM-05 | Members: edit roles                                          | roles update cap     | Roles saved                |                         |
+| UI-ADM-06 | Members: delete profile                                      | profiles delete      | Profile removed            |                         |
+| UI-ADM-07 | Members: delete account                                      | accounts delete      | Account removed            |                         |
+| UI-ADM-08 | Members: new invite (link)                                   | invite create        | Link created/copied        |                         |
+| UI-ADM-09 | Members: new invite (email)                                  | invite create        | Email sent (Mailpit)       |                         |
+| UI-ADM-10 | Invites page manage activate/deactivate                      | invites section      | State toggles              |                         |
+| UI-ADM-11 | Admin groups list                                            | groups read          | Cards listed               |                         |
+| UI-ADM-12 | Admin groups create → `/groups/new`                          | create               | Form opens                 |                         |
+| UI-ADM-13 | Admin groups members                                         | groups               | Members view               |                         |
+| UI-ADM-14 | Admin groups delete                                          | `core-groups-delete` | Group deleted              |                         |
+| UI-ADM-15 | Moderation list tabs/filters                                 | reports read         | Open/resolved filters      |                         |
+| UI-ADM-16 | Resolve report: ignore                                       | reports update       | Resolved                   |                         |
+| UI-ADM-17 | Resolve report: remove post/profile                          | reports update       | Content removed + resolved |                         |
+| UI-ADM-18 | Reopen report                                                | resolved report      | Open again                 |                         |
+| UI-ADM-19 | Per-handle reports route                                     | moderation           | Filtered list              |                         |
+| UI-ADM-20 | API keys: create + copy                                      | serviceTokens create | Token shown once           |                         |
+| UI-ADM-21 | API keys: revoke                                             | existing token       | Revoked                    |                         |
+| UI-ADM-22 | Backups: create                                              | backups create       | Backup appears             |                         |
+| UI-ADM-23 | Backups: download                                            | backups download     | Zip download               |                         |
+| UI-ADM-24 | Backups: restore upload                                      | backups restore      | Restore starts             | destructive             |
+| UI-ADM-25 | Analytics page                                               | analytics read       | Charts/view render         |                         |
+| UI-ADM-26 | Configuration hub → server settings save                     | config update        | Persists                   |                         |
+| UI-ADM-27 | Community: info / language / theme save                      | config update        | Persists                   | empty/forms (info)      |
+| UI-ADM-28 | Community: favicons / profile fields / about / CoC / welcome | config update        | Persists                   |                         |
+| UI-ADM-29 | Community: roles / links / welcome email / welcome page      | config update        | Persists                   | empty/forms (links)     |
+| UI-ADM-30 | i18n overrides save                                          | i18n update          | Overrides persist          |                         |
+| UI-ADM-31 | Email configuration test                                     | config               | Test email in Mailpit      |                         |
+| UI-ADM-32 | Diagnostics index                                            | config read          | Page loads                 |                         |
+| UI-ADM-33 | Diagnostics: email queue test/stats                          | diagnostics          | Stats + test OK            |                         |
+| UI-ADM-34 | Diagnostics: logs                                            | logs read            | Log rows                   |                         |
+| UI-ADM-35 | Diagnostics: job detail                                      | known job            | Detail shown               |                         |
+| UI-ADM-36 | DB explorer: list tables                                     | `core-db-access`     | Tables listed              |                         |
+| UI-ADM-37 | DB explorer: browse/filter/paginate rows                     | db access            | Rows shown                 |                         |
+| UI-ADM-38 | DB explorer: edit row                                        | db access            | Row updated                |                         |
+| UI-ADM-39 | DB explorer: CSV export                                      | db access            | Download                   |                         |
+| UI-ADM-40 | DB explorer: run SQL                                         | db access            | Result/error shown         | careful                 |
+| UI-ADM-41 | Access denied for each admin section                         | missing caps         | Denied UI                  | matrix                  |
+| UI-ADM-42 | Subscriptions page loads                                     | `core-billing-read`  | Subscriber rows render     | Stripe env              |
+| UI-ADM-43 | Subscriptions: search by name/handle                         | subscribers listed   | Rows filter                | Stripe env              |
+| UI-ADM-44 | Subscriptions: sort columns                                  | subscribers listed   | Order toggles              | Stripe env              |
+| UI-ADM-45 | Subscriptions: cancel at period end                          | active subscription  | Badge updates              | Stripe env              |
+| UI-ADM-46 | Subscriptions: cancel immediately                            | active subscription  | Subscription canceled      | Stripe env, destructive |
+| UI-ADM-47 | Subscriptions: refund latest invoice                         | paid invoice         | Refund recorded            | Stripe env, destructive |
 
 ---
 

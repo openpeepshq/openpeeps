@@ -171,6 +171,7 @@
     "primary": "Primary",
     "openMenu": "Open menu",
     "openMessages": "Open messages",
+    "subscriptions": "Subscriptions",
     "about": "About",
     "tooltips": {
       "community": "Go to the community feed",
@@ -205,7 +206,8 @@
       "diagnostics": "View system diagnostics",
       "database": "Open database administration tools",
       "drafts": "View your unpublished posts",
-      "auditLog": "Open the audit log of administrative actions"
+      "auditLog": "Open the audit log of administrative actions",
+      "subscriptions": "Manage community subscriptions"
     }
   },
   "profile": {
@@ -1393,6 +1395,46 @@
       "revoked": "Revoked",
       "noScopes": "No scopes",
       "expiredToggle": "Expired tokens ({{count}})"
+    },
+    "subscriptions": {
+      "title": "Subscriptions",
+      "searchPlaceholder": "Search subscriber by name or handle",
+      "noSubscribers": "No subscribers",
+      "profileColumn": "Profile",
+      "handleColumn": "Handle",
+      "statusColumn": "Status",
+      "paymentMethodColumn": "Payment method",
+      "periodEndColumn": "Period ends",
+      "actionsColumn": "Actions",
+      "status": {
+        "incomplete": "Incomplete",
+        "incomplete_expired": "Incomplete expired",
+        "trialing": "Trialing",
+        "active": "Active",
+        "past_due": "Past due",
+        "canceled": "Canceled",
+        "unpaid": "Unpaid",
+        "paused": "Paused",
+        "cancelAtPeriodEnd": "Cancels at period end"
+      },
+      "noPaymentMethod": "No payment method on file",
+      "cancelAtPeriodEnd": "Cancel at period end",
+      "cancelAtPeriodEndTitle": "Cancel subscription at period end",
+      "cancelAtPeriodEndDescription": "The subscriber keeps access until the end of the period they have paid for. This does not charge or refund anything.",
+      "cancelNow": "Cancel immediately",
+      "cancelNowTitle": "Cancel subscription immediately",
+      "cancelNowDescription": "The subscriber loses access to the paid community right away. The current period is not refunded.",
+      "cancelSuccess": "Subscription will be canceled at period end",
+      "cancelNowSuccess": "Subscription canceled",
+      "cancelError": "Could not update the subscription",
+      "refund": "Refund latest invoice",
+      "refundTitle": "Refund latest invoice",
+      "refundDescription": "Refund the most recent paid invoice. This action is irreversible and is logged in the audit trail.",
+      "refundSuccess": "Invoice refunded: {{amount}}",
+      "refundError": "Could not refund the invoice",
+      "disabled": "Paid membership is not active on this instance. Enable it in Configuration → Payments to manage subscriptions.",
+      "loading": "Loading…",
+      "loadError": "Failed to load the subscriber list."
     },
     "plugins": {
       "title": "Plugins",
