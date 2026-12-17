@@ -56,7 +56,7 @@ export const defaultConfig: CoreConfig = {
     port: readEnvInteger('NETWORK_PORT', 5173),
   },
   plugins: {
-    path: path.resolve(process.env.PLUGINS_PATH || '../plugins'),
+    path: path.resolve(process.env.PLUGINS_PATH || '../../plugins'),
     rootPackageJsonPath: path.resolve(
       process.env.ROOT_PACKAGE_JSON_PATH || '../package.json',
     ),
