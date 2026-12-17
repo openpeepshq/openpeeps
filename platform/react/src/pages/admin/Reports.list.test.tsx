@@ -4,9 +4,9 @@
  * moderation-mask feature. Reported posts are wrapped in `MaskableContent`
  * (`contentType="post"`, the post id) and the "Go to post" link is gated
  * behind a confirmation dialog that navigates to the unmasked post; profile
- * reports render `ProfileReportCard` with the reported profile's avatar and
- * bio each wrapped in `MaskableContent` (`contentType="profile"`, the profile
- * id).
+ * reports render `ProfileReportCard` with the whole profile block (avatar,
+ * identity, bio) wrapped in a single `MaskableContent`
+ * (`contentType="profile"`, the profile id).
  *
  * The hooks are stubbed (`useOpenpeeps` payload, `react-router-dom`
  * navigation) and `MaskableContent` is a recording stub, so the test asserts
@@ -14,6 +14,10 @@
  * action navigates — the behavior the other tests (MaskableContent itself,
  * the reveal endpoint) do not cover. The real `routeHandleParam` and
  * capability imports load for real.
+ *
+ * Because the stub bypasses the mask visuals, the masked (blur/inert) state
+ * and the reveal interaction for the merged profile block are covered only at
+ * the component level, in `MaskableContent.test.tsx`.
  */
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -61,6 +65,12 @@ vi.mock('react-router-dom', () => ({
 vi.mock('../../components', () => ({
   Avatar: (props: { profile: ProfileWithMeta }) =>
     createElement('span', { 'data-avatar': props.profile.id }, 'avatar'),
+  ProfileName: (props: { profile: ProfileWithMeta }) =>
+    createElement(
+      'span',
+      { 'data-profile-name': props.profile.id },
+      props.profile.displayName || `@${props.profile.handle}`,
+    ),
   FeedPostContent: (props: { post: PostWithMeta }) =>
     createElement('span', { 'data-feedpost': props.post.id }, 'post body'),
 }));
@@ -256,6 +266,26 @@ describe('AdminReports moderation mask list-render (#441)', () => {
     expect(
       postMasks[0]!.querySelector('[data-feedpost="post-1"]'),
     ).not.toBeNull();
+    // The post author's identity renders outside the post mask (masked
+    // body, visible author header) — ProfileName must not leak inside it.
+    // The mock renders `data-profile-name={profile.id}`, so asserting the
+    // absence of the author's node pins the exact leak path the round-3/4
+    // review described (a renderable ProfileName inside the mask).
+    expect(
+      postMasks[0]!.querySelector('[data-profile-name="author"]'),
+    ).toBeNull();
+    // The report-card header (date · @reporter reported) anchors inside the
+    // report card; UpdatingDate is stubbed to null, leaving the reporter
+    // text as the header's only rendered content. Anchor on the report
+    // card's li as a whole — the header renders the reporter handle as
+    // plain text, so the assertion survives a ProfileName-style refactor
+    // or a class change (a class-path selector would throw via its
+    // non-null assertion instead of producing a readable diff). Scoped to
+    // the li so the page header cannot satisfy it.
+    const reportCards = [...container!.querySelectorAll('ul > li')];
+    expect(
+      reportCards.some((li) => li.textContent?.includes('@reporter reported')),
+    ).toBe(true);
 
     // "Go to post" is now a button; clicking it opens the confirm dialog
     // rather than navigating.
@@ -295,7 +325,7 @@ describe('AdminReports moderation mask list-render (#441)', () => {
     expect(state.navigate).toHaveBeenCalledWith('/posts/original-9');
   });
 
-  it('renders a profile report as ProfileReportCard with masked avatar and bio (profile content type, profile id)', () => {
+  it('renders a profile report as ProfileReportCard with the whole profile block behind a single mask (profile content type, profile id)', () => {
     state.reports = [PROFILE_REPORT];
     render();
 
@@ -308,16 +338,25 @@ describe('AdminReports moderation mask list-render (#441)', () => {
     const profileMasks = [
       ...container!.querySelectorAll('[data-content-type="profile"]'),
     ];
-    // Avatar and bio are each masked, both pointing at the reported profile.
-    expect(profileMasks.length).toBeGreaterThanOrEqual(1);
-    for (const mask of profileMasks) {
-      expect(mask.getAttribute('data-report-id')).toBe('report-profile');
-      expect(mask.getAttribute('data-content-id')).toBe('profile-1');
-    }
-    // The bio renders inside one of the profile masks.
-    expect(container!.textContent).toContain('bad bio');
+    // Exactly one mask wrapper — a second wrapper is the QA regression
+    // (2026-12-10: the avatar wrapper's overlay overflowed the card).
+    expect(profileMasks).toHaveLength(1);
+    expect(profileMasks[0]!.getAttribute('data-report-id')).toBe(
+      'report-profile',
+    );
+    expect(profileMasks[0]!.getAttribute('data-content-id')).toBe('profile-1');
+    // The whole profile block — avatar, identity (ProfileName/handle) and
+    // bio — is one reveal unit: a single `MaskableContent` wrapper whose
+    // reveal overlay centers over the whole card instead of the avatar
+    // alone (QA 2026-12-10). Asserting each element structurally inside
+    // that one wrapper makes a regression that splits the mask (moving any
+    // part out) fail as a readable diff.
     expect(
-      container!.querySelector('[data-avatar="profile-1"]'),
+      profileMasks[0]!.querySelector('[data-avatar="profile-1"]'),
     ).not.toBeNull();
+    expect(
+      profileMasks[0]!.querySelector('[data-profile-name="profile-1"]'),
+    ).not.toBeNull();
+    expect(profileMasks[0]!.textContent).toContain('bad bio');
   });
 });

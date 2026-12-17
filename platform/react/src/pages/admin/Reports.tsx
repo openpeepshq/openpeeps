@@ -6,7 +6,7 @@ import {
   checkPostCapabilities,
   checkRoleCapabilities,
 } from '@openpeepshq/common/lib';
-import { Avatar, FeedPostContent } from '../../components';
+import { Avatar, FeedPostContent, ProfileName } from '../../components';
 import { MaskableContent } from '../../components/admin/MaskableContent';
 import {
   Button,
@@ -296,8 +296,13 @@ type ResolveStep =
   | 'confirmClose';
 
 /**
- * Profile-report content block: the reported profile's avatar and bio,
- * masked by default like reported posts (issue #441).
+ * Profile-report content block: the reported profile's avatar, identity and
+ * bio, masked by default like reported posts (issue #441).
+ *
+ * The whole block shares one `MaskableContent` (one overlay container, like
+ * the post body) — per-element wrappers give a small container around the
+ * avatar alone, and the centered reveal button then overflows the card
+ * (QA finding 2026-12-10).
  */
 function ProfileReportCard({ report }: { report: ReportWithMeta }) {
   const t = useT();
@@ -309,30 +314,22 @@ function ProfileReportCard({ report }: { report: ReportWithMeta }) {
           defaultValue: 'Reported profile',
         })}
       </h3>
-      <div className="mt-2 flex items-start gap-3">
-        <MaskableContent
-          reportId={report.id}
-          contentType="profile"
-          contentId={profile.id}
-        >
+      <MaskableContent
+        reportId={report.id}
+        contentType="profile"
+        contentId={profile.id}
+      >
+        <div className="mt-2 flex items-start gap-3">
           <Avatar profile={profile} size={3} />
-        </MaskableContent>
-        <div className="flex-1 space-y-1">
-          <p className="text-sm font-medium">
-            {profile.displayName || `@${profile.handle}`}
-          </p>
-          <p className="text-muted-foreground text-xs">@{profile.handle}</p>
-          {profile.bio ? (
-            <MaskableContent
-              reportId={report.id}
-              contentType="profile"
-              contentId={profile.id}
-            >
-              <p className="text-sm">{profile.bio}</p>
-            </MaskableContent>
-          ) : null}
+          <div className="flex-1 space-y-1">
+            <p className="text-sm font-medium">
+              <ProfileName profile={profile} />
+            </p>
+            <p className="text-muted-foreground text-xs">@{profile.handle}</p>
+            {profile.bio ? <p className="text-sm">{profile.bio}</p> : null}
+          </div>
         </div>
-      </div>
+      </MaskableContent>
     </div>
   );
 }
