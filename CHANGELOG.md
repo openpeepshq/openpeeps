@@ -17,8 +17,13 @@ Changelog for OpenPeeps
 - **core**: isolate failing schema migrations, report unapplied ones
 - **core**: key 1:1 DM unread counts on the participant pair
 
+### Tests
+
+- **server,react**: address review round 7 — SSE parameters relay + prettier
+
 ### Chores
 
+- **deps**: pin patched semver via pnpm overrides
 - **deps**: move all pnpm overrides to package.json for consistent resolution
 
 ## 2026-12-10
