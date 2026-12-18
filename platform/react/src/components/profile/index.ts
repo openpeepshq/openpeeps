@@ -1,7 +1,5 @@
 export { Avatar } from './Avatar';
 export type { AvatarProps } from './Avatar';
-export { ProfileName } from './ProfileName';
-export type { ProfileNameProps } from './ProfileName';
 export { ProfileLink } from './ProfileLink';
 export type { ProfileLinkProps } from './ProfileLink';
 export { ProfileCard } from './ProfileCard';

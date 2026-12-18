@@ -10,6 +10,7 @@ import { useT, useOpenpeeps, useSetPageHeader } from '../../index';
 import {
   HeaderAvatarInput,
   LocationInput,
+  PluginSlot,
   useCurrentProfile,
   useServerInfo,
   useToast,
@@ -307,6 +308,8 @@ export function PublicProfileSettings() {
           ? t('common.saving', { defaultValue: 'Saving…' })
           : t('common.actions.save', { defaultValue: 'Save' })}
       </Button>
+
+      <PluginSlot name="plugins.profile.settings" />
     </div>
   );
 }

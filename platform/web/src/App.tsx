@@ -73,6 +73,7 @@ import {
   EditResource,
   ProfileFollowers,
   PublicProfileSettings,
+  SettingsPluginPage,
   ThemeSettings,
   AccountSettings,
   NotificationSettingsPage,
@@ -97,7 +98,6 @@ import {
   AdminMembers,
   AdminMemberDetail,
   AdminModeration,
-  AdminSubscriptions,
   PaymentSuccess,
   TestMarkdown,
   TestError,
@@ -342,6 +342,7 @@ const SettingsPages = {
   ConnectedApps: ConnectedAppsSettings,
   CalendarFeed: CalendarFeedSettings,
   Blocked: BlockedSettings,
+  Plugin: SettingsPluginPage,
 };
 
 const Admin = {
@@ -372,7 +373,6 @@ const Admin = {
   AnalyticsReports: AnalyticsReportSettingsPage,
   Moderation: AdminModeration,
   ModerationReports: AdminReports,
-  Subscriptions: AdminSubscriptions,
   Groups: AdminGroups,
   GroupMembers: AdminGroupMembers,
   Config: {
@@ -697,6 +697,10 @@ function AppShell() {
                       path="/settings/blocked"
                       element={<SettingsPages.Blocked />}
                     />
+                    <Route
+                      path="/settings/:pluginPage"
+                      element={<SettingsPages.Plugin />}
+                    />
 
                     {/* Admin landing: any visible section grants access */}
                     <Route element={<RequireAdminMenu />}>
@@ -803,15 +807,6 @@ function AppShell() {
                       <Route
                         path="/admin/moderation/reports/:handle"
                         element={<Admin.ModerationReports />}
-                      />
-                    </Route>
-
-                    <Route
-                      element={<RequireAdminSection section="subscriptions" />}
-                    >
-                      <Route
-                        path="/admin/subscriptions"
-                        element={<Admin.Subscriptions />}
                       />
                     </Route>
 

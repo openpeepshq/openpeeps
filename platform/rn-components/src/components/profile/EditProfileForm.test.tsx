@@ -174,6 +174,7 @@ jest.mock('@openpeepshq/react', () => ({
   useServerInfo: () => ({
     communityConfig: { settings: {}, profiles: {} },
   }),
+  PluginSlot: () => null,
 }));
 
 import * as reactHookForm from 'react-hook-form';

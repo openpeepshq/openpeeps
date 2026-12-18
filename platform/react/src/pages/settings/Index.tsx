@@ -1,15 +1,32 @@
+import { useMemo } from 'react';
 import { isOwnerProfile } from '@openpeepshq/common';
 import { useT, useSetPageHeader } from '../../index';
 import {
   ConfigMenuButton,
   useCurrentProfile,
+  usePluginRegistry,
   useServerInfo,
 } from '../../components';
+import {
+  humanizeSettingsPluginSlug,
+  SETTINGS_PLUGIN_SLOT_PREFIX,
+  settingsPluginPageSlug,
+} from './settingsPluginPages';
 
 export function Settings() {
   const t = useT();
   const profile = useCurrentProfile();
   const serverInfo = useServerInfo();
+  const { listSlots } = usePluginRegistry();
+  const pluginPages = useMemo(
+    () =>
+      listSlots(SETTINGS_PLUGIN_SLOT_PREFIX).flatMap((slot) => {
+        const slug = settingsPluginPageSlug(slot);
+        if (!slug) return [];
+        return [{ slug, label: humanizeSettingsPluginSlug(slug) }];
+      }),
+    [listSlots],
+  );
 
   useSetPageHeader('Settings', undefined, 'settings-page-heading');
 
@@ -82,6 +99,17 @@ export function Settings() {
           testId="settings-link-billing"
         />
       )}
+      {pluginPages.map(({ slug, label }) => (
+        <ConfigMenuButton
+          key={slug}
+          translationPrefix={`settings.plugins.${slug}`}
+          action={`/settings/${slug}`}
+          titleFallback={label}
+          descriptionFallback={t('settings.pluginPage.description', {
+            defaultValue: 'Manage this plugin.',
+          })}
+        />
+      ))}
     </nav>
   );
 }
