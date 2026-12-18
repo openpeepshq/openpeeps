@@ -263,6 +263,8 @@ export const infiniteOffsetQueryApiHook = <
     pathParams?: PathParams;
     queryParams?: QueryParams;
     refetchInterval?: number;
+    /** When false, the query does not run (TanStack Query `enabled`). */
+    enabled?: boolean;
     /**
      * Window-select agenda pages client-side (see
      * `eventCalendar.applyAgendaWindowFilter`). When a `select` is present,
@@ -328,6 +330,7 @@ export const infiniteOffsetQueryApiHook = <
     },
     retry: false,
     refetchInterval: options?.refetchInterval,
+    enabled: options?.enabled ?? true,
     select: options?.select,
   });
 
