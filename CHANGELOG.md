@@ -12,6 +12,9 @@ Changelog for OpenPeeps
 
 ### Bug Fixes
 
+- **events**: keep recurring timed events on the event zone's wall clock
+- **react**: center the Reveal-content overlay on the whole reported profile card
+- **core**: rebuild reply audiences from thread membership
 - **server**: surface the draft repost guard as 422 error.postNotPublished
 - **deps**: override css-what to 8.1.0 to clear 3 moderate advisories
 - **react**: sort translation key branches alphabetically in the admin i18n screen
