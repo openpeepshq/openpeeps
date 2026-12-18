@@ -102,23 +102,30 @@ export const createSignedServiceToken = async ({
   name,
   description,
   expirationTime = '1y',
+  kind,
 }: {
   scopes: Scope[];
   name: string;
   description?: string;
   expirationTime: string;
-}) =>
-  createSignedAccessToken({
+  /** Machine-session class carried in the signed payload (e.g. jam egress). */
+  kind?: string;
+}) => {
+  const service = uuidv7();
+  const signedToken = await createSignedAccessToken({
     name,
     description,
     authorization: {
       identities: {
-        service: uuidv7(),
+        service,
       },
       scopes,
+      ...(kind ? { kind } : {}),
     },
     expirationTime,
   });
+  return { ...signedToken, serviceIdentity: service };
+};
 
 export const createSignedGuestPass = async (
   profile: ProfileWithMeta,

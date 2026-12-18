@@ -62,16 +62,26 @@ export const roomService = async () => {
   return new RoomServiceClient(url, apiKey, apiSecret);
 };
 
-/** Egress identities are minted only by createJamEgressToken(). */
-const EGRESS_IDENTITY_PREFIX = 'EG_';
+/** Human observer-link identities are minted only by createJamEgressToken(). */
+export const EGRESS_IDENTITY_PREFIX = 'EG_';
+
+/** Recording/RTMP web egress identities are minted only by
+ * getRecorderEgressToken() -> jam token endpoint ->
+ * createJamEgressToken(..., { recorder: true }). */
+export const RECORDER_IDENTITY_PREFIX = 'EGR_';
 
 export const isEgressIdentity = (identity: string) =>
   identity.startsWith(EGRESS_IDENTITY_PREFIX);
 
+export const isRecorderIdentity = (identity: string) =>
+  identity.startsWith(RECORDER_IDENTITY_PREFIX);
+
 /**
  * Split LiveKit participant identities into humans and hidden external
- * sessions (observer links, recording/RTMP web egress), which share the
- * `EG_` identity prefix minted by `createJamEgressToken()`.
+ * observer sessions. Recording/RTMP egress joins with an `EGR_` identity
+ * (issue #2499): it is not a human and not an observer, so it lands in
+ * neither bucket — it still counts toward `numParticipants`, which keeps
+ * `shouldReclaimJamRoom` able to reclaim egress-only rooms.
  */
 export const splitJamParticipants = (identities: string[]) => {
   const humans: string[] = [];
@@ -79,7 +89,7 @@ export const splitJamParticipants = (identities: string[]) => {
   for (const identity of identities) {
     if (isEgressIdentity(identity)) {
       observers += 1;
-    } else {
+    } else if (!isRecorderIdentity(identity)) {
       humans.push(identity);
     }
   }
@@ -101,7 +111,10 @@ export const listParticipantIds = async (jamId: string) => {
   }
   return (await rs.listParticipants(jamId))
     .map((p) => p.identity)
-    .filter((identity) => !isEgressIdentity(identity));
+    .filter(
+      (identity) =>
+        !isEgressIdentity(identity) && !isRecorderIdentity(identity),
+    );
 };
 
 const getJamEgressToken = async (jamId: string) =>
@@ -113,6 +126,25 @@ const getJamEgressToken = async (jamId: string) =>
     ],
     name: 'jam-egress',
     expirationTime: '1d',
+    kind: 'jam-egress',
+  }).then((token) => token.signedToken);
+
+/**
+ * Service JWT for the recorder's browser session: the observer page stores
+ * the `?token=` param and re-tokens through the jam token endpoint, whose
+ * `kind === 'jam-recorder-egress'` branch mints the dedicated `EGR_` LiveKit
+ * identity (issue #2499) instead of the human `EG_` observer identity.
+ */
+const getRecorderEgressToken = async (jamId: string) =>
+  createSignedServiceToken({
+    scopes: [
+      {
+        resource: { type: 'jams', id: jamId },
+      },
+    ],
+    name: 'jam-recorder-egress',
+    expirationTime: '1d',
+    kind: 'jam-recorder-egress',
   }).then((token) => token.signedToken);
 
 const isLoopbackHost = (hostname: string) =>
@@ -137,8 +169,8 @@ const assertEgressCanReachRecordingHost = async (recordingUrl: string) => {
 };
 
 /**
- * Relative path for the observer view (full jam UI). Used for human
- * moderator observer links, jam recording web egress, and RTMP web egress.
+ * Relative path for the observer view (full jam UI). Serves human observer
+ * links; recording/RTMP web egress loads the same page via its own token.
  */
 export const getJamObserverPath = async (
   jamId: string,
@@ -207,8 +239,16 @@ export const startRecording = async (
   await assertEgressCanReachRecordingHost(recordingUrl);
 
   const uploadSecret = await jamRecordingUploadSecret(persistedRecordingId);
+  // Swap the observer-link token for the recorder-class service token: the
+  // egress browser re-tokens through the jam token endpoint, which mints the
+  // EGR_ LiveKit identity only for `jam-recorder-egress` tokens (issue #2499).
+  const egressToken = await getRecorderEgressToken(jamId);
+  const recordingUrlWithToken = recordingUrl.replace(
+    /([?&])token=[^&]*/,
+    `$1token=${egressToken}`,
+  );
   const egressInfo = await egressClient.startWebEgress(
-    recordingUrl,
+    recordingUrlWithToken,
     new EncodedFileOutput({
       output: {
         case: 's3',
@@ -334,8 +374,10 @@ export const startRtmpStream = async (
   await assertEgressCanReachRecordingHost(observerUrl);
 
   const egressClient = await getEgressClient();
+  // Same recorder-token swap as startRecording (issue #2499).
+  const egressToken = await getRecorderEgressToken(jamId);
   const egressInfo = await egressClient.startWebEgress(
-    observerUrl,
+    observerUrl.replace(/([?&])token=[^&]*/, `$1token=${egressToken}`),
     rtmpStreamOutput(rtmpUrl),
     rtmpWebEgressOptions,
   );

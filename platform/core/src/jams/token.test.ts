@@ -1,9 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { decodeJwt } from 'jose';
 import type { PostWithMeta, PublicProfile } from '@openpeepshq/common/types';
-import { listRsvpOccurrences } from '@openpeepshq/common/lib';
+import { jamRoomName, listRsvpOccurrences } from '@openpeepshq/common/lib';
+import { authorizationSchema } from '@openpeepshq/common/types';
 import { findProfile } from '../profiles';
-import { createJamToken, assertJamRsvpAllowed } from './token';
+import {
+  createJamToken,
+  createJamEgressToken,
+  assertJamRsvpAllowed,
+} from './token';
+import { EGRESS_IDENTITY_PREFIX, RECORDER_IDENTITY_PREFIX } from './livekit';
 import { config } from '../config';
+import { createSignedServiceToken } from '../accessTokens/tokens';
 import { createJamEvent } from './mutations';
 import { localInstanceDomain } from './helpers';
 import { roomService } from './livekit';
@@ -11,12 +19,29 @@ import { roomService } from './livekit';
 vi.mock('../config', () => ({ config: vi.fn() }));
 vi.mock('../profiles', () => ({ findProfile: vi.fn() }));
 vi.mock('./mutations', () => ({ createJamEvent: vi.fn() }));
+// The schema pin below mints a real signed token; only its persistence row is
+// stubbed (the test targets the payload shape, not the token row).
+vi.mock('../accessTokens/mutations', () => ({
+  createAccessToken: (_p: unknown, data: unknown, id: string) =>
+    Promise.resolve({ id, ...(data as object) }),
+  revokeAccessToken: vi.fn(),
+}));
 vi.mock('./helpers', () => ({ localInstanceDomain: vi.fn() }));
-const hub = vi.hoisted(() => ({ emit: vi.fn() }));
+// A Proxy so every hub method (on/once/emit/off/…) is a no-op: importing
+// createSignedServiceToken for the schema regression pin below pulls in the
+// default-notification handler modules, which register listeners on `hub` at
+// import time; none of that matters for these unit tests.
+const hub = vi.hoisted(() => {
+  const target: Record<string, unknown> = { emit: vi.fn() };
+  return new Proxy(target, {
+    get: (t, prop) => (prop in t ? t[prop] : async () => {}),
+  });
+});
 vi.mock('../events', () => ({ hub }));
 // Room service resolves undefined so a token that gets past the ban gate fails
 // later at `error.jamsUnavailable` — a distinct sentinel from `error.jamBanned`.
-vi.mock('./livekit', () => ({
+vi.mock('./livekit', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./livekit')>()),
   roomService: vi.fn().mockResolvedValue(undefined),
   JAM_ROOM_EMPTY_TIMEOUT_SEC: 300,
   JAM_ROOM_DEPARTURE_TIMEOUT_SEC: 60,
@@ -271,5 +296,101 @@ describe('assertJamRsvpAllowed co-organizer exemption (issue #383)', () => {
     expect(() =>
       assertJamRsvpAllowed(capacityEvent(), profile(ATTENDEE_ID)),
     ).toThrowError();
+  });
+});
+
+describe('createJamEgressToken identity class (issue #2499)', () => {
+  // Observer links (EG_) and recorder egress (EGR_) must never share a
+  // LiveKit identity prefix: splitJamParticipants counts EG_ sessions as
+  // external observers, so a recorder joining under EG_ inflated the
+  // "external observers are connected" count on the observer page.
+  const egressJamEvent = (): PostWithMeta =>
+    ({
+      id: JAM_ID,
+      profile: { id: HOST_ID },
+      data: {
+        type: 'event',
+        jam: { moderators: [HOST_ID], videoEnabled: true, type: 'video-call' },
+      },
+    }) as unknown as PostWithMeta;
+
+  const payloadOf = async (
+    ...args: Parameters<typeof createJamEgressToken>
+  ) => {
+    const jwt = await createJamEgressToken(...args);
+    const payload = JSON.parse(
+      Buffer.from(jwt.split('.')[1], 'base64url').toString(),
+    ) as {
+      sub?: string;
+      metadata?: string;
+      video?: {
+        room?: string;
+        hidden?: boolean;
+        roomJoin?: boolean;
+        roomRecord?: boolean;
+        canSubscribe?: boolean;
+      };
+    };
+    return { jwt, payload };
+  };
+
+  beforeEach(() => {
+    vi.mocked(config).mockResolvedValue({
+      jams: { livekit: { apiKey: 'ak', apiSecret: 'sk' } },
+    } as never);
+  });
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('mints a hidden observer identity for a human observer link', async () => {
+    const { payload } = await payloadOf(egressJamEvent());
+    expect(payload.sub).toMatch(new RegExp(`^${EGRESS_IDENTITY_PREFIX}[^_]`));
+    expect(payload.metadata).toBe(JSON.stringify({ observer: true }));
+    expect(payload.video?.room).toBe(jamRoomName(JAM_ID));
+    expect(payload.video?.hidden).toBe(true);
+    expect(payload.video?.roomJoin).toBe(true);
+    expect(payload.video?.roomRecord).toBe(true);
+    expect(payload.video?.canSubscribe).toBe(true);
+  });
+
+  it('mints a recorder identity with the same grants when asked', async () => {
+    const { payload } = await payloadOf(egressJamEvent(), undefined, {
+      recorder: true,
+    });
+    expect(payload.sub).toMatch(new RegExp(`^${RECORDER_IDENTITY_PREFIX}[^_]`));
+    // The recorder keeps its room rights regardless of the identity prefix.
+    expect(payload.video?.room).toBe(jamRoomName(JAM_ID));
+    expect(payload.video?.hidden).toBe(true);
+    expect(payload.video?.roomJoin).toBe(true);
+    expect(payload.video?.roomRecord).toBe(true);
+    expect(payload.video?.canSubscribe).toBe(true);
+  });
+
+  it('404s an event without a jam payload', async () => {
+    await expect(
+      createJamEgressToken({ id: JAM_ID } as unknown as PostWithMeta),
+    ).rejects.toMatchObject({ code: 404, errorKey: 'error.jamNotFound' });
+  });
+
+  // Regression pin for the auth-middleware path: the server classifies the
+  // session via the signed `kind` claim in `event.context.authorization`, so
+  // `authorizationSchema` must keep accepting a real minted service token
+  // that carries it (extra keys survive the open-object safeParse).
+  it('authorizationSchema accepts a real service token carrying a kind claim', async () => {
+    vi.mocked(config).mockResolvedValue({
+      jams: { livekit: { apiKey: 'ak', apiSecret: 'sk' } },
+      secrets: { jwt: 'schema-pin-secret' },
+    } as never);
+    const { signedToken } = await createSignedServiceToken({
+      name: 'jam recorder',
+      scopes: [],
+      expirationTime: '1h',
+      kind: 'jam-recorder-egress',
+    });
+
+    const parsed = authorizationSchema.safeParse(decodeJwt(signedToken));
+    expect(parsed.success).toBe(true);
+    expect(parsed.data?.kind).toBe('jam-recorder-egress');
   });
 });

@@ -19,8 +19,10 @@ import { config } from '../config';
 import { AccessToken, TrackSource } from 'livekit-server-sdk';
 import { hub } from '../events';
 import {
+  EGRESS_IDENTITY_PREFIX,
   JAM_ROOM_DEPARTURE_TIMEOUT_SEC,
   JAM_ROOM_EMPTY_TIMEOUT_SEC,
+  RECORDER_IDENTITY_PREFIX,
   roomService,
 } from './livekit';
 import { localInstanceDomain } from './helpers';
@@ -72,6 +74,7 @@ export const assertJamRsvpAllowed = (
 export const createJamEgressToken = async (
   event: PostWithMeta,
   recurrenceId?: string,
+  { recorder = false }: { recorder?: boolean } = {},
 ) => {
   const jamId = event.id;
   const roomName = jamRoomName(event.id, recurrenceId);
@@ -81,7 +84,10 @@ export const createJamEgressToken = async (
   }
   const { apiKey, apiSecret } = (await config()).jams.livekit;
   const accessToken = new AccessToken(apiKey, apiSecret, {
-    identity: `EG_${uuidv7()}`,
+    // Recorder egress joins under the dedicated RECORDER_IDENTITY_PREFIX so
+    // splitJamParticipants never counts it as an external observer
+    // (issue #2499). Human observer links keep EGRESS_IDENTITY_PREFIX.
+    identity: `${recorder ? RECORDER_IDENTITY_PREFIX : EGRESS_IDENTITY_PREFIX}${uuidv7()}`,
     metadata: JSON.stringify({
       observer: true,
     }),

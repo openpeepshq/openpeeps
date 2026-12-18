@@ -11,6 +11,12 @@ export const authorizationSchema = z.object({
     client: z.string().optional(),
   }),
   scopes: z.array(scopeSchema),
+  /**
+   * Machine-session class carried by service tokens (e.g. `jam-egress` for
+   * observer links, `jam-recorder-egress` for recording/RTMP egress). Not
+   * part of any access path: it only labels how the token may be used.
+   */
+  kind: z.string().optional(),
 });
 export type Authorization = z.infer<typeof authorizationSchema>;
 

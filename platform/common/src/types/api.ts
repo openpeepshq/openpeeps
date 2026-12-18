@@ -857,7 +857,7 @@ export type ReportCreationData = z.infer<typeof reportCreationDataSchema>;
 export const jamStateSchema = z.object({
   active: z.boolean(),
   participants: z.uuid().array(),
-  /** Count of hidden `EG_` sessions (observer links, recording/RTMP egress). */
+  /** Count of hidden human observer-link sessions (`EG_` identities). */
   observers: z.number().optional(),
 });
 export type JamState = z.infer<typeof jamStateSchema>;

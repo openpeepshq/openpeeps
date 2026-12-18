@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { isEgressIdentity, splitJamParticipants } from './livekit';
+import {
+  EGRESS_IDENTITY_PREFIX,
+  isEgressIdentity,
+  isRecorderIdentity,
+  RECORDER_IDENTITY_PREFIX,
+  splitJamParticipants,
+} from './livekit';
 
 describe('splitJamParticipants', () => {
   it('returns zero observers and no humans for an empty room', () => {
@@ -26,9 +32,36 @@ describe('splitJamParticipants', () => {
     });
   });
 
-  it('treats only the EG_ prefix as egress', () => {
-    expect(isEgressIdentity('EG_x')).toBe(true);
+  it('treats only the egress prefix as egress', () => {
+    expect(isEgressIdentity(`${EGRESS_IDENTITY_PREFIX}x`)).toBe(true);
     expect(isEgressIdentity('eg_x')).toBe(false);
-    expect(isEgressIdentity('USER_EG_x')).toBe(false);
+    expect(isEgressIdentity(`USER_${EGRESS_IDENTITY_PREFIX}x`)).toBe(false);
+  });
+
+  it('treats only the recorder prefix as recorder egress', () => {
+    expect(isRecorderIdentity(`${RECORDER_IDENTITY_PREFIX}x`)).toBe(true);
+    expect(isRecorderIdentity(`${RECORDER_IDENTITY_PREFIX}abc-123`)).toBe(true);
+    expect(isRecorderIdentity('eg_x')).toBe(false);
+    expect(isRecorderIdentity(`${EGRESS_IDENTITY_PREFIX}x`)).toBe(false);
+    expect(isRecorderIdentity(`USER_${RECORDER_IDENTITY_PREFIX}x`)).toBe(false);
+  });
+
+  it('excludes recorder egress from humans and observers', () => {
+    expect(splitJamParticipants(['abc-123', 'EGR_abc-123'])).toEqual({
+      humans: ['abc-123'],
+      observers: 0,
+    });
+  });
+
+  it('counts observers and humans beside recorder egress', () => {
+    expect(
+      splitJamParticipants([
+        'abc-123',
+        'EC_abc-123',
+        'EG_abc-123',
+        'EGR_abc-123',
+        'EGR_def-456',
+      ]),
+    ).toEqual({ humans: ['abc-123', 'EC_abc-123'], observers: 1 });
   });
 });

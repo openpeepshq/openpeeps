@@ -43,18 +43,37 @@ export const apiEndpoint = endpoint({ Param, Query, Output, Error }).handle(
       throw notFound(`Post with id ${param.eventId}`);
     }
 
-    if (
-      serviceScopeMatches({
-        authorization: event.context.authorization,
-        scopeLevel: undefined,
-        resource: { type: 'jams', id: param.eventId },
-      })
-    ) {
+    // Machine egress sessions authenticate with a service token whose signed
+    // `kind` claim selects the identity class, so a human cannot upgrade to a
+    // recorder identity by editing URL parameters (issue #2499). Recorder
+    // egress (`jam-recorder-egress`, minted by startRecording/startRtmpStream)
+    // gets the dedicated RECORDER_IDENTITY_PREFIX identity that
+    // splitJamParticipants never counts as an external observer; observer
+    // links keep the human EGRESS_IDENTITY_PREFIX identity — including
+    // kind-less service tokens minted before the claim existed. Any other
+    // service-token kind falls through to the profile path, which rejects it
+    // (no profile identity), as on main.
+    const kind = event.context.authorization?.kind;
+    const serviceMatch = serviceScopeMatches({
+      authorization: event.context.authorization,
+      scopeLevel: undefined,
+      resource: { type: 'jams', id: param.eventId },
+    });
+    if (serviceMatch && kind === 'jam-recorder-egress') {
       return {
         success: true,
-        token: await createJamEgressToken(jamEvent, recurrenceId).catch(
-          rethrowIfOpenpeepsError,
-        ),
+        token: await createJamEgressToken(jamEvent, recurrenceId, {
+          recorder: true,
+        }).catch(rethrowIfOpenpeepsError),
+        livekitUrl: jams.livekit.url,
+      };
+    }
+    if (serviceMatch && (kind === undefined || kind === 'jam-egress')) {
+      return {
+        success: true,
+        token: await createJamEgressToken(jamEvent, recurrenceId, {
+          recorder: false,
+        }).catch(rethrowIfOpenpeepsError),
         livekitUrl: jams.livekit.url,
       };
     }

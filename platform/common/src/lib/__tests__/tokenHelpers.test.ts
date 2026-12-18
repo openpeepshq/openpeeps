@@ -25,6 +25,22 @@ describe('isServiceOnlyJwt', () => {
   });
 });
 
+describe('authorizationSchema extra-claim tolerance (issue #2499)', () => {
+  // Jam egress service tokens carry a `kind` claim selecting the identity
+  // class; the Authorization schema must keep accepting payloads with it.
+  it('still parses a service-only token that carries a kind claim', async () => {
+    const jwt = await new SignJWT({
+      identities: { service: 'observer' },
+      scopes: [],
+      kind: 'jam-egress',
+    })
+      .setProtectedHeader({ alg: 'HS256' })
+      .sign(new TextEncoder().encode('test'));
+    expect(isServiceOnlyJwt(jwt)).toBe(true);
+    expect(isAccountlessJwt(jwt)).toBe(false);
+  });
+});
+
 describe('isAccountlessJwt', () => {
   it('is true for guest profile without account', async () => {
     expect(isAccountlessJwt(await unsignedJwt({ profile: 'guest-1' }))).toBe(

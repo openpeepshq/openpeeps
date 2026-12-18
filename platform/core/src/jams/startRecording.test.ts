@@ -19,17 +19,18 @@ const h = vi.hoisted(() => {
     createJamEvent: vi.fn().mockResolvedValue({}),
     roomService: vi.fn().mockResolvedValue(undefined),
     connectRecording: vi.fn(),
+    startWebEgress: vi.fn(async () => ({ egressId: 'egress-1' })),
   };
 });
 
 vi.mock('livekit-server-sdk', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   EgressClient: class {
-    async startWebEgress() {
+    async startWebEgress(url: string, output: unknown, options: unknown) {
       if (h.egress.error) {
         throw h.egress.error;
       }
-      return { egressId: 'egress-1' };
+      return h.startWebEgress(url, output, options);
     }
   },
   // Stub so startRecording's participant notification resolves without
@@ -43,9 +44,16 @@ vi.mock('livekit-server-sdk', async (importOriginal) => ({
       }
       return undefined;
     }
+    async listRooms() {
+      // The jam room is open for the RTMP gate (assertJamRoomOpen).
+      return [{ name: 'room' }];
+    }
   },
 }));
-vi.mock('../db', () => ({ allpeepDb: h.allpeepDb }));
+vi.mock('../db', async (importOriginal) => ({
+  ...(await importOriginal()),
+  allpeepDb: h.allpeepDb,
+}));
 vi.mock('../config', () => ({
   config: vi.fn().mockResolvedValue({
     jams: {
@@ -55,16 +63,21 @@ vi.mock('../config', () => ({
         apiSecret: 'secret',
       },
     },
+    secrets: { jwt: 'recorder-e2e-secret' },
   }),
 }));
 vi.mock('../server', () => ({
   serverRootUrl: vi.fn().mockResolvedValue('https://app.test'),
 }));
-vi.mock('../accessTokens/tokens', () => ({
-  createSignedServiceToken: vi.fn().mockResolvedValue({ signedToken: 'svc' }),
+vi.mock('../accessTokens/mutations', () => ({
+  createAccessToken: (_p: unknown, data: unknown, id: string) =>
+    Promise.resolve({ id, ...(data as object) }),
+  revokeAccessToken: vi.fn(),
 }));
-vi.mock('./finders', () => ({
+vi.mock('./finders', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./finders')>()),
   findActiveRecording: h.findActiveRecording,
+  findActiveRtmpStream: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock('./mutations', () => ({
   createJamEvent: h.createJamEvent,
@@ -88,7 +101,8 @@ vi.mock('./helpers', () => ({
   connectRecording: h.connectRecording,
 }));
 
-import { startRecording } from './livekit';
+import { decodeJwt } from 'jose';
+import { startRecording, startRtmpStream } from './livekit';
 import type { JamRecording } from '@openpeepshq/common/types';
 
 const profile = { id: '01970000-0000-7000-8000-000000000001' } as never;
@@ -100,6 +114,11 @@ let active: JamRecording;
 describe('startRecording', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // clearAllMocks wipes the hoisted default impl of the startWebEgress
+    // spy; restore it so the non-URL tests keep behaving as before.
+    h.startWebEgress.mockImplementation(async () => ({
+      egressId: 'egress-1',
+    }));
     h.egress.error = undefined;
     h.allpeepDb.mockResolvedValue({ db: {} });
     h.connectRecording.mockResolvedValue({
@@ -114,6 +133,53 @@ describe('startRecording', () => {
       updatedAt: '2026-11-27T12:00:00.000Z',
     } as JamRecording;
     h.updateJamRecording.mockResolvedValue(active);
+  });
+
+  // Regression pin for the exact bug of issue #2499: the egress browser must
+  // load the observer page with a jam-recorder-egress service token (the URL
+  // the observer link carried is rewritten), so a helper swap back to the
+  // human-observer token would fail these tests while the mocked-'svc' runs
+  // stayed green.
+  it('serves the egress browser a recorder-class token in the URL', async () => {
+    await startRecording(profile, jamPost);
+
+    expect(h.startWebEgress).toHaveBeenCalledTimes(1);
+    const url = h.startWebEgress.mock.calls[0][0] as string;
+    const token = new URL(url).searchParams.get('token') ?? '';
+    const payload = decodeJwt(token) as {
+      kind?: string;
+      identities?: { service?: string };
+    };
+    expect(payload.kind).toBe('jam-recorder-egress');
+    expect(payload.identities?.service).toBeTypeOf('string');
+  });
+
+  // The RTMP path builds its egress URL through the same helpers, so a
+  // regression would only live in one leg if only one were pinned.
+  it('serves the RTMP egress browser a recorder-class token in the URL', async () => {
+    await startRtmpStream(profile, jamPost, 'rtmp://rtmp.test/live key');
+
+    expect(h.startWebEgress).toHaveBeenCalledTimes(1);
+    const url = h.startWebEgress.mock.calls[0][0] as string;
+    const token = new URL(url).searchParams.get('token') ?? '';
+    const payload = decodeJwt(token) as { kind?: string };
+    expect(payload.kind).toBe('jam-recorder-egress');
+  });
+
+  // S2: the token rewrite must survive the occurrence tail — the URL keeps
+  // `token=` first and only the occurrence param is appended after it, but a
+  // regex swap gone greedy (or a re-encoded URL) would drop or duplicate it.
+  it('keeps the occurrence tail when rewriting the egress token', async () => {
+    await startRecording(profile, jamPost, 'rec-1');
+
+    const url = h.startWebEgress.mock.calls[0][0] as string;
+    const params = new URL(url).searchParams;
+    const token = params.get('token') ?? '';
+    const payload = decodeJwt(token) as { kind?: string };
+    expect(payload.kind).toBe('jam-recorder-egress');
+    expect(params.get('occurrence')).toBe('rec-1');
+    expect(params.get('observer')).toBe('true');
+    expect([...params.keys()].filter((k) => k === 'token')).toHaveLength(1);
   });
 
   it('throws when the recordStart event cannot be persisted, since the UI keys off it', async () => {
