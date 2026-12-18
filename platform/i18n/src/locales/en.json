@@ -5,7 +5,7 @@
       "submit": "Sign In",
       "error": "Invalid credentials",
       "invalidCredentials": "This email/password combination doesn't match a valid account.",
-      "loading": "Signing in…",
+      "loading": "Signing in\u2026",
       "success": "Successfully logged in",
       "heading": "Login",
       "welcomeBack": "Welcome back, enter details below to log into your community",
@@ -20,7 +20,7 @@
       "seeCommunityFeed": "See community feed",
       "loginWith": "Login with {{provider}}",
       "loginLink": "Continue to sign in",
-      "redirectingToSso": "Redirecting you to sign in…",
+      "redirectingToSso": "Redirecting you to sign in\u2026",
       "adminLogin": "Administrator login",
       "continueInBrowser": "Continue in browser",
       "browserError": "Browser sign-in failed. Please try again."
@@ -29,7 +29,7 @@
       "title": "Sign Up",
       "submit": "Sign Up",
       "error": "Registration failed",
-      "loading": "Creating account…",
+      "loading": "Creating account\u2026",
       "success": "Account created successfully",
       "verificationReminder": "We've sent you a verification email. Check your inbox and click the link to verify your address.",
       "welcome": "Welcome",
@@ -69,7 +69,7 @@
       "submit": "Reset",
       "error": "Password reset failed",
       "success": "Password reset email sent.  Please check your spam folder if you don't see it in a few minutes.",
-      "loading": "Sending reset email…",
+      "loading": "Sending reset email\u2026",
       "heading": "Reset Password",
       "newPassword": "New Password",
       "confirmPassword": "Confirm Password",
@@ -97,7 +97,7 @@
       "title": "Guest Access",
       "submit": "Continue as Guest",
       "error": "Failed to get guest access",
-      "loading": "Getting guest access…"
+      "loading": "Getting guest access\u2026"
     },
     "signedInAs": "Signed in as {{name}}",
     "goToCommunity": "Go to community",
@@ -105,13 +105,13 @@
     "emails": {
       "validation": {
         "success": "Your email is now verified. You may fully participate in the community.",
-        "loading": "Verifying your email…",
+        "loading": "Verifying your email\u2026",
         "error": "This verification link is invalid or has expired.",
         "errorHeading": "Verification failed"
       }
     },
     "sso": {
-      "signingIn": "Signing you in…"
+      "signingIn": "Signing you in\u2026"
     },
     "validateEmail": {
       "invalidToken": "Invalid or expired validation token"
@@ -214,7 +214,8 @@
     "noBio": "No bio yet",
     "posts": "Posts",
     "tabs": {
-      "label": "Profile sections"
+      "label": "Profile sections",
+      "plugins": {}
     },
     "activity": {
       "tab": "Activity",
@@ -259,8 +260,8 @@
       "displayName": "Display Name",
       "handle": "Handle",
       "handlePlaceholder": "your-handle",
-      "handleHint": "1–16 characters. Letters, numbers, underscores, and hyphens only — no spaces or punctuation.",
-      "handleInvalid": "Handle must be 1–16 characters: letters, numbers, underscores, or hyphens (no spaces or punctuation)",
+      "handleHint": "1\u201316 characters. Letters, numbers, underscores, and hyphens only \u2014 no spaces or punctuation.",
+      "handleInvalid": "Handle must be 1\u201316 characters: letters, numbers, underscores, or hyphens (no spaces or punctuation)",
       "handleReserved": "That handle is reserved. Please choose another.",
       "bio": "Bio",
       "bioPlaceholder": "Tell us about yourself",
@@ -345,13 +346,13 @@
     },
     "search": {
       "placeholder": "Search for people",
-      "profilesPlaceholder": "Search profiles…",
+      "profilesPlaceholder": "Search profiles\u2026",
       "noResults": "No results found",
       "noProfilesAvailable": "No profiles available"
     },
     "selector": {
       "title": "Select profiles",
-      "search": "Search profiles…",
+      "search": "Search profiles\u2026",
       "empty": "No profiles available",
       "emptySearch": "No results found",
       "confirm": "OK",
@@ -374,7 +375,7 @@
     },
     "block": {
       "title": "Block @{{handle}}",
-      "description": "Are you sure you want to block @{{handle}}? You will no longer see each other or each other’s posts.",
+      "description": "Are you sure you want to block @{{handle}}? You will no longer see each other or each other\u2019s posts.",
       "confirm": "Block",
       "unblock": "Unblock",
       "blockedTitle": "You have blocked this profile",
@@ -389,7 +390,7 @@
       "saveDraft": "Save draft",
       "draftSavedToast": "Draft saved",
       "errorGeneric": "An error occurred while creating the post",
-      "loading": "Creating post…",
+      "loading": "Creating post\u2026",
       "success": "Post created",
       "successToast": "Post created successfully",
       "note": {
@@ -399,7 +400,7 @@
     "delete": {
       "confirm": "Are you sure you want to delete this post?",
       "success": "Post deleted",
-      "deleting": "Deleting…"
+      "deleting": "Deleting\u2026"
     },
     "react": {
       "error": "Failed to react to post"
@@ -484,7 +485,7 @@
         "seeWhoVotedTitle": "See who voted",
         "multipleAnswersDescription": "Allow people to choose multiple answers",
         "votersVisibleDescription": "Allow everyone to see who voted and what option they voted for",
-        "question": "Poll question…",
+        "question": "Poll question\u2026",
         "expiresAt": "Expires at"
       },
       "changeAudience": "Change audience",
@@ -522,7 +523,7 @@
       "seeThread": "See Thread",
       "seeEvent": "View Event",
       "react": "React",
-      "orphanedReaction": "No longer allowed — tap to remove",
+      "orphanedReaction": "No longer allowed \u2014 tap to remove",
       "reply": "Reply",
       "repost": "Repost"
     },
@@ -539,7 +540,7 @@
       "repostToCommunity": "Repost to community",
       "repostToCommunitySuccess": "Shared to the community",
       "repostToCommunityError": "Couldn't share to the community",
-      "reposting": "Reposting…",
+      "reposting": "Reposting\u2026",
       "directMessage": "Direct message",
       "sendInMessage": "Send in a message",
       "otherOptions": "Other options",
@@ -548,14 +549,14 @@
       "linkCopied": "Link copied",
       "copyFailed": "Couldn't copy the link",
       "shareFailed": "Couldn't share the post",
-      "systemShare": "Share via…",
+      "systemShare": "Share via\u2026",
       "downloadCalendarIcs": "Add to Calendar",
       "downloadCalendarIcsTitle": "Download .ics file",
-      "shareIntoGroup": "Share into group…",
+      "shareIntoGroup": "Share into group\u2026",
       "shareIntoGroupPickerTitle": "Share into a group",
       "noShareableGroups": "You can't post to any group",
       "sharedIntoGroup": "Shared into {{name}}",
-      "sendToConversation": "Send to conversation…",
+      "sendToConversation": "Send to conversation\u2026",
       "sendToConversationPickerTitle": "Send to a conversation",
       "noConversations": "You don't have any conversations yet",
       "sentToConversation": "Sent to {{name}}"
@@ -564,14 +565,14 @@
       "previous": "Previous",
       "next": "Next",
       "close": "Close",
-      "videoProcessing": "Preparing video…",
+      "videoProcessing": "Preparing video\u2026",
       "videoError": "This video could not be prepared for playback.",
       "openDocument": "Open file"
     },
     "replyBox": {
       "reply": "Reply",
       "logInToReply": "Log in to reply",
-      "addReplyPlaceholder": "Add a reply…"
+      "addReplyPlaceholder": "Add a reply\u2026"
     },
     "replyModal": {
       "title": "Reply",
@@ -683,7 +684,7 @@
       "title": "Delete this event?"
     },
     "article": {
-      "readMore": "Read More…",
+      "readMore": "Read More\u2026",
       "minutesToRead": "{{count}} min read"
     },
     "bookmark": {
@@ -775,7 +776,7 @@
       "confirm": "Confirm",
       "deleteButton": "Delete",
       "cancel": "Cancel",
-      "deleting": "Deleting…",
+      "deleting": "Deleting\u2026",
       "successMessage": "Group deleted successfully!",
       "errorMessage": "Failed to delete group",
       "toastError": "Couldn't delete group. Please try again later."
@@ -791,7 +792,7 @@
       "title": "Make Admin",
       "description": "Are you sure you want to make @{{handle}} an admin?",
       "confirm": "Grant Privileges",
-      "loading": "Granting privileges…",
+      "loading": "Granting privileges\u2026",
       "successMessage": "Admin privileges granted successfully",
       "errorMessage": "Failed to grant admin privileges"
     },
@@ -799,7 +800,7 @@
       "title": "Remove Admin Privileges",
       "description": "Are you sure you want to remove admin privileges from @{{handle}}?",
       "confirm": "Remove Privileges",
-      "loading": "Removing privileges…",
+      "loading": "Removing privileges\u2026",
       "successMessage": "Admin privileges removed successfully",
       "errorMessage": "Failed to remove admin privileges"
     },
@@ -807,7 +808,7 @@
       "title": "Remove Member",
       "description": "Are you sure you want to remove @{{handle}} from group?",
       "confirm": "Remove",
-      "loading": "Removing…",
+      "loading": "Removing\u2026",
       "successMessage": "Member removed successfully",
       "errorMessage": "Failed to remove member"
     },
@@ -948,11 +949,11 @@
     },
     "capabilities": {
       "title": "Role capabilities",
-      "description": "Choose what each relationship can do. “None” applies to everyone (including signed-in users). “Local” applies only to profiles with the core-local community role. Owner is omitted because owners always have full access.",
+      "description": "Choose what each relationship can do. \u201cNone\u201d applies to everyone (including signed-in users). \u201cLocal\u201d applies only to profiles with the core-local community role. Owner is omitted because owners always have full access.",
       "capability": "Capability",
       "allowAll": "All",
       "coveredByWildcard": "Granted by allow-all; uncheck to exclude",
-      "stateHint": "Click a cell to cycle: empty → allow (+) → deny (−). ~ = allowed by “All” or by the none column (applies to everyone). × = denied by a wildcard and cannot be changed.",
+      "stateHint": "Click a cell to cycle: empty \u2192 allow (+) \u2192 deny (\u2212). ~ = allowed by \u201cAll\u201d or by the none column (applies to everyone). \u00d7 = denied by a wildcard and cannot be changed.",
       "state": {
         "none": "Not set",
         "implicit-remove": "Denied by wildcard (locked)",
@@ -1075,7 +1076,7 @@
     "join": {
       "submit": "Join Jam",
       "error": "Failed to join jam",
-      "waiting": "Waiting for approval…",
+      "waiting": "Waiting for approval\u2026",
       "requestToJoin": "Request to join",
       "ctaJoin": "Join",
       "ctaStart": "Start",
@@ -1116,9 +1117,9 @@
       "cameraOffSuccess": "Participant camera turned off successfully",
       "cameraOffError": "Failed to turn off participant camera",
       "muteParticipant": "Mute Participant",
-      "muting": "muting…",
+      "muting": "muting\u2026",
       "turnOffCamera": "Turn off Camera",
-      "turningOffCamera": "Turning off…",
+      "turningOffCamera": "Turning off\u2026",
       "removeSuccess": "Participant removed from the jam",
       "removeError": "Failed to remove participant",
       "removeConfirm": "Remove this person from the jam? They will not be able to rejoin."
@@ -1131,16 +1132,16 @@
       "rejectSuccess": "Participant rejected successfully",
       "rejectError": "Failed to reject participant",
       "admitParticipant": "Admit",
-      "admitting": "Admitting…",
+      "admitting": "Admitting\u2026",
       "rejectParticipant": "Reject",
-      "rejecting": "Rejecting…",
+      "rejecting": "Rejecting\u2026",
       "streamError": "Unable to reach the waiting room"
     },
     "recording": {
       "stopTitle": "Stop recording",
       "recordTitle": "Record this jam",
-      "starting": "Starting recording…",
-      "stopping": "Stopping recording…",
+      "starting": "Starting recording\u2026",
+      "stopping": "Stopping recording\u2026",
       "stopped": "Recording stopped",
       "started": "Recording started",
       "stopError": "Failed to stop recording",
@@ -1206,7 +1207,7 @@
       "turnOn": "Turn on",
       "turnOff": "Turn off",
       "switchTitle": "Switch Device",
-      "loadingDevices": "Loading available devices …",
+      "loadingDevices": "Loading available devices \u2026",
       "microphone": "microphone",
       "camera": "camera",
       "defaultSpeaker": "Default Speaker",
@@ -1274,7 +1275,7 @@
       "rtmpHeading": "Live stream",
       "rtmpHelp": "Paste the RTMP URL and stream key from StreamYard to push this jam out live.",
       "rtmpUrlLabel": "RTMP URL",
-      "rtmpUrlPlaceholder": "rtmps://…",
+      "rtmpUrlPlaceholder": "rtmps://\u2026",
       "rtmpStreamKeyLabel": "Stream key",
       "rtmpStart": "Start stream",
       "rtmpStop": "Stop stream",
@@ -1330,18 +1331,18 @@
     "unavailable": {
       "message": "Jams are unavailable because LiveKit is not connected.",
       "diagnose": "Diagnose LiveKit",
-      "diagnoseHint": "Open Diagnostics → LiveKit in the web admin (/admin/diagnostics/livekit)."
+      "diagnoseHint": "Open Diagnostics \u2192 LiveKit in the web admin (/admin/diagnostics/livekit)."
     },
     "room": {
       "pageTitle": "Jam Room - {{name}}",
       "observerConnecting": "Waiting for connecting to the jam",
       "jamNotActive": "This Jam is not active",
-      "loading": "Loading jam…",
+      "loading": "Loading jam\u2026",
       "notFound": "Jam not found",
       "viewEvent": "View event",
-      "autoRsvpInProgress": "Registering you for this event…",
+      "autoRsvpInProgress": "Registering you for this event\u2026",
       "autoRsvpError": "Failed to register for this event.",
-      "reconnecting": "Reconnecting to the jam…",
+      "reconnecting": "Reconnecting to the jam\u2026",
       "removedFromJam": "You were removed from this jam."
     },
     "participant": {
@@ -1369,7 +1370,7 @@
       "createTitle": "Create Service Access Token",
       "createDescription": "Create a service token for integrations. Copy the token value when it is created.",
       "create": "Create Service Token",
-      "creating": "Creating…",
+      "creating": "Creating\u2026",
       "createError": "Failed to create service token.",
       "name": "Name",
       "nameRequired": "Name is required.",
@@ -1432,8 +1433,8 @@
       "refundDescription": "Refund the most recent paid invoice. This action is irreversible and is logged in the audit trail.",
       "refundSuccess": "Invoice refunded: {{amount}}",
       "refundError": "Could not refund the invoice",
-      "disabled": "Paid membership is not active on this instance. Enable it in Configuration → Payments to manage subscriptions.",
-      "loading": "Loading…",
+      "disabled": "Paid membership is not active on this instance. Enable it in Configuration \u2192 Payments to manage subscriptions.",
+      "loading": "Loading\u2026",
       "loadError": "Failed to load the subscriber list."
     },
     "plugins": {
@@ -1499,7 +1500,7 @@
       "generateError": "Could not create the invite link",
       "autoJoinGroups": "Auto-join groups",
       "autoJoinGroupsHint": "People who register with this link are added as members of the groups you select.",
-      "selectGroupsPlaceholder": "Select groups…",
+      "selectGroupsPlaceholder": "Select groups\u2026",
       "noGroupsToAdd": "You cannot add members to any group yet. Join a group where you have permission to add members (for example as an admin), then try again."
     },
     "signupChart": {
@@ -1522,7 +1523,7 @@
       "description": "All backups are stored in the server temporarily. Please download the backups and store them in a safe place. You can restore the backups by uploading them here.",
       "noBackupsFound": "No Backups found",
       "errorFetching": "Error fetching",
-      "loading": "Loading…",
+      "loading": "Loading\u2026",
       "testRestore": {
         "title": "Use Test Backup",
         "confirm": "Are you sure you want to use Test Backup data?",
@@ -1545,9 +1546,9 @@
     "media": {
       "title": "Media",
       "description": "Removing a post or jam recording leaves the file on the server, because another post, the welcome page, the about page, the code of conduct, a profile, or a custom field may still link to it. Garbage collection deletes a file {{days}} days after it first has no live link. Delete now removes a file immediately.",
-      "counts": "{{total}} files · {{unused}} unused · {{inUse}} in use",
+      "counts": "{{total}} files \u00b7 {{unused}} unused \u00b7 {{inUse}} in use",
       "search": "Search by file id",
-      "loading": "Loading…",
+      "loading": "Loading\u2026",
       "error": "Could not load media files",
       "empty": "No media files",
       "open": "Open",
@@ -1564,7 +1565,7 @@
         "unseen": "Unused"
       },
       "collects": {
-        "referenced": "Kept — still linked",
+        "referenced": "Kept \u2014 still linked",
         "pending": "Deletes {{date}}",
         "due": "Deletes on the next run",
         "unseen": "Recorded on the next run"
@@ -1582,23 +1583,23 @@
       "browseTab": "Browse",
       "sqlTab": "SQL",
       "tables": "Tables",
-      "loading": "Loading…",
+      "loading": "Loading\u2026",
       "selectTable": "Select a table to browse rows.",
       "filterColumn": "Filter column",
-      "anyColumn": "—",
+      "anyColumn": "\u2014",
       "filterValue": "Contains",
       "applyFilter": "Apply",
       "clearFilter": "Clear",
       "downloadCsv": "Download CSV",
       "loadError": "Failed to load rows.",
-      "showing": "Showing {{from}}–{{to}} of {{total}}",
+      "showing": "Showing {{from}}\u2013{{to}} of {{total}}",
       "prev": "Prev",
       "next": "Next",
       "runSql": "Run",
       "pageSize": "Rows",
       "pageSizeAll": "All",
-      "sqlMeta": "{{command}} — {{count}} row(s)",
-      "sqlMetaTruncated": "{{command}} — showing {{shown}} of {{count}} row(s)",
+      "sqlMeta": "{{command}} \u2014 {{count}} row(s)",
+      "sqlMetaTruncated": "{{command}} \u2014 showing {{shown}} of {{count}} row(s)",
       "editTitle": "Edit {{column}}",
       "cancel": "Cancel",
       "save": "Save"
@@ -2028,9 +2029,9 @@
       "info": {
         "totalMembers": "Count of non-deleted member profiles created on or before the end of the selected range (all-time cumulative).",
         "newMembers": "Profiles created during the selected range. Delta compares to the previous period of the same length.",
-        "activeMembers": "Distinct members who posted, liked, replied, reposted, or bookmarked at least once in the selected range. A member active on multiple days is counted once. Counts live local members only — activity by federated or guest actors still counts toward the activity and post series but not in active members.",
-        "dau": "Average daily active members in the selected range. Active means posted, liked, replied, reposted, or bookmarked that day. Counts live local members only — activity by federated or guest actors still counts toward the activity and post series but not in DAU.",
-        "mau": "Distinct members who posted, liked, replied, reposted, or bookmarked in the 30 days ending at the range end. Counts live local members only — activity by federated or guest actors still counts toward the activity and post series but not in MAU.",
+        "activeMembers": "Distinct members who posted, liked, replied, reposted, or bookmarked at least once in the selected range. A member active on multiple days is counted once. Counts live local members only \u2014 activity by federated or guest actors still counts toward the activity and post series but not in active members.",
+        "dau": "Average daily active members in the selected range. Active means posted, liked, replied, reposted, or bookmarked that day. Counts live local members only \u2014 activity by federated or guest actors still counts toward the activity and post series but not in DAU.",
+        "mau": "Distinct members who posted, liked, replied, reposted, or bookmarked in the 30 days ending at the range end. Counts live local members only \u2014 activity by federated or guest actors still counts toward the activity and post series but not in MAU.",
         "dauMau": "Stickiness: average DAU divided by MAU for the range, as a percentage.",
         "engagementRateMembers": "Average of the daily engagement-rate series for the range. Each day is (likes + comments) / posts that day, as a percentage.",
         "totalPostsPeriod": "Posts created during the selected range (excluding direct messages). Delta compares to the previous period.",
@@ -2038,7 +2039,7 @@
         "postsThisPeriod": "Posts created during the selected range (excluding direct messages).",
         "avgPostsPerDay": "Posts created in the selected range divided by the number of calendar days in the range.",
         "totalGroups": "Count of non-deleted groups existing on or before the end of the selected range.",
-        "jams": "Jam activity in the selected range. Sessions are distinct (jam, occurrence) starts, participants are distinct (member, jam) pairings, minutes are session durations attributed to the day the session started, and unique attendees are distinct members who joined at least one jam. The time series counts sessions per bucket. Note: session and participant counts are live distinct counts, while the chart and CSV re-bucket the daily rollup — a bucket can hold a session whose duration or attendees span multiple days, so the two views can legitimately disagree on the edges.",
+        "jams": "Jam activity in the selected range. Sessions are distinct (jam, occurrence) starts, participants are distinct (member, jam) pairings, minutes are session durations attributed to the day the session started, and unique attendees are distinct members who joined at least one jam. The time series counts sessions per bucket. Note: session and participant counts are live distinct counts, while the chart and CSV re-bucket the daily rollup \u2014 a bucket can hold a session whose duration or attendees span multiple days, so the two views can legitimately disagree on the edges.",
         "jamsOverTime": "Jam sessions started in each time bucket of the range (sessions whose start fell in the bucket).",
         "jamSessions": "Distinct (jam, occurrence) sessions started in the selected range. A recurring jam that met in 12 occurrences counts as 12 sessions.",
         "jamParticipants": "Distinct (member, jam) pairings from attended joins in the selected range. The same member attending three different jams counts as three pairings.",
@@ -2058,7 +2059,7 @@
         "activeUsers": "Active members per time bucket in the selected range.",
         "topMembers": "Members ranked by contributions in the range: posts created plus reactions and replies given.",
         "topPosts": "Posts with the most unique viewers in the selected range.",
-        "topProfiles": "Profiles with the most unique viewers of their profile pages in the selected range. Counts only — viewer identities are never surfaced.",
+        "topProfiles": "Profiles with the most unique viewers of their profile pages in the selected range. Counts only \u2014 viewer identities are never surfaced.",
         "topPages": "In-app routes with the most page views in the selected range. Counts are anonymous aggregates; who viewed a page is not stored.",
         "topOutboundLinks": "External URLs clicked from posts and previews in the selected range. Counts are anonymous aggregates; who clicked is not stored.",
         "signupsByDay": "New member profiles created on each calendar day in the selected range.",
@@ -2085,7 +2086,7 @@
         "tableGroupName": "Group display name (or handle).",
         "tableMembers": "Current total members in the group, with active members underneath (distinct post authors in the group during the range).",
         "tableGroupPosts": "Posts published into the group during the selected range.",
-        "tableGroupEngagement": "(Likes + comments) on group posts ÷ unique viewers of group posts in the range, as a percentage. Can exceed 100% when engagements outnumber viewers.",
+        "tableGroupEngagement": "(Likes + comments) on group posts \u00f7 unique viewers of group posts in the range, as a percentage. Can exceed 100% when engagements outnumber viewers.",
         "tableGroupGrowth": "New memberships (joins) added to the group during the selected range.",
         "tablePage": "In-app pathname that was viewed.",
         "tablePageClicks": "Anonymous page-view counts in the selected range.",
@@ -2379,10 +2380,10 @@
       "darkModeFavicon": "Dark mode favicon",
       "currentIcon": "Current icon",
       "uploadIcon": "Browse and upload an icon",
-      "iconRequirements": "Submit an image (PNG, JPG, SVG, ICO…), at least 70x70. Your image should be 260x260 or more for optimal results.",
+      "iconRequirements": "Submit an image (PNG, JPG, SVG, ICO\u2026), at least 70x70. Your image should be 260x260 or more for optimal results.",
       "currentLogo": "Current logo",
       "uploadLogo": "Browse and upload a logo",
-      "logoRequirements": "Submit an image (PNG, JPG, SVG, ICO…) with an aspect ratio of 4x1.",
+      "logoRequirements": "Submit an image (PNG, JPG, SVG, ICO\u2026) with an aspect ratio of 4x1.",
       "theme": {
         "title": "Theme",
         "description": "Customize the look and feel of your community, including logo, dark and light mode, and brand colors"
@@ -2479,7 +2480,7 @@
         "placeholder": "username",
         "remove": "Remove",
         "empty": "Enter a username to add.",
-        "invalid": "Usernames must be 1–16 characters: letters, numbers, underscores, or hyphens.",
+        "invalid": "Usernames must be 1\u201316 characters: letters, numbers, underscores, or hyphens.",
         "duplicate": "That username is already on the list.",
         "builtInError": "Built-in usernames are always reserved and cannot be changed."
       },
@@ -2604,7 +2605,7 @@
       "dynamicBadge": "self-registered",
       "rotate": "Rotate secret",
       "rotatedTitle": "New client secret",
-      "rotatedWarning": "The old secret no longer works. Copy this one now — it will not be shown again."
+      "rotatedWarning": "The old secret no longer works. Copy this one now \u2014 it will not be shown again."
     }
   },
   "diagnostics": {
@@ -2677,7 +2678,7 @@
       "level": "Level",
       "allLevels": "All levels",
       "filter": "Filter",
-      "filterPlaceholder": "Search…",
+      "filterPlaceholder": "Search\u2026",
       "refresh": "Refresh",
       "autoRefresh": "Auto-refreshing every 5 seconds",
       "showing": "Showing {{count}} of {{total}} entries",
@@ -2727,7 +2728,7 @@
       "optional": "Optional",
       "save": "Save",
       "cancel": "Cancel",
-      "loading": "Loading…",
+      "loading": "Loading\u2026",
       "error": {
         "required": "This field is required",
         "invalid": "Invalid value",
@@ -2775,7 +2776,7 @@
       "altText": "Alt Text"
     },
     "states": {
-      "loading": "Loading…",
+      "loading": "Loading\u2026",
       "never": "Never"
     },
     "entities": {
@@ -2821,14 +2822,14 @@
         "chooseFromLibrary": "Choose from library"
       },
       "send": "Send",
-      "sending": "Sending…",
+      "sending": "Sending\u2026",
       "altTextDescription": "You may add descriptions to your media files here - this can help viewers get more context about your images and documents.",
       "altText": "Alt text"
     },
     "members": {
       "addSuccess": "Member added successfully",
       "addError": "Failed to add member",
-      "adding": "Adding…"
+      "adding": "Adding\u2026"
     },
     "add": "Add",
     "cancel": "Cancel",
@@ -2836,15 +2837,15 @@
     "remove": "Remove",
     "thisDevice": "This device and browser",
     "error": "Error",
-    "loading": "Loading…",
-    "loadingMore": "Loading more…",
-    "posting": "Posting…",
+    "loading": "Loading\u2026",
+    "loadingMore": "Loading more\u2026",
+    "posting": "Posting\u2026",
     "save": "Save",
-    "saving": "Saving…",
+    "saving": "Saving\u2026",
     "send": "Send",
-    "sending": "Sending…",
-    "submitting": "Submitting…",
-    "downloading": "Downloading…",
+    "sending": "Sending\u2026",
+    "submitting": "Submitting\u2026",
+    "downloading": "Downloading\u2026",
     "restoreDefaults": "Restore defaults",
     "notFound": "We couldn't find that page.",
     "backHome": "Back home",
@@ -2875,11 +2876,11 @@
       "send": "Send"
     },
     "search": {
-      "placeholder": "Search all messages…",
-      "inConversation": "Search this conversation…",
+      "placeholder": "Search all messages\u2026",
+      "inConversation": "Search this conversation\u2026",
       "toggle": "Search this conversation",
       "empty": "No messages match \"{{query}}\"",
-      "searching": "Searching…",
+      "searching": "Searching\u2026",
       "error": "Search failed",
       "results": "Message search results",
       "openResult": "Show this message"
@@ -2906,7 +2907,7 @@
         "deleteForEveryone": "Delete for everyone",
         "description": "Are you sure you want to delete this message?",
         "confirm": "Delete",
-        "loading": "Deleting…",
+        "loading": "Deleting\u2026",
         "deleteDescription": "Are you sure you want to delete this message?",
         "deleteSuccess": "Message deleted successfully",
         "deleteError": "Failed to delete message"
@@ -2939,7 +2940,7 @@
     },
     "empty": "No direct messages here",
     "open": "Open conversation",
-    "placeholder": "Write a message…",
+    "placeholder": "Write a message\u2026",
     "title": "Conversation",
     "titleWithYou": "{{names}} and You",
     "participants": {
@@ -2997,7 +2998,7 @@
       "exportDownloadError": "The download failed. Please try again.",
       "exportExpired": "This export has expired. Please start a new one.",
       "exportNotFound": "This export could not be found. Please start a new one.",
-      "exportPreparing": "Preparing your export…",
+      "exportPreparing": "Preparing your export\u2026",
       "exportDownloadFailed": "No app was found to download the file. Please try again.",
       "dangerZone": "Danger zone",
       "deleteAccount": "Delete my account",
@@ -3231,7 +3232,7 @@
       "create": "Create token",
       "createDescription": "Create a personal access token to use the API.",
       "createTitle": "Create token",
-      "creating": "Creating…",
+      "creating": "Creating\u2026",
       "descriptionLabel": "Description",
       "descriptionPlaceholder": "What is this token for?",
       "empty": "No access tokens yet.",
@@ -3260,10 +3261,10 @@
       "introTitle": "Subscribe to the calendar",
       "introDescription": "Get an iCalendar (ICS) feed with the local events, ready to import into any calendar app that supports subscriptions. Creating a link here replaces and revokes any previous one, and each link expires after 90 days.",
       "create": "Create calendar link",
-      "creating": "Creating…",
+      "creating": "Creating\u2026",
       "createError": "Could not create the calendar link.",
       "delete": "Delete link",
-      "deleting": "Deleting…",
+      "deleting": "Deleting\u2026",
       "revokeSuccess": "Calendar link deleted.",
       "revokeError": "Could not delete the calendar link.",
       "copy": "Copy"
@@ -3274,6 +3275,13 @@
       "empty": "No connected apps.",
       "since": "Connected since {{date}}",
       "revoke": "Revoke access"
+    },
+    "plugins": {
+      "title": "Plugins",
+      "description": "Manage plugin settings"
+    },
+    "pluginPage": {
+      "description": "Manage this plugin."
     }
   },
   "form": {
@@ -3398,7 +3406,7 @@
         "title": "Title",
         "uploadError": "Image upload failed. Please try again.",
         "uploadInstructions": "Upload an image from your device:",
-        "uploading": "Uploading image…"
+        "uploading": "Uploading image\u2026"
       }
     },
     "uploadEditModal": {
@@ -3514,7 +3522,7 @@
       "visibilityNotChangeable": "Note:  The event visibility cannot be changed once the event is published.  Make sure you're adding the right people or group.",
       "jamModeratorsDescription": "Click to select Jam moderators",
       "externalEventUrlPlaceholder": "https://example.com/event",
-      "locationPlaceholder": "Search for a place…",
+      "locationPlaceholder": "Search for a place\u2026",
       "imageDescription": "Upload an image for your event",
       "imageSpecs": "Your image should be at least 800 pixels wide with a 16x9 aspect ratio.",
       "repeat": {
@@ -3620,8 +3628,8 @@
     "exportRsvpsError": "Failed to export RSVPs",
     "noRecordings": "No recordings yet.",
     "downloadRecording": "Download recording",
-    "recordingInProgress": "Recording in progress…",
-    "recordingProcessing": "Processing recording…",
+    "recordingInProgress": "Recording in progress\u2026",
+    "recordingProcessing": "Processing recording\u2026",
     "postRecordingReply": "Post to discussion",
     "recordingReplyPosted": "Posted to discussion",
     "postRecordingReplySuccess": "Recording posted to discussion",
@@ -3720,14 +3728,14 @@
       "back": "Back",
       "post": {
         "title": "Report post",
-        "description": "Help us understand the issue, what’s the problem with this post?",
+        "description": "Help us understand the issue, what\u2019s the problem with this post?",
         "anythingElse": "Anything else?",
         "continue": "Continue",
         "confirmMessageHeading": "Are you sure you want to report this post by @{{handle}}?"
       },
       "profile": {
         "title": "Report {{handle}}",
-        "description": "Help us understand the issue, what’s the problem with member?",
+        "description": "Help us understand the issue, what\u2019s the problem with member?",
         "anythingElse": "Anything else?",
         "continue": "Continue",
         "confirmMessageHeading": "Are you sure you want to report @{{handle}}",
@@ -4093,7 +4101,7 @@
       "admin": "Admin"
     },
     "search": {
-      "groupsPlaceholder": "Search groups…",
+      "groupsPlaceholder": "Search groups\u2026",
       "noResults": "No results found",
       "noGroupsAvailable": "No groups available"
     }
@@ -4113,7 +4121,7 @@
       "instanceScoped": "Instance-wide (/{slug})",
       "profileScoped": "Profile-scoped (/@handle/slug)",
       "autoGenerate": "Auto-generate from title on blur",
-      "checking": "Checking…",
+      "checking": "Checking\u2026",
       "available": "Available",
       "taken": "Taken",
       "requiresPermission": "Requires permission",
@@ -4219,7 +4227,7 @@
     "title": "Code of conduct"
   },
   "error": {
-    "validation": "Validation failed.",
+    "validation": "Invalid request.",
     "eventAtCapacity": "This event is full.",
     "eventEnded": "This event has ended.",
     "eventTentativeNotAllowed": "This event only accepts yes or no responses.",
@@ -4251,7 +4259,6 @@
     "notDraftOwner": "Only the author can publish or edit this draft.",
     "alreadyPublished": "This draft has already been published.",
     "postNotPublished": "This post has not been published yet.",
-    "validation": "Invalid request.",
     "jamNotFound": "This jam could not be found.",
     "configExists": "This configuration already exists.",
     "profileRequired": "A profile is required to do this.",
@@ -4287,7 +4294,7 @@
   "payment": {
     "cancelled": "Checkout was cancelled.",
     "success": {
-      "message": "Payment received. Redirecting…"
+      "message": "Payment received. Redirecting\u2026"
     }
   },
   "tags": {
@@ -4297,7 +4304,7 @@
     "followed": "You're following this hashtag",
     "notFollowing": "Follow this hashtag to see posts with it in your feed",
     "following": "Following",
-    "followingLoading": "Following…"
+    "followingLoading": "Following\u2026"
   },
   "feed": {
     "empty": "No posts yet.",
@@ -4313,8 +4320,8 @@
     "connect": "Connect with others",
     "federated": "Federated with other communities",
     "notFederated": "Not federated",
-    "private": "Private — only members can read posts",
-    "public": "Public — visitors can read public posts",
+    "private": "Private \u2014 only members can read posts",
+    "public": "Public \u2014 visitors can read public posts",
     "defaultIntro": "Welcome to this community, hosted on AllPeep.",
     "firstPost": "Make first post",
     "guestSignIn": "Sign in to complete your account setup and see the checklist.",
@@ -4341,7 +4348,7 @@
   },
   "docs": {
     "search": {
-      "placeholder": "Search docs…",
+      "placeholder": "Search docs\u2026",
       "ariaLabel": "Search documentation",
       "noResults": "No matching pages"
     }
@@ -4357,14 +4364,14 @@
       "noUpdateCapability": "You can view but not edit role capabilities without core-roles-update.",
       "newRole": "New role",
       "create": "Create",
-      "creating": "Creating…",
+      "creating": "Creating\u2026",
       "name": "Name",
       "description": "Description",
       "key": "Key",
       "createSuccess": "Role created",
       "defaultRoles": "Default roles",
       "customRoles": "Custom roles",
-      "filterPlaceholder": "Filter roles…",
+      "filterPlaceholder": "Filter roles\u2026",
       "noRolesMatch": "No roles match the filter."
     },
     "relations": {
@@ -4392,7 +4399,7 @@
   },
   "feeds": {
     "drafts": {
-      "filter": "Filter your drafts…"
+      "filter": "Filter your drafts\u2026"
     }
   },
   "validation": {
@@ -4405,7 +4412,7 @@
       "invalid": "Enter a valid email address"
     },
     "handle": {
-      "invalid": "Handle must be 1–16 characters: letters, numbers, underscores, or hyphens (no spaces or punctuation)"
+      "invalid": "Handle must be 1\u201316 characters: letters, numbers, underscores, or hyphens (no spaces or punctuation)"
     },
     "privacy": {
       "agree": "You must agree to the privacy policy"
@@ -4449,7 +4456,7 @@
       "unknownHandles": "Unknown auto-follow handles."
     },
     "adminConfig": {
-      "forbiddenHandles": "Forbidden usernames must be 1–16 letters, numbers, underscores, or hyphens",
+      "forbiddenHandles": "Forbidden usernames must be 1\u201316 letters, numbers, underscores, or hyphens",
       "forbiddenHandlesList": "Forbidden usernames must be a list of strings",
       "profileFieldKeys": "Profile field keys must be non-empty",
       "autoFollowHandles": "Auto-follow handles must be a list of strings"
