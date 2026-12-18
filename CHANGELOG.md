@@ -5,6 +5,7 @@ Changelog for OpenPeeps
 
 ### Features
 
+- **api**: expose maxUploadSize on public server info
 - **admin**: community subscription admin area
 - **groups**: allow group handles to be changed when editing a group
 - **react**: add key search filter to i18n customization screen
