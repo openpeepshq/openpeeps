@@ -4219,7 +4219,6 @@
     "title": "Code of conduct"
   },
   "error": {
-    "validation": "Validation failed.",
     "eventAtCapacity": "This event is full.",
     "eventEnded": "This event has ended.",
     "eventTentativeNotAllowed": "This event only accepts yes or no responses.",

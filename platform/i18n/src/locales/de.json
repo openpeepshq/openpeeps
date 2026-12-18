@@ -4267,7 +4267,6 @@
     "notFound": "Profil nicht gefunden"
   },
   "error": {
-    "validation": "Validierung fehlgeschlagen.",
     "eventAtCapacity": "Diese Veranstaltung ist voll.",
     "eventEnded": "Diese Veranstaltung ist beendet.",
     "eventTentativeNotAllowed": "Diese Veranstaltung akzeptiert nur Ja- oder Nein-Antworten.",
