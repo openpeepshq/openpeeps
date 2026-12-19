@@ -159,14 +159,7 @@ export interface MentionPopoverProps {
   /** i18n copy for the listbox's `aria-label`. */
   label: string;
   /** Caret position in viewport coordinates, captured when the trigger opened. */
-  caretRect: {
-    left: number;
-    right: number;
-    top: number;
-    bottom: number;
-    width: number;
-    height: number;
-  } | null;
+  caretRect: DOMRect | null;
   profiles: PublicProfile[];
   selectedIndex: number;
   onPick: (profile: PublicProfile) => void;
@@ -278,23 +271,22 @@ export const MentionPopover = ({
       data-testid="mention-autocomplete"
     >
       {profiles.map((profile, index) => (
-        <button
+        <div
           key={profile.id}
-          type="button"
           role="option"
           id={`${listboxId}-option-${index}`}
           aria-selected={index === selectedIndex}
           className="hover:bg-surface w-full text-left data-[highlighted]:bg-surface-2"
-          onMouseDown={(e) => {
-            // Prevent the editor blur from closing the list before the
-            // pick lands.
-            e.preventDefault();
-            onPick(profile);
-          }}
           data-highlighted={index === selectedIndex ? true : undefined}
         >
-          <ProfileCard profile={profile} showAction={false} />
-        </button>
+          <ProfileCard
+            profile={profile}
+            showAction={false}
+            onSelect={(p) => {
+              onPick(p);
+            }}
+          />
+        </div>
       ))}
     </div>
   );
