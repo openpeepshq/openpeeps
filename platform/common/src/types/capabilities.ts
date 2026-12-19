@@ -163,6 +163,7 @@ export const roleCapabilities = [
   'core-accounts-update',
   'core-accounts-delete',
   'core-reports-create',
+  'core-reports-read',
   'core-reports-update',
   'core-groups-create',
   'core-groups-read',

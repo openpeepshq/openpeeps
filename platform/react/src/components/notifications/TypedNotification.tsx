@@ -660,6 +660,36 @@ function ReportResolvedNotification({
   );
 }
 
+function ModeratorReportNotification({
+  notification,
+}: {
+  notification: PublicNotification;
+}) {
+  const t = useT();
+  // The sender is the reporter (reportCreated) or the moderator who acted
+  // (reportReopened / reportClosed); the wrapper renders their avatar and
+  // name. All three types share one neutral one-line row (#146).
+  const key =
+    notification.type === 'reportCreated'
+      ? 'notification.reportCreated.text'
+      : notification.type === 'reportReopened'
+        ? 'notification.reportReopened.text'
+        : 'notification.reportClosed.text';
+  return (
+    <NotificationWrapper seen={notification.seen} showProfile>
+      <div className="px-4 py-2">
+        <p className="flex items-center gap-2 text-sm font-semibold">
+          <Flag className="size-4" />
+          {t(key)}
+        </p>
+        <p className="text-muted-foreground mt-1 text-sm">
+          <UpdatingDate date={notification.createdAt} />
+        </p>
+      </div>
+    </NotificationWrapper>
+  );
+}
+
 function JamNotification({
   notification,
 }: {
@@ -783,6 +813,9 @@ const TYPED: Partial<
   newProfile: NewProfileNotification,
   newGroupPost: NewGroupPostNotification,
   reportResolved: ReportResolvedNotification,
+  reportCreated: ModeratorReportNotification,
+  reportReopened: ModeratorReportNotification,
+  reportClosed: ModeratorReportNotification,
 };
 
 export function TypedNotification({

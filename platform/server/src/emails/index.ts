@@ -33,6 +33,9 @@ import groupMemberLeftTemplate from './notifications/groupMemberLeft';
 import groupAddedTemplate from './notifications/groupAdded';
 import newGroupPostTemplate from './notifications/new-group-post';
 import reportResolvedTemplate from './notifications/report-resolved';
+import reportCreatedTemplate from './notifications/report-created';
+import reportReopenedTemplate from './notifications/report-reopened';
+import reportClosedTemplate from './notifications/report-closed';
 
 export { reactEmailRenderer } from './renderer';
 export type { ReactEmailTemplate } from './types';
@@ -75,4 +78,7 @@ export const registerDefaultEmailTemplates = () => {
   register('notification-groupAdded', groupAddedTemplate);
   register('notification-newGroupPost', newGroupPostTemplate);
   register('notification-reportResolved', reportResolvedTemplate);
+  register('notification-reportCreated', reportCreatedTemplate);
+  register('notification-reportReopened', reportReopenedTemplate);
+  register('notification-reportClosed', reportClosedTemplate);
 };

@@ -23,6 +23,9 @@ import { default as rsvp } from './rsvp';
 import { default as rsvpCanceled } from './rsvpCanceled';
 import { default as waitlistOffer } from './waitlistOffer';
 import { default as reportResolved } from './reportResolved';
+import { default as reportCreated } from './reportCreated';
+import { default as reportReopened } from './reportReopened';
+import { default as reportClosed } from './reportClosed';
 import type {
   NotificationHandler,
   NotificationType,
@@ -52,6 +55,13 @@ const defaultNotificationsHandlers: NotificationHandler[] = [
   rsvpCanceled,
   waitlistOffer,
   reportResolved,
+  // Moderator-facing moderation notices (#146). Both `reportUpdated` handlers
+  // share one eventHandler (`reportContext.reportUpdatedHandler`); the
+  // previous-resolution gating decides which of the two types — if any —
+  // fires.
+  reportCreated,
+  reportReopened,
+  reportClosed,
 ];
 
 export const defaultNotificationTypes: NotificationType[] =

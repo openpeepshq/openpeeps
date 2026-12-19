@@ -32,7 +32,7 @@ export const apiEndpoint = endpoint({ Param, Input, Output, Error }).handle(
       throw notFound();
     }
 
-    await resolveReport(report, input.resolution);
+    await resolveReport(report, input.resolution, event.context.currentProfile);
 
     if (event.context.currentProfile) {
       void auditAction(event, event.context.currentProfile, {
