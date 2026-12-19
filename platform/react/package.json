@@ -1,6 +1,6 @@
 {
   "name": "@openpeepshq/react",
-  "version": "0.64.2",
+  "version": "0.65.0",
   "license": "MIT",
   "type": "module",
   "main": "./dist/index.js",
@@ -57,7 +57,7 @@
     "i18next": "^26.3.4",
     "i18next-http-backend": "^4.0.10",
     "js-base64": "^3.7.7",
-    "livekit-client": "2.19.2",
+    "livekit-client": "2.26.3",
     "lucide-react": "^0.469.0",
     "marked": "^15.0.6",
     "qrcode": "^1.5.4",
