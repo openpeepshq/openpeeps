@@ -12,6 +12,12 @@
  * parse/SelectorType/AttributeAction, unchanged in 8.1.0) is the
  * remediation.
  *
+ * Duplicate report: #2498 lists the same three advisories from a later
+ * audit. Re-verified 2026-12-19 on main: the newest react-native-svg
+ * (15.16.2) still declares css-select ^5.1.0, so no upstream fix has
+ * shipped and the override stays the remediation; `pnpm audit` (pnpm
+ * 11.1.3) reports no css-what findings on the current lockfile.
+ *
  * CI has no pnpm audit gate, so this pins the remediation against
  * regression:
  * 1. no css-what below 8.1.0 is resolved anywhere in pnpm-lock.yaml
