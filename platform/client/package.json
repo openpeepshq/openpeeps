@@ -42,7 +42,7 @@
     "@typescript-eslint/parser": "^8.72.0",
     "eslint": "^10.14.0",
     "i18next": "^26.3.4",
-    "livekit-client": "^2.19.2",
+    "livekit-client": "^2.26.3",
     "prettier": "^3.4.2",
     "tsc-alias": "^1.8.10",
     "typescript": "^6.0.2",
