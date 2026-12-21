@@ -3321,6 +3321,7 @@
       "contentArea": {
         "editableMarkdown": "Editable markdown"
       },
+      "mentionListboxLabel": "Profile mentions",
       "codeBlock": {
         "inlineLanguage": "Language",
         "language": "Code block language",

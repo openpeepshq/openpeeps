@@ -22,13 +22,14 @@ import { OpenpeepsComposerInput } from './OpenpeepsComposerInput';
 // mechanism.
 import './RichMarkdownEditor';
 
-const { useMediaUpload } = vi.hoisted(() => ({
+const { useMediaUpload, useSearchProfiles } = vi.hoisted(() => ({
   useMediaUpload: vi.fn(),
+  useSearchProfiles: vi.fn(),
 }));
 
 vi.mock('../../../contexts/openpeeps', () => ({
   useOpenpeeps: () => ({
-    openpeepsApi: { useMediaUpload },
+    openpeepsApi: { useMediaUpload, useSearchProfiles },
   }),
 }));
 
@@ -98,6 +99,7 @@ describe('OpenpeepsComposerInput real rich surface', () => {
       globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
     ).IS_REACT_ACT_ENVIRONMENT = true;
     useMediaUpload.mockReturnValue({ upload: vi.fn() });
+    useSearchProfiles.mockReturnValue({ data: { pages: [] } });
     container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);
