@@ -24,7 +24,11 @@ export type SearchHooks = {
   useSearchGroups: (q: string, limit?: number) => OffsetSearch<GroupWithMeta>;
   useSearchPosts: (q: string, limit?: number) => OffsetSearch<PublicPost>;
   useSearchJams: (q: string, limit?: number) => OffsetSearch<PublicPost>;
-  useSearchProfiles: (q: string, limit?: number) => OffsetSearch<PublicProfile>;
+  useSearchProfiles: (
+    q: string,
+    limit?: number,
+    options?: { enabled?: boolean },
+  ) => OffsetSearch<PublicProfile>;
   useSearchEvents: (q: string, limit?: number) => OffsetSearch<PublicPost>;
   useSearchCounts: (q: string) => Query<SearchResultCounts>;
 };
@@ -45,10 +49,11 @@ export const searchHooks = (client: OpenpeepsClient): SearchHooks => ({
       queryParams: { q, limit: limit },
       pageSize: 15,
     }),
-  useSearchProfiles: (q: string, limit = 15) =>
+  useSearchProfiles: (q: string, limit = 15, options?: { enabled?: boolean }) =>
     infiniteOffsetQueryApiHook(client.search.profiles, {
       queryParams: { q, limit: limit },
       pageSize: 15,
+      enabled: options?.enabled ?? true,
     }),
   useSearchEvents: (q: string, limit = 15) =>
     infiniteOffsetQueryApiHook(client.search.events, {
