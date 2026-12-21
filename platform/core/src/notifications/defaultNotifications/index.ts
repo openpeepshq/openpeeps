@@ -23,6 +23,9 @@ import { default as rsvp } from './rsvp';
 import { default as rsvpCanceled } from './rsvpCanceled';
 import { default as waitlistOffer } from './waitlistOffer';
 import { default as reportResolved } from './reportResolved';
+import { default as reportCreated } from './reportCreated';
+import { default as reportReopened } from './reportReopened';
+import { default as reportClosed } from './reportClosed';
 import type {
   NotificationHandler,
   NotificationType,
@@ -52,6 +55,14 @@ const defaultNotificationsHandlers: NotificationHandler[] = [
   rsvpCanceled,
   waitlistOffer,
   reportResolved,
+  // Moderator-facing moderation notices (#146). The two `reportUpdated`
+  // handlers each bind a transition-scoped handler
+  // (`reportContext.reportUpdatedHandlerFor`) — `registerOnceHandler` does
+  // not dedupe registrations, so a shared handler would run twice per
+  // emission and notify every moderator twice.
+  reportCreated,
+  reportReopened,
+  reportClosed,
 ];
 
 export const defaultNotificationTypes: NotificationType[] =

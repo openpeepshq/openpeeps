@@ -3122,6 +3122,18 @@
         "reportResolved": {
           "label": "Berichtsergebnis",
           "description": "Benachrichtigung erhalten, wenn ein von Ihnen eingereichter Bericht von einem Moderator geprüft wurde"
+        },
+        "reportCreated": {
+          "label": "Neuer Moderationsbericht",
+          "description": "Benachrichtigung erhalten, wenn ein neuer Moderationsbericht eingereicht wird (für Moderatoren und Admins)"
+        },
+        "reportReopened": {
+          "label": "Moderationsbericht wiedereröffnet",
+          "description": "Benachrichtigung erhalten, wenn ein von Ihnen moderierbarer Bericht wiedereröffnet wird"
+        },
+        "reportClosed": {
+          "label": "Moderationsbericht geschlossen",
+          "description": "Benachrichtigung erhalten, wenn ein von Ihnen moderierbarer Bericht geschlossen wird"
         }
       },
       "pushSettings": "Push-Benachrichtigungen",
@@ -3837,6 +3849,15 @@
     "groupMemberExit": {
       "text": "{{profileName}} hat {{groupName}} verlassen"
     },
+    "reportCreated": {
+      "text": "{{profileName}} hat einen Moderationsbericht eingereicht"
+    },
+    "reportReopened": {
+      "text": "{{profileName}} hat einen Moderationsbericht wiedereröffnet"
+    },
+    "reportClosed": {
+      "text": "{{profileName}} hat einen Moderationsbericht geschlossen"
+    },
     "reportResolved": {
       "actionTaken": "Bei Ihrem Bericht wurde eine Maßnahme ergriffen",
       "reviewed": "Ihr Bericht wurde geprüft"
@@ -3971,6 +3992,25 @@
       "actionTakenTitle": "Bei Ihrem Bericht wurde eine Maßnahme ergriffen",
       "reviewedTitle": "Ihr Bericht wurde geprüft",
       "body": "Wir haben Ihren Bericht geprüft. Wir werden Sie darüber nicht weiter kontaktieren. Vielen Dank, dass Sie mithelfen, die Community sicher zu halten."
+    },
+    "reportCreated": {
+      "subject": "Neue Moderationsanfrage für @{{reportedHandle}}",
+      "intro": "{{profileName}} hat einen Moderationsbericht eingereicht.",
+      "commentHeading": "Kommentar",
+      "cta": "Bericht ansehen"
+    },
+    "reportReopened": {
+      "subject": "Moderationsbericht für @{{reportedHandle}} wiedereröffnet",
+      "intro": "{{profileName}} hat einen Moderationsbericht für @{{reportedHandle}} wiedereröffnet.",
+      "commentsHeading": "Kommentare",
+      "cta": "Bericht ansehen"
+    },
+    "reportClosed": {
+      "subject": "@{{moderatorName}} hat Bericht für @{{reportedHandle}} geschlossen",
+      "intro": "Der Moderationsbericht für @{{reportedHandle}} von @{{reporterHandle}} wurde von @{{moderatorName}} geschlossen.",
+      "resolutionHeading": "Auflösung",
+      "commentsHeading": "Kommentare",
+      "cta": "Bericht ansehen"
     },
     "waitlistOffer": {
       "subject": "Ein Platz ist frei bei {{eventName}}",
