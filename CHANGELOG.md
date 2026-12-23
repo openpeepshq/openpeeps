@@ -5,6 +5,7 @@ Changelog for OpenPeeps
 
 ### Features
 
+- **api**: expose maxUploadSize on public server info
 - **admin**: community subscription admin area
 - **groups**: allow group handles to be changed when editing a group
 - **react**: add key search filter to i18n customization screen
@@ -12,7 +13,6 @@ Changelog for OpenPeeps
 
 ### Bug Fixes
 
-- **jams**: count human observers only in external session total
 - **events**: keep recurring timed events on the event zone's wall clock
 - **react**: center the Reveal-content overlay on the whole reported profile card
 - **core**: rebuild reply audiences from thread membership
@@ -21,10 +21,6 @@ Changelog for OpenPeeps
 - **react**: sort translation key branches alphabetically in the admin i18n screen
 - **core**: isolate failing schema migrations, report unapplied ones
 - **core**: key 1:1 DM unread counts on the participant pair
-
-### Documentation
-
-- **deps**: record the #2498 re-verification in the css-what gate
 
 ### Tests
 

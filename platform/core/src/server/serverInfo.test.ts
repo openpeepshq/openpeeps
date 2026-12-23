@@ -17,7 +17,11 @@
  * `zodDeepPartialSchema` — and the real `serverInfo` shape-building run.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { communityConfigSchema } from '@openpeepshq/common/types';
+import {
+  communityConfigSchema,
+  mediaUploadLimitBytes,
+} from '@openpeepshq/common/types';
+import { refreshConfig } from '../config';
 import { defaultConfig } from '../config/defaults/core';
 import { defaultCommunityConfig } from '../config/defaults/community';
 
@@ -30,6 +34,15 @@ const { loadConfig, storeConfig, hub, database, diskUsage } = vi.hoisted(
     diskUsage: vi.fn(),
   }),
 );
+
+/**
+ * Stored core-config document merged over the defaults for the non-default
+ * `maxUploadMb` case (proves the advertised limit reads the admin config,
+ * not a constant).
+ */
+const coreDocWithUploadLimit = (maxUploadMb: number) => ({
+  config: { media: { maxUploadMb } },
+});
 
 // External config DB + the process-wide event hub (both touched by the real
 // config loader). The real initConfig → zodDeepPartialSchema path runs.
@@ -109,5 +122,27 @@ describe('serverInfo community-config lenient path', () => {
     expect(info.federation).toEqual({
       active: defaultConfig.federation.active,
     });
+  });
+
+  it('advertises the default upload limit in bytes', async () => {
+    const info = await serverInfo();
+    // #2509: /server/info carries the same cap the 413 upload path enforces.
+    expect(info.maxUploadSize).toBe(
+      mediaUploadLimitBytes(defaultConfig.media.maxUploadMb),
+    );
+  });
+
+  it('reads the upload limit from the configured maxUploadMb', async () => {
+    loadConfig.mockImplementation((key: string) =>
+      key === 'openpeeps-core'
+        ? Promise.resolve(coreDocWithUploadLimit(64))
+        : Promise.resolve(undefined),
+    );
+    // The core config promise is process-cached; drop it so the re-mocked
+    // loadConfig is actually consulted.
+    refreshConfig();
+    const info = await serverInfo();
+    expect(info.maxUploadSize).toBe(mediaUploadLimitBytes(64));
+    expect(info.maxUploadSize).toBe(64 * 1024 * 1024);
   });
 });
