@@ -493,7 +493,7 @@ jobs:
         # Fail-fast CI gates for the server-side dependency-override guards
         # (#2251 fedify sdk-metrics override, #2467 css-what override,
         # #2524 semver override, #2528 domutils override, #2530
-        # postcss-selector-parser override): they parse
+        # postcss-selector-parser override, #2531 hono override): they parse
         # pnpm-workspace.yaml + pnpm-lock.yaml only, so they need no build
         # step and no Postgres/Redis, and signal early on lockfile changes
         # ahead of the package build and full server unit suite that follow.
@@ -504,6 +504,7 @@ jobs:
           src/lib/__tests__/semverOverride.test.ts
           src/lib/__tests__/domutilsOverride.test.ts
           src/lib/__tests__/postcssSelectorParserOverride.test.ts
+          src/lib/__tests__/honoOverride.test.ts
       - name: Build packages needed by unit tests
         run: >
           pnpm --filter @openpeepshq/common...
@@ -1231,17 +1232,18 @@ jobs:
           git branch main origin/main
           node scripts/check-branch.mjs
           node scripts/check-pr-references.mjs
-          # The next four lines are the dependency-override patch gates,
+          # The next five lines are the dependency-override patch gates,
           # kept adjacent so a future override gate has an obvious home:
           # the esbuild override gate (#2251), the css-what override gate
           # (#2467), the semver override gate (#2524), the domutils
-          # override gate (#2528) and the postcss-selector-parser override
-          # gate (#2530).
+          # override gate (#2528), the postcss-selector-parser override
+          # gate (#2530) and the hono override gate (#2531).
           node scripts/check-esbuild-patch.mjs
           node scripts/check-css-what-patch.mjs
           node scripts/check-semver-patch.mjs
           node scripts/check-domutils-patch.mjs
           node scripts/check-postcss-selector-parser-patch.mjs
+          node scripts/check-hono-patch.mjs
 
   # Workflow-shape regression guard (see scripts/check-ci-invariants.sh): the
   # multi-arch guarantee depends on several workflow/script shapes that a

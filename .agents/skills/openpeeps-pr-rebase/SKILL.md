@@ -157,6 +157,7 @@ against the **post-rebase** diff and apply any that are missing.
    node scripts/check-semver-patch.mjs
    node scripts/check-domutils-patch.mjs
    node scripts/check-postcss-selector-parser-patch.mjs
+   node scripts/check-hono-patch.mjs
    ```
 
    Note this is an *amend of the rebase's own single commit* (the branch is

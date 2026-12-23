@@ -151,9 +151,9 @@ overrides:
   # existing ^7.0.6 already admits 7.1.x). Cross-spawn is dev-only lint/build
   # tooling (eslint, patch-package, RN builder); it never ships at runtime.
   cross-spawn: "7.1.2"
-  # hono: 10 advisories (patched >=4.13.16), consumers @modelcontextprotocol/node
-  # (^4.11.4) and @hono/node-server (^4).
-  "hono@<5": "4.13.18"
+  # hono: 11 advisories (latest GHSA-fchq-xxfc-3c5m, patched >=4.13.26),
+  # consumers @modelcontextprotocol/node (^4.11.4) and @hono/node-server (^4).
+  "hono@<5": "4.13.28"
   # joi: 6 advisories (patched >=17.13.9), consumers RN CLI config/types and
   # @hookform/resolvers (^17.2.1).
   "joi@<18": "17.13.9"
@@ -534,7 +534,7 @@ allowBuilds:
 # is staying on the vulnerable pin until the package is 24h old.
 #
 # Maintenance rule: the excludes are name-only patterns (all versions of the
-# security-override targets — @hono/node-server, @opentelemetry/sdk-metrics —
+# security-override targets — @hono/node-server, hono, @opentelemetry/sdk-metrics —
 # and of the lockstep-versioned OTel legs any sdk-metrics re-point resolves
 # alongside it — @opentelemetry/core, @opentelemetry/resources — not just the
 # currently pinned ones), so when an override target above is re-pointed at a
@@ -547,6 +547,8 @@ minimumReleaseAge: 1440
 
 minimumReleaseAgeExclude:
   - '@hono/node-server'
+  # Same rule, for the "hono@<5" override.
+  - hono
   # Same rule as above, for the uuid override: when "uuid@<11.1.1" is
   # re-pointed at a future patched release, the name-only pattern lets it
   # resolve immediately even if it publishes inside the 24h window.
