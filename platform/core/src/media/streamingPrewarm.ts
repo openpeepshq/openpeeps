@@ -1,9 +1,14 @@
+import { existsSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import type { MediaStream } from '@openpeepshq/common/types';
 import { hub } from '../events';
+import { findRecentCompletedJamRecordings } from '../jams/finders';
 import { logger } from '../log';
 import {
   buildStream,
   ensureStreamDir,
+  getStoragePath,
+  getStreamDir,
   getStreamStatus,
   parseLocalStorageUrl,
   recordStreamAccess,
@@ -138,6 +143,77 @@ export const prewarmJamRecordingStream = async (
     [attachment],
     `jam recording ${recording?.id ?? '?'}`,
   );
+};
+
+/**
+ * Re-queues HLS pre-warm for stuck completed jam recordings.
+ *
+ * A `jamRecordingCompleted` once-job can be lost (worker down at emit time,
+ * restart mid-transcode), leaving a recording stuck on "Preparing video…"
+ * forever: the live handler already ran, so nothing ever replays it. On boot,
+ * walk the newest completed recordings and replay the pre-warm:
+ *
+ * - No stream directory (lost event) → enqueue the transcode.
+ * - Stale `processing` directory (worker died mid-transcode) → clear the
+ *   partial output and enqueue a fresh transcode.
+ * - `ready` / `error`, a live transcode, or a garbage-collected source file →
+ *   left untouched.
+ *
+ * All enqueues funnel through the idempotent `ensureStreamingJob`, so
+ * concurrently booting workers cannot double-enqueue. Only the clearing of
+ * stale output happens outside it.
+ */
+export const reconcileJamRecordingStreams = async (
+  limit = 100,
+): Promise<void> => {
+  let recordings;
+  try {
+    recordings = await findRecentCompletedJamRecordings(limit);
+  } catch (e) {
+    log.error(`Stream reconciliation scan failed: ${(e as Error).message}`);
+    return;
+  }
+  for (const raw of recordings) {
+    const recording = raw as PrewarmableJamRecordingShape;
+    const attachment = recording?.attachment;
+    if (!attachment || attachment.type !== 'video' || !attachment.url) {
+      continue;
+    }
+    try {
+      const storageId = await parseLocalStorageUrl(attachment.url);
+      if (!storageId) {
+        // Federated or otherwise non-local — nothing to reconcile.
+        continue;
+      }
+      const status = (await getStreamStatus(storageId))?.status;
+      if (status === 'ready' || status === 'error') continue;
+      const job = await mediaStreamingQueue().getJob(`stream:${storageId}`);
+      if (status === 'processing' && (await job?.isActive())) {
+        continue; // a worker is transcoding this stream right now
+      }
+      if (!existsSync(await getStoragePath(storageId))) {
+        continue; // source file garbage-collected — nothing to transcode
+      }
+      if (status === 'processing') {
+        // Dead worker's partial output: start the replay from a clean slate.
+        await rm(await getStreamDir(storageId), {
+          recursive: true,
+          force: true,
+        });
+      }
+      const result = await ensureStreamingJob(storageId);
+      log.info(
+        `Reconciled jam recording ${recording.id ?? '?'} stream ` +
+          `${storageId}: ${result.status}`,
+      );
+    } catch (e) {
+      log.warn(
+        `Failed to reconcile stream for jam recording ${
+          recording?.id ?? '?'
+        }: ${(e as Error).message}`,
+      );
+    }
+  }
 };
 
 /**

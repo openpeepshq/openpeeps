@@ -68,6 +68,20 @@ export const findJamRecording = async (recordingId: string) =>
       recording ? transformJamRecordingData(recording) : undefined,
     );
 
+/**
+ * Newest-first completed recordings. Boot-time HLS reconciliation replays
+ * the pre-warm for these: a `jamRecordingCompleted` once-job can be lost
+ * while the worker is down, leaving the recording without an HLS stream.
+ */
+export const findRecentCompletedJamRecordings = (limit = 100) =>
+  allpeepDb().then(({ db }) =>
+    sortNewestFirst(
+      jamRecordingsMapping.filter({ matches: { status: 'completed' } }),
+    )
+      .limit(limit)
+      .all(db),
+  );
+
 export const findActiveRecording = async (jamPost: PostWithMeta) => {
   const recordings = await listActiveJamRecordings(jamPost);
   const recording = pickActiveFileRecording(recordings);

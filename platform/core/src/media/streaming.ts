@@ -6,6 +6,7 @@ import { config } from '../config';
 import { logger } from '../log';
 import { getSharedConnection } from '../redis/connection';
 import { serverRootUrl } from '../server';
+import { getSourceDir } from './openpeeps';
 
 const log = logger('app:media:streaming');
 
@@ -36,6 +37,10 @@ export const getStreamDir = async (storageId: string): Promise<string> => {
   const hlsRoot = await getHlsRoot();
   return join(hlsRoot, storageId);
 };
+
+/** Path of a source file in local storage. */
+export const getStoragePath = async (storageId: string): Promise<string> =>
+  join(getSourceDir(await getStorageParams()), storageId);
 
 const isValidStorageId = (storageId: string): boolean => {
   // Source storage ids in this codebase are content-addressed base64url SHA-256

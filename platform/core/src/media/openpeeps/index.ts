@@ -9,12 +9,13 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { serverRootUrl } from '../../server';
 
+/** Directory holding the source files (flat, id = filename). */
+export const getSourceDir = ({ path }: MediaStorageParams) => path + '/allpeep';
+
 const allpeepStorage = async (
   params: MediaStorageParams,
 ): Promise<MediaStorage> => {
-  const { path } = params;
-
-  const storagePath = path + '/allpeep';
+  const storagePath = getSourceDir(params);
 
   await fs.mkdir(storagePath, { recursive: true });
 

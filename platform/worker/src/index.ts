@@ -18,6 +18,7 @@ import {
   mediaStreamingQueue,
   mediaStreamingWorker,
   registerStreamingPrewarmHandlers,
+  reconcileJamRecordingStreams,
 } from '@openpeepshq/core/media';
 import {
   analyticsCompileQueue,
@@ -207,6 +208,8 @@ export const start = async () => {
   registerAutoFollowHandler();
   console.log('Registering streaming prewarm handlers...');
   registerStreamingPrewarmHandlers();
+  console.log('Reconciling jam recording streams...');
+  await reconcileJamRecordingStreams();
   console.log('Setting up queues ...');
   await setupQueues();
   console.log('Setting up errorLogs ...');
