@@ -271,6 +271,14 @@ overrides:
   # workspace's node >=24 engines floor satisfies; CI's node:24-alpine base
   # image matches.)
   domutils: "4.1.2"
+  # es-toolkit 1.46.1 and 1.52.0 carry GHSA-mc5p-3gj7-h877 (HIGH, CWE-94,
+  # CWE-95, CWE-1336): `template` in es-toolkit/compat compiles unvalidated
+  # options into source, so attacker-controlled options execute code. Fixed in
+  # >=1.53.1. Vulnerable legs: @fedify/fedify, vocab and webfinger 2.4.6
+  # (declare 1.46.1), @fedify/vocab-tools 2.4.6 and mermaid 12.4.1 (resolved
+  # 1.52.0). @fedify/fedify 2.4.7 (latest on 2026-12-28) still pins 1.46.1, so
+  # a tree-wide override is the only fix path. No major boundary is crossed.
+  es-toolkit: "1.54.0"
 
   "ip-address@<10.7.6": "10.7.6"
   # @rollup/plugin-terser ^7.0.3 <- vite 7 build (serialize-javascript 6.0.2: RCE-class + DoS)
