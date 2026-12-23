@@ -14,7 +14,7 @@ export interface JamRecordingStopJobData {
 }
 
 const recordingStopJobId = (recordingId: string) =>
-  `jam-recording-stop:${recordingId}`;
+  `jam-recording-stop-${recordingId}`;
 
 const [jamRecordingStopQueue, jamRecordingStopWorker] = queueAndWorker<
   JamRecordingStopJobData,

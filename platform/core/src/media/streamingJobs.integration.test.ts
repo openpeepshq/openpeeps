@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -67,17 +67,6 @@ const createHlsSource = async (dir: string): Promise<string> => {
   return input;
 };
 
-/** Recursively collect the `.m3u8` file paths under `dir`. */
-const listM3u8 = async (dir: string): Promise<string[]> => {
-  const out: string[] = [];
-  for (const entry of await readdir(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) out.push(...(await listM3u8(full)));
-    else if (entry.name.endsWith('.m3u8')) out.push(full);
-  }
-  return out;
-};
-
 describe('runHls — real ffmpeg pipeline (integration)', () => {
   const cleanupPaths: string[] = [];
   afterAll(async () => {
@@ -107,13 +96,9 @@ describe('runHls — real ffmpeg pipeline (integration)', () => {
     // reaching here proves the explicit argv is valid. Now prove it produced
     // real, decodable output rather than an empty success.
 
-    // The master playlist: `-master_pl_name` is a relative name with a
-    // multi-output encode, so walk the tree and find it by signature rather
-    // than assuming a fixed path.
-    const m3u8Files = await listM3u8(streamDir);
-    const masters = m3u8Files.filter((f) => f.includes('EXT-X-STREAM-INF'));
-    expect(masters.length).toBe(1);
-    const master = await readFile(masters[0], 'utf8');
+    // The worker renames the master playlist from exactly this path once the
+    // encode is done, so its location matters as much as its content.
+    const master = await readFile(path.join(streamDir, '_master.m3u8'), 'utf8');
     expect(master).toContain('#EXTM3U');
     expect(master).toContain('#EXT-X-STREAM-INF');
 

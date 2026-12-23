@@ -11,7 +11,7 @@ export interface PollEndJobData {
   expiresAt: string;
 }
 
-const pollEndJobId = (postId: string) => `poll-end:${postId}`;
+const pollEndJobId = (postId: string) => `poll-end-${postId}`;
 
 const [pollEndQueue, pollEndWorker] = queueAndWorker<PollEndJobData, void>(
   'poll-end',

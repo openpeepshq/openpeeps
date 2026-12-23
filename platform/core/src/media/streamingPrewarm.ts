@@ -1,5 +1,4 @@
 import { existsSync } from 'node:fs';
-import { rm } from 'node:fs/promises';
 import type { MediaStream } from '@openpeepshq/common/types';
 import { hub } from '../events';
 import { findRecentCompletedJamRecordings } from '../jams/finders';
@@ -8,7 +7,6 @@ import {
   buildStream,
   ensureStreamDir,
   getStoragePath,
-  getStreamDir,
   getStreamStatus,
   parseLocalStorageUrl,
   recordStreamAccess,
@@ -17,15 +15,19 @@ import { mediaStreamingQueue } from './streamingJobs';
 
 const log = logger('app:media:streamingPrewarm');
 
+/** BullMQ states in which a transcode is still going to finish. */
+const PENDING_JOB_STATES = ['active', 'waiting'];
+
 /**
  * Idempotent helper that ensures an HLS transcoding job exists for the given
- * `storageId`. Three cases:
+ * `storageId`:
  *
- * - If the stream is already on disk in any state (`ready`, `processing`, or
- *   `error`), returns the current status without enqueuing.
- * - Otherwise, creates the stream directory and enqueues a fresh transcoding
- *   job, defensively removing any stale BullMQ entry that would otherwise be
- *   silently deduplicated by `jobId`.
+ * - If the stream is `ready`, `error`, or `processing` with a pending job,
+ *   returns the current status without enqueuing.
+ * - Otherwise (no stream, or a `processing` directory whose job was lost),
+ *   enqueues a fresh transcoding job, defensively removing any stale BullMQ
+ *   entry that would otherwise be silently deduplicated by `jobId`. ffmpeg
+ *   overwrites partial output left behind by a lost job.
  *
  * Used by both the on-demand POST endpoint and the `postCreated`
  * pre-warm handler so the two paths share identical "is this stream really
@@ -39,8 +41,15 @@ export const ensureStreamingJob = async (
   // debounced; safe to call from many sites.
   void recordStreamAccess(storageId);
 
+  const queue = mediaStreamingQueue();
+  const jobId = `stream-${storageId}`;
+
   const existing = await getStreamStatus(storageId);
-  if (existing) {
+  if (
+    existing &&
+    (existing.status !== 'processing' ||
+      PENDING_JOB_STATES.includes(await queue.getJobState(jobId)))
+  ) {
     return { storageId, ...existing };
   }
 
@@ -49,8 +58,6 @@ export const ensureStreamingJob = async (
   // rather than racing to enqueue a duplicate job.
   await ensureStreamDir(storageId);
 
-  const queue = mediaStreamingQueue();
-  const jobId = `stream:${storageId}`;
   // Adding a job whose id already exists is a silent no-op in BullMQ. If a
   // previous attempt failed and is being kept around for visibility (see the
   // `removeOnFail` config), the new add would be discarded and the directory
@@ -154,14 +161,13 @@ export const prewarmJamRecordingStream = async (
  * walk the newest completed recordings and replay the pre-warm:
  *
  * - No stream directory (lost event) → enqueue the transcode.
- * - Stale `processing` directory (worker died mid-transcode) → clear the
- *   partial output and enqueue a fresh transcode.
- * - `ready` / `error`, a live transcode, or a garbage-collected source file →
- *   left untouched.
+ * - Stale `processing` directory (worker died mid-transcode) → enqueue a fresh
+ *   transcode.
+ * - `ready` / `error`, a pending transcode, or a garbage-collected source file
+ *   → left untouched.
  *
  * All enqueues funnel through the idempotent `ensureStreamingJob`, so
- * concurrently booting workers cannot double-enqueue. Only the clearing of
- * stale output happens outside it.
+ * concurrently booting workers cannot double-enqueue.
  */
 export const reconcileJamRecordingStreams = async (
   limit = 100,
@@ -187,19 +193,8 @@ export const reconcileJamRecordingStreams = async (
       }
       const status = (await getStreamStatus(storageId))?.status;
       if (status === 'ready' || status === 'error') continue;
-      const job = await mediaStreamingQueue().getJob(`stream:${storageId}`);
-      if (status === 'processing' && (await job?.isActive())) {
-        continue; // a worker is transcoding this stream right now
-      }
       if (!existsSync(await getStoragePath(storageId))) {
         continue; // source file garbage-collected — nothing to transcode
-      }
-      if (status === 'processing') {
-        // Dead worker's partial output: start the replay from a clean slate.
-        await rm(await getStreamDir(storageId), {
-          recursive: true,
-          force: true,
-        });
       }
       const result = await ensureStreamingJob(storageId);
       log.info(

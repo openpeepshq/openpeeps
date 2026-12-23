@@ -1,12 +1,15 @@
-import { existsSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { JobsOptions } from 'bullmq';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { validateJobOptions } from '../testUtils/validateJobOptions';
 
-const { addMock, getJobMock } = vi.hoisted(() => ({
-  addMock: vi.fn(async () => undefined),
-  getJobMock: vi.fn(async () => undefined),
+const { addMock, getJobStateMock } = vi.hoisted(() => ({
+  addMock: vi.fn(async (_name: string, _data: unknown, opts: JobsOptions) =>
+    validateJobOptions(opts),
+  ),
+  getJobStateMock: vi.fn(async () => 'unknown'),
 }));
 
 // Local storage below `prefix` so parseLocalStorageUrl recognises the URLs.
@@ -17,7 +20,7 @@ process.env.NETWORK_PORT = '5173';
 vi.mock('./streamingJobs', () => ({
   mediaStreamingQueue: () => ({
     add: addMock,
-    getJob: getJobMock,
+    getJobState: getJobStateMock,
     remove: async () => undefined,
   }),
 }));
@@ -116,37 +119,15 @@ describe('reconcileJamRecordingStreams', () => {
     expect(await getStreamDir(storageId)).toBeDefined();
   });
 
-  it.each([
-    ['is no longer active', { isActive: async () => false }],
-    ['record is gone', undefined],
-  ])(
-    'clears and re-queues a stale processing stream whose job %s',
-    async (_, job) => {
-      const storageId = newStorageId();
-      await giveSourceFile(storageId);
-      const streamDir = await writeStreamDir(storageId);
-      await fs.writeFile(join(streamDir, 'segment_00000.ts'), 'partial');
-      getJobMock.mockResolvedValueOnce(job);
-      recordings = [recording(storageId)];
-
-      await reconcileJamRecordingStreams();
-
-      expect(addMock).toHaveBeenCalledTimes(1);
-      expect(existsSync(join(streamDir, 'segment_00000.ts'))).toBe(false);
-    },
-  );
-
-  it('leaves a processing stream alone while its transcode job is live', async () => {
+  it('re-queues a stale processing stream', async () => {
     const storageId = newStorageId();
     await giveSourceFile(storageId);
-    const streamDir = await writeStreamDir(storageId);
-    getJobMock.mockResolvedValueOnce({ isActive: async () => true });
+    await writeStreamDir(storageId);
     recordings = [recording(storageId)];
 
     await reconcileJamRecordingStreams();
 
-    expect(addMock).not.toHaveBeenCalled();
-    expect(existsSync(streamDir)).toBe(true);
+    expect(addMock).toHaveBeenCalledTimes(1);
   });
 
   it('leaves ready and error streams untouched', async () => {
@@ -213,8 +194,9 @@ describe('reconcileJamRecordingStreams', () => {
     const failingId = newStorageId();
     const goodId = newStorageId();
     await giveSourceFile(failingId);
+    await writeStreamDir(failingId);
     await giveSourceFile(goodId);
-    getJobMock.mockRejectedValueOnce(new Error('redis down'));
+    getJobStateMock.mockRejectedValueOnce(new Error('redis down'));
     recordings = [recording(failingId), recording(goodId)];
 
     await reconcileJamRecordingStreams();
@@ -242,14 +224,36 @@ describe('reconcileJamRecordingStreams', () => {
     ).toBeNull();
     expect(await parseLocalStorageUrl('not a url')).toBeNull();
   });
+});
 
-  it('still creates streams through ensureStreamingJob', async () => {
+describe('ensureStreamingJob', () => {
+  it('creates and enqueues a missing stream', async () => {
     const storageId = newStorageId();
-    await giveSourceFile(storageId);
+
     const result = await ensureStreamingJob(storageId);
+
     expect(result.status).toBe('processing');
     expect(addMock).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    ['unknown', 1],
+    ['failed', 1],
+    ['waiting', 0],
+    ['active', 0],
+  ])(
+    'with a processing stream whose job is %s, enqueues %i job(s)',
+    async (state, enqueued) => {
+      const storageId = newStorageId();
+      await writeStreamDir(storageId);
+      getJobStateMock.mockResolvedValueOnce(state);
+
+      const result = await ensureStreamingJob(storageId);
+
+      expect(result.status).toBe('processing');
+      expect(addMock).toHaveBeenCalledTimes(enqueued);
+    },
+  );
 });
 
 const getStreamStatusQuiet = async (storageId: string) => {

@@ -27,6 +27,7 @@ vi.mock('./finders', () => ({
   findActiveRecording: vi.fn().mockResolvedValue(undefined),
 }));
 
+import { validateJobOptions } from '../testUtils/validateJobOptions';
 import { scheduleRecordingAutoStop } from './jobs';
 
 const JAM_ID = '01970000-0000-7000-8000-000000000001';
@@ -46,10 +47,13 @@ describe('scheduleRecordingAutoStop', () => {
       'stop',
       { jamPostId: JAM_ID, recordingId: RECORDING_ID },
       expect.objectContaining({
-        jobId: `jam-recording-stop:${RECORDING_ID}`,
+        jobId: `jam-recording-stop-${RECORDING_ID}`,
         delay: 1000,
       }),
     );
+    expect(() =>
+      validateJobOptions(h.queue.add.mock.calls[0][2]),
+    ).not.toThrow();
   });
 
   it('swallows a Redis enqueue failure so a started recording is not failed', async () => {
