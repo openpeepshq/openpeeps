@@ -235,6 +235,17 @@ overrides:
   # surface is unchanged in 8.1.0 (verified by runtime probe in the #2467
   # plan).
   css-what: "8.1.0"
+  # es-toolkit 1.46.1 and 1.52.0 carry GHSA-mc5p-3gj7-h877 (HIGH, CWE-94,
+  # CWE-95, CWE-1336 — RCE via code execution through template literal
+  # injection / prototype pollution in the default-to / assignDeep helpers).
+  # Vulnerable legs: @fedify/fedify@2.4.6 declares es-toolkit "1.46.1" (pinned)
+  # and @fedify/vocab-tools@2.4.6 declares "1.52.0" (pinned). First-patched
+  # release is 1.53.1; @fedify/fedify 2.4.7 (latest stable as of 2026-12-23)
+  # still pins 1.46.1, so a tree-wide override crossing the pin is the only
+  # fix path today. No pinned-major boundary is crossed for es-toolkit
+  # consumers (1.46/1.52 → 1.54 is minor-level); the override stays exact
+  # ("1.54.0") to match the other security overrides.
+  es-toolkit: "1.54.0"
 
   "ip-address@<10.7.6": "10.7.6"
   # @rollup/plugin-terser ^7.0.3 <- vite 7 build (serialize-javascript 6.0.2: RCE-class + DoS)
