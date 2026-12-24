@@ -12,6 +12,8 @@ Changelog for OpenPeeps
 
 ### Bug Fixes
 
+- **jobs**: update job ID format and add validation for job options
+- **jams**: reconcile stuck recording HLS streams on worker boot
 - **jams**: count human observers only in external session total
 - **events**: keep recurring timed events on the event zone's wall clock
 - **react**: center the Reveal-content overlay on the whole reported profile card
