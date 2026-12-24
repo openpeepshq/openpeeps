@@ -358,13 +358,20 @@ overrides:
   # parent's declared range, clears both advisories.
   "@modelcontextprotocol/node>@hono/node-server": "2.1.9"
   # @tailwindcss/typography@0.5.20 (direct dep of web + docs-site) pins
-  # postcss-selector-parser at exactly 6.0.10, which carries GHSA-rj75-hqrm-r3gf
-  # (moderate — quadratic-complexity flat-selector parsing DoS, patched
-  # >=6.1.5). The tree already resolves 6.1.5 for tailwindcss and
-  # postcss-nested, so force the same patched 6.1.5 onto the typography leg;
-  # scoped via @tailwindcss/typography>postcss-selector-parser so only this
-  # pin is affected.
-  "@tailwindcss/typography>postcss-selector-parser": "6.1.5"
+  # postcss-selector-parser at exactly 6.0.10, which carries two moderate
+  # advisories: GHSA-rj75-hqrm-r3gf (quadratic-complexity flat-selector
+  # parsing DoS, patched >=6.1.5) and GHSA-67xj-gfww-g738 (resource-
+  # exhaustion ReDoS on selector strings, CWE-407 + CWE-1333, patched
+  # >=6.1.6). No typography release moves to a patched parser, so the
+  # scoped @tailwindcss/typography>postcss-selector-parser override is the
+  # remediation for that leg. tailwindcss (^6.1.2) and postcss-nested
+  # (^6.1.1) already resolve 6.1.5 — patched against rj75 but not 67xj —
+  # so a floor override `postcss-selector-parser@<6.1.6: 6.1.6` bumps the
+  # remaining legs to 6.1.6, the remediation floor for both advisories,
+  # without touching the in-range 6.1.x shape (same pattern as the
+  # semver@<7.8.6 override above).
+  "@tailwindcss/typography>postcss-selector-parser": "6.1.6"
+  "postcss-selector-parser@<6.1.6": "6.1.6"
   # mermaid declares dompurify ^3.4.17, which pnpm resolves to the locked
   # 3.4.17 — vulnerable to GHSA-qm7q-q8h9-jg8q (moderate, patched >=3.4.18) and
   # GHSA-hrxw-jjj6-2g2j (high, patched >=3.5.0). A plain mermaid bump does NOT
