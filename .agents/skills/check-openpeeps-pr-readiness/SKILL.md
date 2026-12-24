@@ -299,9 +299,10 @@ On push (`.forgejo/workflows/build.yaml`), for feature branches:
 4. Run `node scripts/check-branch.mjs`, `node scripts/check-pr-references.mjs`,
    `node scripts/check-esbuild-patch.mjs`,
    `node scripts/check-css-what-patch.mjs`,
-   `node scripts/check-semver-patch.mjs`, and
-   `node scripts/check-domutils-patch.mjs` (`commit-check` job; skipped on
-   `main`, `staging`, `stable`, and `weblate`)
+   `node scripts/check-semver-patch.mjs`,
+   `node scripts/check-domutils-patch.mjs`, and
+   `node scripts/check-postcss-selector-parser-patch.mjs`
+   (`commit-check` job; skipped on `main`, `staging`, `stable`, and `weblate`)
 5. `i18n-check`: `node scripts/check-i18n-parity.mjs --strict` (en↔de parity)
 6. `lint`: `pnpm install --frozen-lockfile` → `pnpm exec prettier --check .`
    → `pnpm run -r lint`
@@ -314,7 +315,8 @@ On push (`.forgejo/workflows/build.yaml`), for feature branches:
 
 Your local runs of `check-branch.mjs`, `check-pr-references.mjs`,
 `check-esbuild-patch.mjs`, `check-css-what-patch.mjs`,
-`check-semver-patch.mjs`, `check-domutils-patch.mjs`, the i18n scripts,
+`check-semver-patch.mjs`, `check-domutils-patch.mjs`,
+`check-postcss-selector-parser-patch.mjs`, the i18n scripts,
 `prettier --check .`, the per-package typechecks,
 `pnpm install --frozen-lockfile`, and
 `sh scripts/check-npm-drift.sh` (on a full clone) mirror steps 4–8

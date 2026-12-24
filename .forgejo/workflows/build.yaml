@@ -492,7 +492,8 @@ jobs:
       - name: Run server dependency-override tests
         # Fail-fast CI gates for the server-side dependency-override guards
         # (#2251 fedify sdk-metrics override, #2467 css-what override,
-        # #2524 semver override, #2528 domutils override): they parse
+        # #2524 semver override, #2528 domutils override, #2530
+        # postcss-selector-parser override): they parse
         # pnpm-workspace.yaml + pnpm-lock.yaml only, so they need no build
         # step and no Postgres/Redis, and signal early on lockfile changes
         # ahead of the package build and full server unit suite that follow.
@@ -502,6 +503,7 @@ jobs:
           src/lib/__tests__/cssWhatOverride.test.ts
           src/lib/__tests__/semverOverride.test.ts
           src/lib/__tests__/domutilsOverride.test.ts
+          src/lib/__tests__/postcssSelectorParserOverride.test.ts
       - name: Build packages needed by unit tests
         run: >
           pnpm --filter @openpeepshq/common...
@@ -1232,12 +1234,14 @@ jobs:
           # The next four lines are the dependency-override patch gates,
           # kept adjacent so a future override gate has an obvious home:
           # the esbuild override gate (#2251), the css-what override gate
-          # (#2467), the semver override gate (#2524) and the domutils
-          # override gate (#2528).
+          # (#2467), the semver override gate (#2524), the domutils
+          # override gate (#2528) and the postcss-selector-parser override
+          # gate (#2530).
           node scripts/check-esbuild-patch.mjs
           node scripts/check-css-what-patch.mjs
           node scripts/check-semver-patch.mjs
           node scripts/check-domutils-patch.mjs
+          node scripts/check-postcss-selector-parser-patch.mjs
 
   # Workflow-shape regression guard (see scripts/check-ci-invariants.sh): the
   # multi-arch guarantee depends on several workflow/script shapes that a
