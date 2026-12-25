@@ -147,6 +147,16 @@ describe('extractPageMetadata', () => {
       'https://example.com/img/cover.jpg',
     );
   });
+
+  // GHSA-wp8c-jm64-5g84 regression: parse5 < 8.1.1 threw an uncaught
+  // RangeError ("Invalid code point") on consecutive low surrogates; jsdom 31
+  // (parse5 ^8.1.1) replaces them with U+FFFD instead.
+  it('parses HTML with consecutive low surrogates without throwing', () => {
+    const loneSurrogate = String.fromCharCode(0xdead);
+    const html = `<html><head><title>Surrogate</title></head><body><p>${loneSurrogate}${loneSurrogate} tail</p></body></html>`;
+    expect(() => docFromHtml(html)).not.toThrow();
+    expect(extractPageMetadata(docFromHtml(html)).title).toBe('Surrogate');
+  });
 });
 
 describe('urlGuard blocklist (real net.BlockList, no mocks)', () => {

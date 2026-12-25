@@ -3,6 +3,10 @@ Changelog for OpenPeeps
 
 ## Current
 
+- No changes
+
+## 2026-12-24
+
 ### Features
 
 - **deps**: pin semver ReDoS remediation behind CI gates
