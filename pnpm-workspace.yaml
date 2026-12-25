@@ -61,11 +61,9 @@ overrides:
   # dev-only release tooling (release-it -> proxy-agent), never shipped at
   # runtime, so the 5 -> 6 jump carries no production risk.
   basic-ftp: "6.2.6"
-  # jsdom (vitest/jsdom dev trees) pulls form-data ^4.0.0 which resolved to
-  # vulnerable 4.0.0 (GHSA-fjxv-7rqg-78g4 unsafe-random boundary,
-  # GHSA-hmw2-7cc7-3qxx CRLF injection). Force the patched 4.0.6 for the jsdom
-  # instances only; both jsdom 24/25 declare ^4.0.0 so this stays in-range.
-  "jsdom>form-data": "4.0.6"
+  # (jsdom>form-data: 4.0.6 override removed — jsdom 31 (the only jsdom in the
+  # tree since the GHSA-wp8c-jm64-5g84 upgrade) no longer depends on form-data,
+  # so the selector can never match anything.)
   # shell-quote 1.8.3 (via launch-editor@2.9.1 <- @react-native-community/cli-doctor,
   # and react-devtools-core@6.1.5 — both dev tooling) carries 2 critical advisories:
   # quote() newline-injection in object .op values (all <=1.8.3, patched 1.8.4) and
@@ -164,7 +162,8 @@ overrides:
   # automatic pong responses, patched >=6.2.7, >=7.5.14, >=8.23.0). Bump each
   # pin to the patched version — all in-range for their consumers:
   # @react-native-community/cli-server-api (6.x, ^6.2.0), metro/RN
-  # dev-middleware/react-devtools-core (7.x, ^7.5.0), jsdom (8.x, ^8.18.0).
+  # dev-middleware/react-devtools-core (7.x, ^7.5.0), and the @atproto/* and
+  # engine.io/socket.io-adapter (8.x, ^8.17.1 / ^6.4.7) consumers.
   "ws@<7": "6.2.7"
   "ws@>=7 <8": "7.5.14"
   "ws@>=8": "8.23.0"
@@ -176,7 +175,12 @@ overrides:
   # are end-of-life; 7.30.1 still carries CVE-2025-7783 (HTTP/2 Rapid Reset,
   # fixed in 7.30.2). Force 7.30.2 tree-wide. This crosses the 6.x->7.x major
   # boundary for the two 6.x consumers (declared ^6.22.0 / ^6.28.0); undici's
-  # public fetch API is stable across the major, so the risk is low.
+  # public fetch API is stable across the major, so the risk is low. jsdom 31
+  # (the only 8.x consumer, declared ^8.14.1) is also coerced down to 7.30.2:
+  # its undici-typed resource-loading stack is unexercised in this repo (no
+  # call site constructs JSDOM with resource loading), so pinning the same
+  # known-good 7.30.2 everywhere beats carrying two undici major versions for
+  # a latent path.
   undici: "7.30.2"
   # handlebars 4.7.9 (via ts-jest 29.4.9 and
   # @release-it/conventional-changelog > conventional-changelog-writer 8.0.0,

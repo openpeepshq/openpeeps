@@ -27,7 +27,7 @@ description: >-
 
 ## Prerequisites
 
-1. Node.js 24.x (development requires Node 24+, matching the `engines` floor — firebase-admin 14's always-on `@firebase/database-compat` dependency declares Node >=24.12)
+1. Node.js 24.x (development requires Node 24.15.0+, matching the `engines` floor — the two highest floors in the tree are jsdom 31's `^22.22.2 || ^24.15.0 || >=26` (jsdom is a runtime dependency of `@openpeepshq/server`) and firebase-admin 14's always-on `@firebase/database-compat` dependency (Node >=24.12))
 2. `pnpm@11.1.3` — `npm i -g pnpm@11.1.3`
 3. `ffmpeg` — required for media processing
 4. Docker — for Postgres, Redis, and Mailpit in local dev

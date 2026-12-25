@@ -3,6 +3,10 @@ Changelog for OpenPeeps
 
 ## Current
 
+- No changes
+
+## 2026-12-24
+
 ### Features
 
 - **admin**: community subscription admin area
