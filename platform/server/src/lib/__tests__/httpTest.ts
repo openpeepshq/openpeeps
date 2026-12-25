@@ -4,6 +4,7 @@ export type HttpResponse = {
   status: number;
   contentType: string;
   text: string;
+  headers: Headers;
   json: () => Record<string, unknown>;
 };
 
@@ -38,6 +39,7 @@ export const fetchOn = async (
       status: response.status,
       contentType: response.headers.get('content-type') ?? '',
       text,
+      headers: response.headers,
       json: () => JSON.parse(text) as Record<string, unknown>,
     };
   } finally {

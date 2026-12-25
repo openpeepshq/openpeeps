@@ -52,6 +52,11 @@ curl -sS -X PATCH http://localhost:5173/api/openpeeps/core/v1/admin/config/openp
 ## Quick start
 
 ```bash
+# The harness imports the built @openpeepshq/common handle sanitizer
+# (common/dist/lib/atproto.js), so build common first if it is not
+# already built in your checkout:
+pnpm --filter @openpeepshq/common build
+
 cd platform/tests/atproto
 pnpm install --ignore-workspace
 cp .env.example .env   # optional; env vars also work

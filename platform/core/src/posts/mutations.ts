@@ -510,7 +510,11 @@ export const retractReaction = async (
     entryConnector(db, profile, post, {
       type: 'unreaction',
       data: { reaction: data.reaction },
-    }),
+    }).then(() =>
+      hub.emit('reactionDeleted', profile, post, {
+        reaction: data.reaction,
+      }),
+    ),
   );
 
 export const bookmarkPost = async (post: PostWithMeta, profile: Profile) =>

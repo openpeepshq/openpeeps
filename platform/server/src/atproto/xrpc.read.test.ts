@@ -14,8 +14,9 @@ vi.mock('@openpeepshq/core/atproto', () => ({
   getRecord: vi.fn(),
   listRecords: vi.fn(),
   getLatestCommit: vi.fn(),
-  getRepoCar: vi.fn(),
+  getRepoCarStream: vi.fn(),
   getRepoSnapshot: vi.fn(),
+  getRepoStatus: vi.fn(),
   handleTxtRecord: vi.fn((did: string) => `did=${did}`),
   requestRelayCrawl: vi.fn(),
   listRepos: vi.fn(),
@@ -104,12 +105,12 @@ describe('atproto xrpc read surface', () => {
   });
 
   it('getRepo returns a CAR with the ipld.car content type', async () => {
-    const { getRepoCar } = await import('@openpeepshq/core/atproto');
-    vi.mocked(getRepoCar).mockResolvedValue({
+    const { getRepoCarStream } = await import('@openpeepshq/core/atproto');
+    vi.mocked(getRepoCarStream).mockResolvedValue({
       rev: '3rev',
       commitCid: 'bafyhead1',
       car: new Uint8Array([0x0a, 0x01, 0x00, 0xde, 0xad, 0xbe, 0xef]),
-    } as unknown as Awaited<ReturnType<typeof getRepoCar>>);
+    } as unknown as Awaited<ReturnType<typeof getRepoCarStream>>);
     const app = await mount();
     const res = await fetchOn(
       app,
@@ -119,7 +120,7 @@ describe('atproto xrpc read surface', () => {
     expect(res.contentType).toContain('application/vnd.ipld.car');
   });
 
-  it('getBlob returns bytes with the stored mime type', async () => {
+  it('getBlob returns bytes with the stored mime type and hardening headers', async () => {
     const { readBlobBytes } = await import('@openpeepshq/core/atproto');
     vi.mocked(readBlobBytes).mockResolvedValue({
       bytes: new Uint8Array([1, 2, 3]),
@@ -132,6 +133,14 @@ describe('atproto xrpc read surface', () => {
     );
     expect(res.status).toBe(200);
     expect(res.contentType).toContain('image/png');
+    // Served blob bytes must not be interpretable as an active document by
+    // browsers: nosniff stops MIME sniffing, the attachment disposition keeps
+    // it out of a navigation context, and the sandboxed CSP blocks scripts.
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(res.headers.get('content-disposition')).toBe('attachment');
+    expect(res.headers.get('content-security-policy')).toBe(
+      "default-src 'none'; sandbox",
+    );
   });
 
   it('getBlob returns 404 for an unknown cid', async () => {
@@ -151,6 +160,7 @@ describe('atproto xrpc read surface', () => {
       getRecord,
       listRecords,
       getLatestCommit,
+      getRepoStatus,
       listRepos,
     } = await import('@openpeepshq/core/atproto');
     vi.mocked(loadLocalAtprotoIdentity).mockResolvedValue(aliceIdentity);
@@ -171,6 +181,11 @@ describe('atproto xrpc read surface', () => {
     vi.mocked(listRepos).mockResolvedValue({ repos: [], cursor: undefined });
     vi.mocked(getLatestCommit).mockResolvedValue({
       cid: 'bafyhead',
+      rev: '3rev',
+    });
+    vi.mocked(getRepoStatus).mockResolvedValue({
+      did: ALICE_DID,
+      active: true,
       rev: '3rev',
     });
 
@@ -195,8 +210,17 @@ describe('atproto xrpc read surface', () => {
       expect(res.status, path).toBe(200);
     }
 
-    // getRepoStatus never 404s: an unknown DID reports takendown.
-    vi.mocked(getLatestCommit).mockResolvedValueOnce(null as unknown);
+    // getRepoStatus never 404s: an unknown DID reports inactive.
+    vi.mocked(getLatestCommit).mockResolvedValueOnce(
+      null as unknown as Awaited<ReturnType<typeof getLatestCommit>>,
+    );
+    vi.mocked(getRepoStatus).mockResolvedValue({
+      did: ALICE_DID.replace('alice', 'ghost'),
+      active: false,
+      // getRepoStatus only ever reports 'inactive' (a never-committed repo
+      // reads as deactivated, not taken down — see repos.getRepoStatus).
+      status: 'inactive',
+    });
     const status = await fetchOn(
       app,
       `/xrpc/com.atproto.sync.getRepoStatus?did=${ALICE_DID.replace(
@@ -206,7 +230,9 @@ describe('atproto xrpc read surface', () => {
     );
     expect(status.status).toBe(200);
     expect(status.json().active).toBe(false);
-    expect(status.json().status).toBe('takendown');
+    // An unknown DID (no identity, no commit) is 'inactive': repos.ts
+    // reports takendown only for a known DID whose latest commit is gone.
+    expect(status.json().status).toBe('inactive');
 
     // The "no session" property is falsifiable: verify the router itself
     // has no auth middleware by checking that a write route (which DOES
@@ -307,8 +333,8 @@ describe('atproto xrpc read surface', () => {
   });
 
   it('sync.getRepo returns 404 for unknown repo', async () => {
-    const { getRepoCar } = await import('@openpeepshq/core/atproto');
-    vi.mocked(getRepoCar).mockResolvedValue(null);
+    const { getRepoCarStream } = await import('@openpeepshq/core/atproto');
+    vi.mocked(getRepoCarStream).mockResolvedValue(null);
     const app = await mount();
     const res = await fetchOn(
       app,
@@ -324,5 +350,21 @@ describe('atproto xrpc read surface', () => {
     const res = await fetchOn(app, '/xrpc/com.atproto.sync.getBlob');
     expect(res.status).toBe(400);
     expect(res.json().message).toBe('cid required');
+  });
+
+  it('sync.requestCrawl requires an AT Protocol session', async () => {
+    // Each hit triggers an outbound POST to the configured relay, so the
+    // route is session-gated like the write surface: a header-less request
+    // is rejected before requestRelayCrawl is reached.
+    const { requestRelayCrawl } = await import('@openpeepshq/core/atproto');
+    const app = await mount();
+    const res = await fetchOn(app, '/xrpc/com.atproto.sync.requestCrawl', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ hostname: 'relay.example' }),
+    });
+    expect(res.status).toBe(401);
+    expect(res.json().error).toBe('AuthenticationRequired');
+    expect(requestRelayCrawl).not.toHaveBeenCalled();
   });
 });

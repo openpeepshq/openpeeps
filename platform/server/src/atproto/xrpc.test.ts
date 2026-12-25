@@ -9,7 +9,6 @@ vi.mock('@openpeepshq/core/atproto', () => ({
   getRecord: vi.fn(),
   listRecords: vi.fn(),
   getLatestCommit: vi.fn(),
-  getRepoCar: vi.fn(),
   getRepoSnapshot: vi.fn(),
   handleTxtRecord: vi.fn((did: string) => `did=${did}`),
   requestRelayCrawl: vi.fn(),

@@ -90,6 +90,8 @@ export type ProfileActorFields = {
   did?: string | null;
   atHandle?: string | null;
   pdsEndpoint?: string | null;
+  atSigningPublicKey?: string | null;
+  atSigningPrivateKey?: string | null;
 };
 
 export type ProfileWithMeta = Model<ProfileData> &

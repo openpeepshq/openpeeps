@@ -3,7 +3,9 @@ Changelog for OpenPeeps
 
 ## Current
 
-- No changes
+### Features
+
+- **atproto**: ingest, sync, and AppView-lite
 
 ## 2026-12-24
 
@@ -11,8 +13,8 @@ Changelog for OpenPeeps
 
 - **admin**: community subscription admin area
 - **groups**: allow group handles to be changed when editing a group
-- **react**: add key search filter to i18n customization screen
 - **notifications**: notify the reporter when their report is resolved
+- **react**: add key search filter to i18n customization screen
 
 ### Bug Fixes
 
