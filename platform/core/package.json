@@ -21,7 +21,7 @@
     "apns2": "^12.2.0",
     "archiver": "^8.0.0",
     "bcrypt": "^6.0.0",
-    "bullmq": "^5.81.5",
+    "bullmq": "^6.9.0",
     "cache-manager": "^7.2.4",
     "cacheable": "^2.1.1",
     "change-case": "^5.4.4",

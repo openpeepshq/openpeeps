@@ -234,6 +234,10 @@ overrides:
   # consumes only parse/SelectorType/AttributeAction from css-what, and that
   # surface is unchanged in 8.1.0 (verified by runtime probe in the #2467
   # plan).
+  # Re-verified against 8.1.0 during the bullmq 5→6 rework (#2521): the
+  # regenerated lockfile's css-select@5.1.0 > css-what@8.1.0 subtree passes
+  # check-css-what-patch, and the #2519 runtime probe surface
+  # (parse/SelectorType/AttributeAction) is unchanged.
   css-what: "8.1.0"
 
   "ip-address@<10.7.6": "10.7.6"
