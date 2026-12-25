@@ -1,6 +1,6 @@
 {
   "name": "@openpeepshq/core",
-  "version": "0.49.0",
+  "version": "0.50.0",
   "type": "module",
   "license": "GPL-3.0-or-later",
   "dependencies": {
@@ -12,6 +12,7 @@
     "@atproto/repo": "^0.8.13",
     "@atproto/sync": "^0.1.40",
     "@atproto/syntax": "^0.7.7",
+    "multiformats": "^13.4.2",
     "@keyv/redis": "^5.1.4",
     "@openpeepshq/common": "workspace:*",
     "@openpeepshq/fetch-client": "workspace:^",
@@ -86,6 +87,7 @@
     "lint": "eslint .",
     "format": "prettier --write --ignore-path ../../.prettierignore .",
     "test": "vitest run",
+    "test:integration": "vitest run src/atproto/ingest.integration.test.ts",
     "clean": "rm -rf tsconfig.tsbuildinfo dist",
     "build": "tsc && tsc-alias && rm -rf dist/db/pg/sql && cp -r src/db/pg/sql dist/db/pg/sql",
     "build:watch": "tsc && tsc-alias && (concurrently \"tsc -w\" \"tsc-alias -w\")",

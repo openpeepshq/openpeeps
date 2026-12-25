@@ -43,6 +43,16 @@ export const rkeyFromPostId = (postId: string) => {
 
 export type StrongRef = { uri: string; cid: string };
 
+// app.bsky.embed.images/images-view image fields: CID-string refs into the
+// repo's blob set. A projection that cannot store an attachment leaves it
+// out — a record referencing a missing blob is worse than a text-only one.
+export type EmbeddedImage = { alt: string; image: string };
+
+export const embedForPost = (
+  images: EmbeddedImage[] | null,
+): { $type: string; images: EmbeddedImage[] } | undefined =>
+  images?.length ? { $type: 'app.bsky.embed.images', images } : undefined;
+
 export const cidForRecord = async (value: unknown) =>
   (await dagCborCidForRecord(value)).toString();
 
@@ -50,12 +60,14 @@ export const postToFeedPost = (
   post: PostWithMeta,
   createdAt: string,
   reply?: { root: StrongRef; parent: StrongRef },
+  embed?: { $type: string; images: { alt: string; image: string }[] },
 ) => {
   const data = post.data as { content?: string } | undefined;
   return {
     $type: COLLECTIONS.post,
     text: data?.content ?? '',
     createdAt,
+    ...(embed ? { embed } : {}),
     ...(reply
       ? {
           reply: {
@@ -99,3 +111,7 @@ export const feedPostReplyParent = (record: unknown) => {
   const reply = (record as { reply?: { parent?: { uri?: string } } }).reply;
   return reply?.parent?.uri ?? null;
 };
+// The returned string is the parent's full AT URI (`at://did:…/collection/rkey`)
+// despite the "feedPost" prefix naming the record shape it reads — ingest's
+// `parentUri`/`inReplyToId` variables downstream hold exactly this AT URI
+// until `findPostIdByAtUri` resolves it to a local post id.

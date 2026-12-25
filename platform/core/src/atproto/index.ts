@@ -2,7 +2,6 @@ export {
   atHandleFor,
   atprotoJwtSeed,
   atprotoOrigin,
-  backfillLocalAtprotoIdentities,
   buildDidDocument,
   buildInstanceDidDocument,
   didDocumentPath,
@@ -11,20 +10,20 @@ export {
   handleWellKnownUrl,
   isPublicHandleDomain,
   warmHandleWellKnown,
-  findProfileIdByDid,
   generateAtprotoKeyPair,
   handleFromAtHandle,
-  importAtprotoKeyPair,
   instanceDidWeb,
   loadLocalAtprotoIdentity,
   localAtprotoScalars,
   pdsServiceEndpoint,
   sanitizeAtHandleLabel,
+  backfillLocalAtprotoIdentities,
 } from './identity';
 export type { LocalAtprotoIdentity } from './identity';
 export {
   atprotoIngestEnabled,
   atprotoIsActive,
+  canIngestFrom,
   hostnameOf,
   pdsHostAllowed,
 } from './peers';
@@ -45,18 +44,20 @@ export {
   rkeyFromPostId,
 } from './records';
 export {
+  deleteProjectedFollow,
+  deleteProjectedLike,
   deleteProjectedPost,
   deleteProjectedRecord,
   describeRepo,
   ensureLocalIdentity,
   getLatestCommit,
   getRecord,
-  getRepoCar,
+  getRepoStatus,
   getRepoSnapshot,
+  listLocalRepoCommits,
   listRecords,
   listRecordsForDid,
   listRepos,
-  onLocalRepoCommit,
   projectFollow,
   projectLike,
   projectProfile,
@@ -64,14 +65,17 @@ export {
 } from './repos';
 export type { LocalRepoCommit } from './repos';
 export { buildSignedRepoCar, verifyRepoCar } from './car';
+export { enqueueAtprotoProject, atprotoProjectWorker } from './repos';
+export { getRepoCarStream } from './repos';
 export { handleTxtName, handleTxtRecord, requestRelayCrawl } from './crawl';
-export { handleDnsConfigured, publishHandleTxt } from './handleDns';
+export { isHandleDnsPublishingEnabled, publishHandleTxt } from './handleDns';
 export {
   cidForBytes,
   findBlob,
   listBlobsForDid,
   readBlobBytes,
   storeBlob,
+  storeMediaAttachmentBlob,
 } from './blobs';
 export {
   findPostIdByAtUri,
@@ -80,7 +84,6 @@ export {
   ingestFeedPost,
   ingestFollow,
   ingestLike,
-  ingestUnfollow,
   upsertRemoteAtActor,
 } from './ingest';
 export {
@@ -93,6 +96,17 @@ export {
   getProfileViews,
   getRelationships,
 } from './appview';
+export {
+  atprotoHandleDnsQueue,
+  atprotoHandleDnsWorker,
+  atprotoIngestQueue,
+  atprotoIngestWorker,
+  startAllowlistedIngest,
+  enqueueAtprotoIngest,
+  enqueueHandleTxt,
+  enqueueLocalHandleTxtSync,
+  pollAllowlistedPdsHosts,
+} from './jobs';
 export {
   ATPROTO_ACCESS_SCOPE,
   ATPROTO_REFRESH_EXP,
@@ -109,15 +123,4 @@ export {
   verifyAtprotoRefresh,
 } from './sessions';
 export type { AtprotoJwtKey, AtprotoSessionClaims } from './sessions';
-export {
-  atprotoHandleDnsQueue,
-  atprotoHandleDnsWorker,
-  atprotoIngestQueue,
-  atprotoIngestWorker,
-  enqueueAtprotoIngest,
-  enqueueHandleTxt,
-  enqueueLocalHandleTxtSync,
-  pollAllowlistedPdsHosts,
-  startAllowlistedIngest,
-} from './jobs';
 export type { AtprotoIngestJob } from './jobs';

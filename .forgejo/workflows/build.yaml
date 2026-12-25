@@ -519,6 +519,7 @@ jobs:
           --filter @openpeepshq/react
           --filter @openpeepshq/server
           --filter @openpeepshq/web
+          --filter @openpeepshq/worker
           --filter @openpeepshq/docs-site
           exec vitest run
       - name: Run rn-components tests

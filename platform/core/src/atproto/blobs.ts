@@ -5,7 +5,10 @@ import { uuidv7 } from 'uuidv7';
 import { pgDb } from '../db/pg/client';
 import { nowIso } from '../db/pg/mappers';
 import { atBlobs } from '../db/pg/schema/documents';
+import { config } from '../config';
 import { mediaStorage } from '../media';
+import { mediaUploadLimitBytes } from '@openpeepshq/common';
+import { isLocalProfileActive } from './identity';
 
 export const cidForBytes = async (bytes: Uint8Array) =>
   sha256RawToCid(createHash('sha256').update(bytes).digest()).toString();
@@ -57,6 +60,7 @@ export const findBlob = async (cid: string) => {
 };
 
 export const listBlobsForDid = async (did: string) => {
+  if (!(await isLocalProfileActive(did))) return [];
   const db = pgDb();
   return db
     .select({ cid: atBlobs.cid })
@@ -67,10 +71,59 @@ export const listBlobsForDid = async (did: string) => {
 export const readBlobBytes = async (cid: string) => {
   const row = await findBlob(cid);
   if (!row) return null;
+  // Blobs carry no visibility of their own; a deleted owner's media must not
+  // stay fetchable by CID either.
+  if (!(await isLocalProfileActive(row.did))) return null;
   const storage = await mediaStorage();
   const data = await storage.getData(row.mediaId);
   return {
     bytes: new Uint8Array(data),
     mimeType: row.mimeType,
   };
+};
+
+// Media lives in the shared media store keyed by its own SHA-256; the AT
+// blob CID is the CID of that same content, so a stored attachment is
+// already content-addressed under both schemes and re-processing a note
+// dedupes to the existing blob row.
+const mediaKeyFromUrl = (url: string) => {
+  try {
+    const { pathname } = new URL(url);
+    const match = pathname.match(/\/allpeep\/([^/]+)\//);
+    return match?.[1] ?? null;
+  } catch {
+    return null;
+  }
+};
+
+export const storeMediaAttachmentBlob = async (
+  did: string,
+  attachment: {
+    url: string;
+    filename?: string;
+    meta?: { mimetype?: string };
+  },
+) => {
+  const mediaId = mediaKeyFromUrl(attachment.url);
+  if (!mediaId) return null;
+  const storage = await mediaStorage();
+  let bytes: Uint8Array;
+  try {
+    bytes = new Uint8Array(await storage.getData(mediaId));
+  } catch {
+    return null;
+  }
+  // Bound the projection's memory: a stored attachment larger than the
+  // configured local upload limit cannot have entered through the normal
+  // upload path, so it is skipped instead of ballooning the worker.
+  const { media } = await config();
+  if (bytes.byteLength > mediaUploadLimitBytes(media.maxUploadMb)) {
+    return null;
+  }
+  return storeBlob({
+    did,
+    bytes,
+    mimeType: attachment.meta?.mimetype,
+    mediaUrl: attachment.url,
+  });
 };

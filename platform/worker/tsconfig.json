@@ -16,6 +16,8 @@
     "rootDir": "src",
     "typeRoots": ["src/@types", "node_modules/@types"]
   },
+  "include": ["src/**/*"],
+  "exclude": ["**/*.test.ts"],
   "tsc-alias": {
     "verbose": false,
     "resolveFullPaths": true,
