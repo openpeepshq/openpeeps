@@ -61,11 +61,9 @@ overrides:
   # dev-only release tooling (release-it -> proxy-agent), never shipped at
   # runtime, so the 5 -> 6 jump carries no production risk.
   basic-ftp: "6.2.6"
-  # jsdom (vitest/jsdom dev trees) pulls form-data ^4.0.0 which resolved to
-  # vulnerable 4.0.0 (GHSA-fjxv-7rqg-78g4 unsafe-random boundary,
-  # GHSA-hmw2-7cc7-3qxx CRLF injection). Force the patched 4.0.6 for the jsdom
-  # instances only; both jsdom 24/25 declare ^4.0.0 so this stays in-range.
-  "jsdom>form-data": "4.0.6"
+  # (jsdom>form-data: 4.0.6 override removed — jsdom 31 (the only jsdom in the
+  # tree since the GHSA-wp8c-jm64-5g84 upgrade) no longer depends on form-data,
+  # so the selector can never match anything.)
   # shell-quote 1.8.3 (via launch-editor@2.9.1 <- @react-native-community/cli-doctor,
   # and react-devtools-core@6.1.5 — both dev tooling) carries 2 critical advisories:
   # quote() newline-injection in object .op values (all <=1.8.3, patched 1.8.4) and
