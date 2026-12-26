@@ -1,19 +1,14 @@
 import type { ExpandedNotification } from '@openpeepshq/common/types';
-import { isModeratorReportNotice, truncateText } from '@openpeepshq/common/lib';
+import {
+  isModeratorReportNotice,
+  isModeratorReportNoticeType,
+  truncateText,
+} from '@openpeepshq/common/lib';
 import { findReport } from '@openpeepshq/core/reports';
 import { maybeCreateNotification } from '@openpeepshq/core/notifications';
 import { listProfilesWithCapabilities } from '@openpeepshq/core/profiles';
 import { moderatorsToNotify } from './reportCreated/recipients';
 import { REPORT_RECIPIENT_CAPABILITIES } from './reportCreated';
-
-/** Placeholder for an unexpanded moderator notice row (see `withReportContext`). */
-const REPORT_NOTICE_DATA = {
-  reportId: '',
-  reportedHandle: '',
-  reporterHandle: '',
-  comment: '',
-  resolution: undefined as string | undefined,
-};
 
 /**
  * Enriches a moderator report notification's `data` with the report context
@@ -26,14 +21,16 @@ const REPORT_NOTICE_DATA = {
 export const withReportContext = async (
   notification: ExpandedNotification,
 ): Promise<ExpandedNotification> => {
-  const notice = isModeratorReportNotice(notification.data)
-    ? notification.data
-    : undefined;
+  const notice =
+    isModeratorReportNotice(notification.data) &&
+    isModeratorReportNoticeType(notification.data)
+      ? notification.data
+      : undefined;
   const report = notice ? await findReport(notice.reportId) : undefined;
   return {
     ...notification,
     data: {
-      ...(notification.data ?? REPORT_NOTICE_DATA),
+      ...(notification.data ?? {}),
       reportId: notice?.reportId,
       reportedHandle: report?.reportedProfile?.handle,
       reporterHandle: report?.reporterProfile?.handle,
@@ -82,9 +79,16 @@ export const reportUpdatedHandlerFor =
     actorArg: unknown,
   ) => {
     const report = reportArg as { id: string; resolution?: string };
+    // The once-queue transport is BullMQ JSON (`hub.emit` → `queue.add` →
+    // worker fan-out), which serializes an `undefined` arg slot to `null`
+    // (#146 round-4 review); restore the real pre-update state before the
+    // transition check, a genuine `null` resolution never occurs in the
+    // schema so mapping it to `undefined` is unambiguous.
+    const previousResolution =
+      previousResolutionArg ?? (undefined as string | undefined);
     const actor = actorArg as { id?: string } | undefined;
     if (
-      reportTransition(previousResolutionArg, report.resolution) !== transition
+      reportTransition(previousResolution, report.resolution) !== transition
     ) {
       return;
     }

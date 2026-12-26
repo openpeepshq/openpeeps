@@ -6,7 +6,7 @@ import { ThemedText } from '../../ui/themed-text';
 import { FlagIcon } from '../../icons/index';
 import { UpdatingDate } from '../../custom/date/updating-date';
 import { useTranslation } from 'react-i18next';
-import { profileName } from '../../../lib/utils';
+import { profileName } from '@openpeepshq/common/lib';
 
 interface NotificationTypeProps {
   notification: PublicNotification;

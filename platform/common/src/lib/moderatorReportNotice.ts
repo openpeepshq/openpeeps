@@ -16,3 +16,19 @@ export const isModeratorReportNotice = (
   !!data &&
   typeof data === 'object' &&
   typeof (data as ModeratorReportNotice).reportId === 'string';
+
+/**
+ * Structural guard for the typed view used when enriching stored notice rows:
+ * a legacy/plain `{}` data row fails it, so `withReportContext` narrows
+ * `notification.data` to `ModeratorReportNotice` instead of touching optional
+ * payload fields on `{}` (#146 round-5 build: the bare runtime guard cannot
+ * drive that inference by itself).
+ */
+export const isModeratorReportNoticeType = (
+  data: unknown,
+): data is ModeratorReportNotice =>
+  !!data &&
+  typeof data === 'object' &&
+  typeof (data as ModeratorReportNotice).reportId === 'string' &&
+  ((data as ModeratorReportNotice).resolution === undefined ||
+    typeof (data as ModeratorReportNotice).resolution === 'string');

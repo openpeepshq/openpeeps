@@ -39,6 +39,13 @@ const dispatchOnceQueueJob = async (args: unknown[]) => {
   }
 };
 
+// What the worker actually receives: BullMQ serializes `job.data` as JSON, so
+// an `undefined` arg slot arrives as `null` (#146 round-4 review, round-5
+// suggestion 2). Dispatching through this round-trip pins the emitter →
+// worker arg contract; the in-memory dispatch above cannot see the defect.
+const dispatchWithTransport = async (args: unknown[]) =>
+  dispatchOnceQueueJob(JSON.parse(JSON.stringify(args)) as unknown[]);
+
 describe('reportUpdated registration → once-queue dispatch (#146)', () => {
   beforeEach(() => {
     notify.mockClear();
@@ -82,6 +89,56 @@ describe('reportUpdated registration → once-queue dispatch (#146)', () => {
     expect(
       notify.mock.calls.map((c) => (c[1] as { type: string }).type),
     ).toEqual(['reportClosed', 'reportClosed']);
+  });
+
+  it('delivers over the JSON transport: exactly one reportClosed on open→resolved', async () => {
+    await registerDefaultNotifications();
+    await dispatchWithTransport([
+      { id: 'report-1', resolution: 'ban' },
+      undefined,
+      { id: 'mod-actor' },
+    ]);
+
+    expect(notify).toHaveBeenCalledTimes(2);
+    expect(
+      notify.mock.calls.map((c) => (c[1] as { type: string }).type),
+    ).toEqual(['reportClosed', 'reportClosed']);
+  });
+
+  it('JSON transport: no-op reopen (open→open) notifies nobody', async () => {
+    await registerDefaultNotifications();
+    await dispatchWithTransport([
+      { id: 'report-1', resolution: undefined },
+      undefined,
+      { id: 'mod-actor' },
+    ]);
+
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it('JSON transport: resolved→resolved rewrite notifies nobody', async () => {
+    await registerDefaultNotifications();
+    await dispatchWithTransport([
+      { id: 'report-1', resolution: 'ban' },
+      'ban',
+      { id: 'mod-actor' },
+    ]);
+
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it('JSON transport: resolved→open fires exactly one reportReopened per moderator', async () => {
+    await registerDefaultNotifications();
+    await dispatchWithTransport([
+      { id: 'report-1', resolution: undefined },
+      'ban',
+      { id: 'mod-actor' },
+    ]);
+
+    expect(notify).toHaveBeenCalledTimes(2);
+    expect(
+      notify.mock.calls.map((c) => (c[1] as { type: string }).type),
+    ).toEqual(['reportReopened', 'reportReopened']);
   });
 
   it('later emissions still deliver, one notice per transition per moderator', async () => {
