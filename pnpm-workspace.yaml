@@ -235,6 +235,24 @@ overrides:
   # surface is unchanged in 8.1.0 (verified by runtime probe in the #2467
   # plan).
   css-what: "8.1.0"
+  # domutils 3.2.2 (via html-to-text -> htmlparser2 8/10, and via
+  # react-native-svg > css-select 5.1.0) carries 6 DoS advisories
+  # (GHSA-42h4-gpjh-8xhf, GHSA-67qx-9g9r-35qr, GHSA-qx47-vpjg-465w,
+  # GHSA-f3vc-4w2g-4762, GHSA-5pwf-qwq7-cwxj, GHSA-pvqx-4ghw-x6gp), all
+  # fixed in >=4.0.3. Neither consumer can reach it in-range: html-to-text
+  # 10.0.1 still declares htmlparser2 ^10.1.0, and htmlparser2 8/10 declare
+  # domutils ^3.x — so a tree-wide cross-major override is the only fix path
+  # (issue #2528, same shape as the css-what override above). htmlparser2
+  # 8.0.2/10.1.0 import only getFeed from domutils (still exported in 4.x);
+  # css-select 5.1.0 uses domutils as its default adapter but its only
+  # in-tree consumer (react-native-svg) always supplies its own adapter, so
+  # no in-tree code path reaches the domutils-default-adapter surface. domutils
+  # 4.1.2 (2026-12-04, latest; no 5.x exists) adds its own dependency set
+  # (domhandler 6.0.1, dom-serializer 3.2.0, domelementtype 3.0.0, entities
+  # 9.0.0) alongside — not replacing — the domhandler 5.0.3 nodes htmlparser2
+  # emits; node.type is a plain string in both, so 4.x's internal
+  # domelementtype-3 predicates recognize 5.x-shaped nodes.
+  domutils: "4.1.2"
 
   "ip-address@<10.7.6": "10.7.6"
   # @rollup/plugin-terser ^7.0.3 <- vite 7 build (serialize-javascript 6.0.2: RCE-class + DoS)
