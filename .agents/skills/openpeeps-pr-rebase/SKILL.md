@@ -155,6 +155,7 @@ against the **post-rebase** diff and apply any that are missing.
    node scripts/check-esbuild-patch.mjs          # ...and the rest of the commit-check
    node scripts/check-css-what-patch.mjs         # gate list (see AGENTS.md)
    node scripts/check-semver-patch.mjs
+   node scripts/check-domutils-patch.mjs
    ```
 
    Note this is an *amend of the rebase's own single commit* (the branch is
