@@ -23,7 +23,8 @@ export interface PwaProviderProps
  * High-level wrapper that registers the service worker and connects:
  *   - SW NAVIGATE_TO → router.navigate
  *   - SW INVALIDATE_QUERIES → react-query.invalidateQueries
- *   - stale production builds → full page reload, except while a jam is open
+ *   - stale production builds → full page reload, except while a jam or a
+ *     rich text editor is open
  *
  * Mount this once near the top of your app (inside QueryClientProvider and
  * RouterProvider).

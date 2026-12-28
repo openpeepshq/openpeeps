@@ -1,5 +1,5 @@
 import { logger } from '../log';
-import { deferPageReload, inJamRoom } from './pageReload';
+import { deferPageReload, isPageReloadBlocked } from './pageReload';
 
 const log = logger('pwa');
 
@@ -62,7 +62,7 @@ export const createBrowserStaleAppReloadIo = (): StaleAppReloadIo | null => {
     currentSignature: () => buildSignatureFromDocument(document),
     storage: window.sessionStorage,
     canReload: () => {
-      if (!inJamRoom()) return true;
+      if (!isPageReloadBlocked()) return true;
       deferPageReload();
       return false;
     },
@@ -90,7 +90,9 @@ export const forceReloadOnce = (
 
 /**
  * Compare the running shell's hashed assets to a freshly fetched `index.html`.
- * Reloads once when they differ so long-lived tabs pick up a new deploy.
+ * Reloads once when the fetched shell needs an asset this page does not have,
+ * so long-lived tabs pick up a new deploy. Extra assets in the page are
+ * expected: Vite adds links to `<head>` whenever a lazy chunk loads.
  */
 export const reloadIfBuildIsStale = async (
   io: StaleAppReloadIo,
@@ -107,7 +109,9 @@ export const reloadIfBuildIsStale = async (
   }
 
   const next = buildSignatureFromHtml(html);
-  if (!next || next === current) return false;
+  if (!next) return false;
+  const loaded = new Set(current.split('|'));
+  if (next.split('|').every((asset) => loaded.has(asset))) return false;
   if (io.storage.getItem(STORAGE_SIGNATURE_KEY) === next) return false;
 
   log.info('App build is out of date; reloading');
@@ -126,6 +130,12 @@ type PreloadTarget = Pick<
   'addEventListener' | 'removeEventListener'
 >;
 
+/**
+ * Check for a new build now, on tab focus and on an interval, and reload when a
+ * chunk fails to load. Every path respects `canReload`, so an open editor or a
+ * jam holds all of them back. A missing editor chunk still reloads: the editor
+ * never mounted, so it holds no block.
+ */
 export const startStaleAppReload = (
   io: StaleAppReloadIo | null = createBrowserStaleAppReloadIo(),
   options: {

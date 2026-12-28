@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { blockPageReload } from '../pageReload';
 import {
   buildSignatureFromHtml,
+  createBrowserStaleAppReloadIo,
   forceReloadOnce,
   reloadIfBuildIsStale,
   startStaleAppReload,
@@ -53,6 +55,14 @@ const io = (
   return result;
 };
 
+const signatureWithLazyChunk = () =>
+  buildSignatureFromHtml(
+    htmlWithAssets(
+      ['/assets/index-old.js', '/assets/RichMarkdownEditor-aaa.js'],
+      ['/assets/RichMarkdownEditor-bbb.css'],
+    ),
+  );
+
 describe('buildSignatureFromHtml', () => {
   it('returns a stable set of hashed asset paths', () => {
     expect(
@@ -87,6 +97,21 @@ describe('reloadIfBuildIsStale', () => {
     const check = io();
     await expect(reloadIfBuildIsStale(check)).resolves.toBe(false);
     expect(check.reloads).toBe(0);
+  });
+
+  it('does not reload when lazy chunks added assets to the document', async () => {
+    const check = io({ currentSignature: signatureWithLazyChunk });
+    await expect(reloadIfBuildIsStale(check)).resolves.toBe(false);
+    expect(check.reloads).toBe(0);
+  });
+
+  it('still detects a new deploy after lazy chunks have loaded', async () => {
+    const check = io({
+      currentSignature: signatureWithLazyChunk,
+      fetchHtml: async () => htmlWithAssets(['/assets/index-new.js']),
+    });
+    await expect(reloadIfBuildIsStale(check)).resolves.toBe(true);
+    expect(check.reloads).toBe(1);
   });
 
   it('does not reload in Vite dev (no hashed assets)', async () => {
@@ -193,5 +218,39 @@ describe('startStaleAppReload', () => {
     listeners.get('visibilitychange')?.();
     await Promise.resolve();
     expect(fetchCount).toBe(2);
+  });
+});
+
+describe('vite:preloadError', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('reloads, but only once no editor holds a block', () => {
+    const reload = vi.fn();
+    vi.stubGlobal('document', {});
+    vi.stubGlobal('window', {
+      location: { pathname: '/', reload },
+      sessionStorage: memoryStorage(),
+    });
+    const preloadTarget = new EventTarget();
+    const stop = startStaleAppReload(createBrowserStaleAppReloadIo(), {
+      // Hidden, so that only the preload error can cause a reload.
+      target: {
+        visibilityState: 'hidden',
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      },
+      preloadTarget,
+    });
+
+    const release = blockPageReload();
+    preloadTarget.dispatchEvent(new Event('vite:preloadError'));
+    expect(reload).not.toHaveBeenCalled();
+
+    release();
+    preloadTarget.dispatchEvent(new Event('vite:preloadError'));
+    expect(reload).toHaveBeenCalledTimes(1);
+    stop();
   });
 });

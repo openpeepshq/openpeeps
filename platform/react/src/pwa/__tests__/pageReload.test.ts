@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  blockPageReload,
   flushDeferredPageReload,
   isJamRoomPath,
+  isPageReloadBlocked,
   requestPageReload,
 } from '../pageReload';
 
@@ -45,6 +47,28 @@ describe('requestPageReload', () => {
     expect(reloads).toBe(0);
     expect(flushDeferredPageReload(reload, () => true)).toBe(false);
     expect(flushDeferredPageReload(reload, () => false)).toBe(true);
+    expect(reloads).toBe(1);
+  });
+});
+
+describe('blockPageReload', () => {
+  it('defers a reload until every block is released', () => {
+    let reloads = 0;
+    const reload = () => {
+      reloads += 1;
+    };
+    const releaseFirst = blockPageReload();
+    const releaseSecond = blockPageReload();
+    expect(requestPageReload(reload)).toBe(false);
+
+    releaseFirst();
+    expect(isPageReloadBlocked()).toBe(true);
+    expect(flushDeferredPageReload(reload)).toBe(false);
+    expect(reloads).toBe(0);
+
+    releaseSecond();
+    expect(isPageReloadBlocked()).toBe(false);
+    expect(flushDeferredPageReload(reload)).toBe(true);
     expect(reloads).toBe(1);
   });
 });

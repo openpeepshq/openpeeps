@@ -31,6 +31,7 @@ vi.mock('../../../lib/canvasUtils', () => ({
   normalizeSvgFile: vi.fn(async (file: File) => file),
 }));
 
+import { isPageReloadBlocked } from '../../../pwa/pageReload';
 import {
   RichMarkdownEditor,
   type RichMarkdownEditorHandle,
@@ -65,6 +66,20 @@ describe('RichMarkdownEditor re-sync (real mdxeditor)', () => {
       root?.unmount();
     });
     container?.remove();
+  });
+
+  it('blocks page reloads while mounted', async () => {
+    expect(isPageReloadBlocked()).toBe(false);
+    await act(async () => {
+      root!.render(
+        createElement(RichMarkdownEditor, { value: '', onChange: vi.fn() }),
+      );
+    });
+    expect(isPageReloadBlocked()).toBe(true);
+    act(() => {
+      root!.render(null);
+    });
+    expect(isPageReloadBlocked()).toBe(false);
   });
 
   it('setMarkdown re-syncs the contenteditable without an onChange round-trip', async () => {

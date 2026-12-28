@@ -47,6 +47,7 @@ import {
   convertToWebpIfHeic,
   normalizeSvgFile,
 } from '../../../lib/canvasUtils';
+import { blockPageReload } from '../../../pwa/pageReload';
 import { OPENPEEPS_MARKDOWN_PROSE_CLASS } from '../../markdown/classes';
 import './richMarkdown.css';
 
@@ -92,6 +93,10 @@ export const RichMarkdownEditor = forwardRef<
     useImperativeHandle(ref, () => ({
       setMarkdown: (markdown) => editorRef.current?.setMarkdown(markdown),
     }));
+
+    // A reload would close the composer mid-sentence. Held here rather than in
+    // the lazy-loading wrapper, so that a missing editor chunk can still reload.
+    useEffect(() => blockPageReload(), []);
 
     // In source mode the visible surface is the CodeMirror `.cm-editor`, not
     // the (hidden) rich contenteditable, so the `className` prop only reaches
