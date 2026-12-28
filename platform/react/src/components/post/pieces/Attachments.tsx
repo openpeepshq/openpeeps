@@ -22,6 +22,8 @@ const isImage = (att: MediaAttachmentData) =>
 const isVideo = (att: MediaAttachmentData) =>
   att.type === 'video' || att.meta?.mimetype?.startsWith('video/');
 const isAudio = (att: MediaAttachmentData) => isAudioAttachment(att);
+const isDocument = (att: MediaAttachmentData) =>
+  att.type === 'document' || (!isImage(att) && !isVideo(att) && !isAudio(att));
 
 export function Attachments({ post }: AttachmentsProps) {
   const { enabled: staticRender } = useStaticRender();
@@ -113,6 +115,12 @@ export function Attachments({ post }: AttachmentsProps) {
                   />
                   <VideoPlayOverlay video />
                 </div>
+              ) : isDocument(att) && att.previewUrl ? (
+                <img
+                  src={att.previewUrl}
+                  alt={att.description ?? `attachment ${idx + 1}`}
+                  className={mediaClass}
+                />
               ) : (
                 <div className="text-muted-foreground flex min-h-24 w-full flex-col items-center justify-center gap-1 p-4 text-center text-xs">
                   <span className="text-foreground break-all font-medium">

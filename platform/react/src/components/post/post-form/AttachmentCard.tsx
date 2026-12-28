@@ -172,6 +172,11 @@ export function AttachmentCard({
     !!att?.meta?.mimetype?.startsWith('audio/') ||
     !!item.file?.type.startsWith('audio/') ||
     item.usage === 'post-audio';
+  // Documents whose server-side processing produced a first-page/slide
+  // thumbnail (issue #2526) render it like an image; without a `previewUrl`
+  // the filename box below stays.
+  const isDocumentPreview =
+    !!att?.previewUrl && !isImage && !isVideo && !isAudio;
   const editLabel = t('posts.attachments.editTitle', {
     defaultValue: 'Edit description',
   });
@@ -317,6 +322,14 @@ export function AttachmentCard({
           size={att?.meta?.size ?? item.file?.size}
           reserveEnd
         />
+      ) : isDocumentPreview ? (
+        <div className="relative h-full w-full">
+          <img
+            src={previewUrl}
+            alt={att?.description ?? ''}
+            className="h-full w-full object-cover"
+          />
+        </div>
       ) : (
         <div className="flex h-full w-full items-center justify-center p-2">
           <p className="truncate text-xs">

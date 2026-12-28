@@ -197,3 +197,64 @@ describe('AttachmentCard progress-feed stream failure (web)', () => {
     expect(onFailed).not.toHaveBeenCalled();
   });
 });
+
+// Issue #2526: a document attachment whose server-side processing produced a
+// first-page/slide thumbnail renders it like an image in the composer; a
+// document without a `previewUrl` keeps the filename box.
+describe('AttachmentCard document preview (web, issue #2526)', () => {
+  let container: HTMLDivElement;
+  let root: Root;
+
+  beforeEach(() => {
+    (
+      globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+    ).IS_REACT_ACT_ENVIRONMENT = true;
+    mockEvent = undefined;
+    useMediaProgress.mockClear();
+    useMediaProgress.mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    act(() => {
+      root?.unmount();
+    });
+    container?.remove();
+    root = undefined as unknown as Root;
+    container = undefined as unknown as HTMLDivElement;
+  });
+
+  const documentAttachment = (
+    previewUrl: string | null,
+  ): NonNullable<ComposeItem['attachment']> =>
+    ({
+      type: 'document',
+      url: 'https://cdn.example/report.pdf',
+      previewUrl,
+      textUrl: null,
+      filename: 'report.pdf',
+      meta: { mimetype: 'application/pdf', size: 12345 },
+      status: 'ready',
+    }) as NonNullable<ComposeItem['attachment']>;
+
+  it('renders the first-page thumbnail for a document with a previewUrl', () => {
+    ({ container, root } = renderCard(
+      vi.fn(),
+      documentAttachment('https://cdn.example/thumbnail-report.webp'),
+    ));
+
+    const img = container.querySelector('img');
+    expect(img).not.toBeNull();
+    expect(img?.getAttribute('src')).toBe(
+      'https://cdn.example/thumbnail-report.webp',
+    );
+    // The filename box is replaced by the preview.
+    expect(container.textContent).not.toContain('report.pdf');
+  });
+
+  it('keeps the filename box for a document without a previewUrl', () => {
+    ({ container, root } = renderCard(vi.fn(), documentAttachment(null)));
+
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.textContent).toContain('report.pdf');
+  });
+});

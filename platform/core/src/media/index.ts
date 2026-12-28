@@ -532,6 +532,10 @@ const convertOfficeToPdf = async (
       'libreoffice',
       [
         '--headless',
+        // Per-invocation profile dir: concurrent conversions (the processing
+        // worker runs at concurrency 5) otherwise share the default profile
+        // and collide.
+        `-env:UserInstallation=file://${join(tmpdir(), `lo-profile-${randomString(16)}`)}`,
         '--no-first-run',
         '--nofirstwizard',
         '--norestore',
