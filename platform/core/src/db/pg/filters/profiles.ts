@@ -1,9 +1,21 @@
-import { eq, gt, isNull, ne, notInArray, or, sql } from 'drizzle-orm';
+import { and, eq, gt, isNull, ne, notInArray, or, sql } from 'drizzle-orm';
 import { profiles } from '../schema/documents';
 import { profileActivityScoreExpr } from '../queries/activity';
 import { pgSql, type SqlFilter } from './types';
 
 export const profileFilters = {
+  /**
+   * Handle in any capitalization. Federated profiles are left out: a miscased
+   * local name must not resolve to a stranger on another server.
+   */
+  localHandle: (handle: string): SqlFilter =>
+    pgSql(
+      and(
+        sql`lower(${profiles.handle}) = lower(${handle})`,
+        ne(profiles.type, 'federated'),
+      )!,
+    ),
+
   notGuest: (): SqlFilter => pgSql(ne(profiles.type, 'guest')),
 
   type: (type: string): SqlFilter => pgSql(eq(profiles.type, type)),

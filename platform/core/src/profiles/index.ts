@@ -1,6 +1,7 @@
 import { isForbiddenHandle } from '@openpeepshq/common/types';
 import { communityConfig } from '../config';
-import { findProfileByHandle } from './finders';
+import { existsGroupByHandle } from '../groups';
+import { existsProfileByHandle } from './finders';
 
 export * from './mapping';
 export * from './mutations';
@@ -38,7 +39,8 @@ export const findNewFreeHandle = async (seed: string) => {
 
   while (
     isForbiddenHandle(candidate, additional) ||
-    (await findProfileByHandle(candidate))
+    (await existsProfileByHandle(candidate)) ||
+    (await existsGroupByHandle(candidate))
   ) {
     const counterString = String(counter);
     candidate =

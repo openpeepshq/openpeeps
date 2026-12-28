@@ -86,10 +86,12 @@ export const updateProfile = async (
   data: Partial<ProfileData>,
 ) => {
   const db = await allpeepDb().then((db) => db.db);
-  await profilesCache.del(profileId);
   if (data.handle) {
+    const previous = await getProfile(profileId);
+    if (previous) await profilesCache.del(previous.handle);
     await profilesCache.del(data.handle);
   }
+  await profilesCache.del(profileId);
   return profilesMapping.update(db, profileId, data);
 };
 

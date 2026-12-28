@@ -1,6 +1,7 @@
 import { Profile, ProfileWithMeta } from '@openpeepshq/common/types';
 import { createCache } from 'cache-manager';
 import { allpeepDb } from '../db';
+import { profileFilters } from '../db/pg/filters';
 import { config } from '../config';
 import { profilesMapping, publicProfilesMapping } from './mapping';
 import { loadBlockIds } from './blocks';
@@ -81,22 +82,28 @@ export const getPublicProfile = async (
   return profile ? withEmptyFollowGraphs(profile) : undefined;
 };
 
-/** Local handle lookup only — federated paths must use uri or (handle, domain). */
+/**
+ * Local handle lookup only — federated paths must use uri or (handle, domain).
+ *
+ * The exact spelling wins, because profiles created before handles became
+ * case-insensitive may differ only by capitalization. Other spellings are not
+ * cached: `clearProfileCache` only knows the stored one.
+ */
 export const getProfileByHandle = async (
   handle: string,
-  ignoreSoftDelete = false,
 ): Promise<ProfileWithMeta | undefined> =>
-  profilesCache.wrap(handle, () =>
+  (await profilesCache.wrap(handle, () =>
     allpeepDb()
-      .then(({ db }) =>
-        ignoreSoftDelete
-          ? profilesMapping
-              .ignoreSoftDelete()
-              .findOneBy(db, { matches: { handle } })
-          : profilesMapping.findOneBy(db, { matches: { handle } }),
-      )
+      .then(({ db }) => profilesMapping.findOneBy(db, { matches: { handle } }))
       .then(withBlockIds),
-  );
+  )) ??
+  allpeepDb()
+    .then(({ db }) =>
+      profilesMapping
+        .sort([['createdAt', 'ASC']])
+        .findOneBy(db, profileFilters.localHandle(handle)),
+    )
+    .then(withBlockIds);
 
 /** Local handle lookup scoped to the instance's default domain. */
 export const getLocalProfileByHandle = async (

@@ -1,3 +1,4 @@
+import { and, ne, sql } from 'drizzle-orm';
 import {
   Account,
   GroupMember,
@@ -14,6 +15,7 @@ import {
 } from './mapping';
 import { allpeepDb } from '../db';
 import { profileFilters, type SqlFilter } from '../db/pg/filters';
+import { profiles } from '../db/pg/schema/documents';
 import {
   blockedPairIds,
   checkRoleCapabilities,
@@ -39,8 +41,30 @@ export {
   findProfileByHandleAndDomain,
   findProfileByUri,
 } from '../federation/profiles';
-export const existsProfileByHandle = (handle: string) =>
-  getProfileByHandle(handle, true).then(Boolean);
+
+/**
+ * Whether a profile holds this handle in any capitalization. Deleted profiles
+ * keep their handle. Unlike the cached `getProfileByHandle`, this always asks
+ * the database, so a rename or signup is seen immediately. Pass `exceptId` so a
+ * profile can recapitalize its own handle.
+ */
+export const existsProfileByHandle = async (
+  handle: string,
+  exceptId?: string,
+): Promise<boolean> => {
+  const { db } = await allpeepDb();
+  const rows = await db
+    .select({ id: profiles.id })
+    .from(profiles)
+    .where(
+      and(
+        sql`lower(${profiles.handle}) = lower(${handle})`,
+        exceptId ? ne(profiles.id, exceptId) : undefined,
+      ),
+    )
+    .limit(1);
+  return rows.length > 0;
+};
 
 // Mirrors canSeeGroupFilter: member-directory viewers without
 // core-profiles-read — including anonymous public-community visitors — only

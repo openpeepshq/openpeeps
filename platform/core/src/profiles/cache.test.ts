@@ -3,6 +3,7 @@ import type { ProfileWithMeta } from '@openpeepshq/common/types';
 import {
   clearProfileCache,
   getLocalProfileByHandle,
+  getProfileByHandle,
   profilesCache,
   publicProfilesCache,
 } from './cache';
@@ -14,6 +15,7 @@ vi.mock('../db', () => ({ allpeepDb: vi.fn(async () => ({ db: {} })) }));
 vi.mock('../config', () => ({ config: vi.fn() }));
 vi.mock('./mapping', () => ({
   profilesMapping: {
+    sort: vi.fn().mockReturnThis(),
     findOneBy: vi.fn(),
     find: vi.fn(),
   },
@@ -50,6 +52,26 @@ describe('clearProfileCache', () => {
 
     expect(await publicProfilesCache.get(profile.id)).toBeUndefined();
     expect(await publicProfilesCache.get(`all:${profile.id}`)).toBeUndefined();
+  });
+});
+
+describe('getProfileByHandle', () => {
+  const stored = { id: 'profile-1', handle: 'alice' } as ProfileWithMeta;
+
+  it('returns the exact spelling without a second lookup', async () => {
+    vi.mocked(profilesMapping.findOneBy).mockResolvedValueOnce(stored);
+
+    await expect(getProfileByHandle('alice')).resolves.toMatchObject(stored);
+    expect(profilesMapping.findOneBy).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to any capitalization and does not cache that spelling', async () => {
+    vi.mocked(profilesMapping.findOneBy)
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce(stored);
+
+    await expect(getProfileByHandle('Alice')).resolves.toMatchObject(stored);
+    expect(await profilesCache.get('Alice')).toBeUndefined();
   });
 });
 

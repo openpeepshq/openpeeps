@@ -7,6 +7,7 @@ import type {
 
 vi.mock('./mapping', () => ({
   profilesMapping: {
+    update: vi.fn(async () => undefined),
     delete: vi.fn(async () => undefined),
     deleteRelations: vi.fn(async () => undefined),
   },
@@ -76,6 +77,7 @@ import {
   followDesignatedProfiles,
   normalizeAutoFollowHandle,
   unfollow,
+  updateProfile,
 } from './mutations';
 import { registerAutoFollowHandler } from './autoFollow';
 import { profilesMapping } from './mapping';
@@ -347,6 +349,18 @@ describe('deleteProfile', () => {
       revokeAllCalendarFeedTokens.mock.invocationCallOrder[0],
     ).toBeGreaterThan(deleteAccessTokensForProfile.mock.invocationCallOrder[0]);
     expect(profilesMapping.delete).toHaveBeenCalledWith({}, 'profile-1');
+  });
+});
+
+describe('updateProfile', () => {
+  it('drops the old and the new handle from the cache on a rename', async () => {
+    vi.mocked(getProfile).mockResolvedValue(member);
+
+    await updateProfile('p1', { handle: 'renamed' });
+
+    expect(profilesCache.del).toHaveBeenCalledWith('member');
+    expect(profilesCache.del).toHaveBeenCalledWith('renamed');
+    expect(profilesCache.del).toHaveBeenCalledWith('p1');
   });
 });
 

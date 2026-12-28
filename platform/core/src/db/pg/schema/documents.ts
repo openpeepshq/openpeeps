@@ -70,6 +70,9 @@ export const profiles = pgTable(
       t.handle,
       t.activityPubDomain,
     ),
+    // Not unique: profiles that already differ only by capitalization keep
+    // their handles, and a unique index would make their backups unrestorable.
+    index('profiles_handle_lower_idx').on(sql`lower(${t.handle})`),
     uniqueIndex('profiles_uri_unique').on(t.uri),
     uniqueIndex('profiles_did_unique').on(t.did),
     uniqueIndex('profiles_at_handle_unique').on(t.atHandle),
@@ -110,6 +113,9 @@ export const groups = pgTable(
   },
   (t) => [
     uniqueIndex('groups_handle_unique').on(t.handle),
+    uniqueIndex('groups_handle_lower_unique')
+      .on(sql`lower(${t.handle})`)
+      .where(sql`${t.deletedAt} IS NULL`),
     index('groups_search_vector_idx').using('gin', t.searchVector),
   ],
 );

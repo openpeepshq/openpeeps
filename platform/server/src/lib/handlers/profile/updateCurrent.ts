@@ -6,8 +6,11 @@ import {
 
 import { ensureLocalProfile, ensureScope } from '#lib/auth';
 import type { RequestEvent } from '@riddl/core';
-import { updateProfile, findProfileByHandle } from '@openpeepshq/core/profiles';
-import { findGroupByHandle } from '@openpeepshq/core/groups';
+import {
+  updateProfile,
+  existsProfileByHandle,
+} from '@openpeepshq/core/profiles';
+import { existsGroupByHandle } from '@openpeepshq/core/groups';
 import { conflict } from '#lib/errors';
 import { assertHandleAllowed } from '#lib/forbiddenHandles';
 
@@ -27,8 +30,11 @@ export const updateCurrentProfileHandler = async (
   ) {
     await assertHandleAllowed(updateCurrentProfileRequest.handle);
     if (
-      (await findProfileByHandle(updateCurrentProfileRequest.handle)) ||
-      (await findGroupByHandle(updateCurrentProfileRequest.handle))
+      (await existsProfileByHandle(
+        updateCurrentProfileRequest.handle,
+        profile.id,
+      )) ||
+      (await existsGroupByHandle(updateCurrentProfileRequest.handle))
     ) {
       throw conflict('profiles.handleExists');
     }

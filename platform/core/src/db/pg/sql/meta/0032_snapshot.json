@@ -1,6 +1,6 @@
 {
-  "id": "cdc67f4a-ccaf-4579-a377-eecbd821a974",
-  "prevId": "53019fe4-bbb0-42ef-b236-2bb2fbfc5760",
+  "id": "8e113024-a922-4b45-bf6c-f64129bd8273",
+  "prevId": "cdc67f4a-ccaf-4579-a377-eecbd821a974",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -790,6 +790,22 @@
             }
           ],
           "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "groups_handle_lower_unique": {
+          "name": "groups_handle_lower_unique",
+          "columns": [
+            {
+              "expression": "lower(\"handle\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"groups\".\"deleted_at\" IS NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -1857,6 +1873,21 @@
             }
           ],
           "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "profiles_handle_lower_idx": {
+          "name": "profiles_handle_lower_idx",
+          "columns": [
+            {
+              "expression": "lower(\"handle\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -4738,7 +4769,11 @@
       "compositePrimaryKeys": {
         "analytics_daily_clicks_day_kind_target_pk": {
           "name": "analytics_daily_clicks_day_kind_target_pk",
-          "columns": ["day", "kind", "target"]
+          "columns": [
+            "day",
+            "kind",
+            "target"
+          ]
         }
       },
       "uniqueConstraints": {},
@@ -5707,7 +5742,10 @@
       "compositePrimaryKeys": {
         "oauth_grants_profile_id_client_id_pk": {
           "name": "oauth_grants_profile_id_client_id_pk",
-          "columns": ["profile_id", "client_id"]
+          "columns": [
+            "profile_id",
+            "client_id"
+          ]
         }
       },
       "uniqueConstraints": {},

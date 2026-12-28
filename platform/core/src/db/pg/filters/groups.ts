@@ -9,6 +9,10 @@ const audienceOrMembership = (
   membership ? pgSql(or(audience, membership.where)!) : pgSql(audience);
 
 export const groupFilters = {
+  /** Handle in any capitalization. */
+  handle: (handle: string): SqlFilter =>
+    pgSql(sql`lower(${groups.handle}) = lower(${handle})`),
+
   memberOf: (groupIds: string[]): SqlFilter | undefined =>
     groupIds.length ? pgSql(inArray(groups.id, groupIds)) : undefined,
 

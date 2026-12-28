@@ -204,6 +204,13 @@
       "when": 1798485547892,
       "tag": "0031_posts_id_text_index",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798549920269,
+      "tag": "0032_case_insensitive_handles",
+      "breakpoints": true
     }
   ]
 }

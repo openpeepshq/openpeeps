@@ -19,25 +19,25 @@ unchanged (queues, pub/sub, cache).
 
 ### Document tables
 
-| Table                | Indexed columns                                   | JSONB payload                                   |
-| -------------------- | ------------------------------------------------- | ----------------------------------------------- |
-| `accounts`           | `email` (unique)                                  | — (scalar columns for query paths)              |
-| `profiles`           | `handle`, `activity_pub_domain` (unique together) | profile fields, avatar, bio, activityPub extras |
-| `posts`              | `type`, `visibility`, `creator_id`                | `data` (post body union)                        |
-| `groups`             | `handle` (unique)                                 | displayName, description, rules, settings       |
-| `hashtags`           | `name` (unique, normalized lowercase)             | —                                               |
-| `roles`              | `key` (unique)                                    | capabilities, displayName, description          |
-| `configs`            | `key` (PK)                                        | config tree                                     |
-| `i18n`               | `locale`, `namespace`                             | translations                                    |
-| `notifications`      | `profile_id`, `created_at`                        | notification payload                            |
-| `reports`            | —                                                 | report data + resolution                        |
-| `access_tokens`      | —                                                 | token metadata                                  |
-| `push_subscriptions` | —                                                 | subscription payload                            |
-| `invite_links`       | `slug` (unique)                                   | link config                                     |
-| `jam_events`         | `post_id`                                         | event payload                                   |
-| `media_attachments`  | —                                                 | attachment metadata                             |
-| `processing_stats`   | `filetype`, `filesize`                            | stats                                           |
-| `profile_settings`   | `profile_id` (unique)                             | settings blob                                   |
+| Table                | Indexed columns                                                    | JSONB payload                                   |
+| -------------------- | ------------------------------------------------------------------ | ----------------------------------------------- |
+| `accounts`           | `email` (unique)                                                   | — (scalar columns for query paths)              |
+| `profiles`           | `handle`, `activity_pub_domain` (unique together), `lower(handle)` | profile fields, avatar, bio, activityPub extras |
+| `posts`              | `type`, `visibility`, `creator_id`                                 | `data` (post body union)                        |
+| `groups`             | `handle` (unique), `lower(handle)` (unique, live groups only)      | displayName, description, rules, settings       |
+| `hashtags`           | `name` (unique, normalized lowercase)                              | —                                               |
+| `roles`              | `key` (unique)                                                     | capabilities, displayName, description          |
+| `configs`            | `key` (PK)                                                         | config tree                                     |
+| `i18n`               | `locale`, `namespace`                                              | translations                                    |
+| `notifications`      | `profile_id`, `created_at`                                         | notification payload                            |
+| `reports`            | —                                                                  | report data + resolution                        |
+| `access_tokens`      | —                                                                  | token metadata                                  |
+| `push_subscriptions` | —                                                                  | subscription payload                            |
+| `invite_links`       | `slug` (unique)                                                    | link config                                     |
+| `jam_events`         | `post_id`                                                          | event payload                                   |
+| `media_attachments`  | —                                                                  | attachment metadata                             |
+| `processing_stats`   | `filetype`, `filesize`                                             | stats                                           |
+| `profile_settings`   | `profile_id` (unique)                                              | settings blob                                   |
 
 ### Edge tables (join tables)
 

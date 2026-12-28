@@ -13,11 +13,11 @@ import {
 } from '#lib/errors';
 import { assertHandleAllowed } from '#lib/forbiddenHandles';
 import {
+  existsGroupByHandle,
   findGroup,
-  findGroupByHandle,
   updateGroup,
 } from '@openpeepshq/core/groups';
-import { findProfileByHandle } from '@openpeepshq/core/profiles';
+import { existsProfileByHandle } from '@openpeepshq/core/profiles';
 
 export const Output = groupWithMetaSchema;
 export const Param = z.object({
@@ -58,8 +58,8 @@ export const apiEndpoint = endpoint({ Param, Input, Output }).handle(
     if (group.handle !== groupData.handle) {
       await assertHandleAllowed(groupData.handle);
       if (
-        (await findGroupByHandle(groupData.handle)) ||
-        (await findProfileByHandle(groupData.handle))
+        (await existsGroupByHandle(groupData.handle, group.id)) ||
+        (await existsProfileByHandle(groupData.handle))
       ) {
         throw conflict('groups.handleExists');
       }

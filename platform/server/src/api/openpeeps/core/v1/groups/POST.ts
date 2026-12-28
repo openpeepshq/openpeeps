@@ -9,8 +9,8 @@ import {
 } from '@openpeepshq/common/types';
 import { ensureRoleCapabilities } from '#lib/auth';
 import type { RequestEvent } from '@riddl/core';
-import { createGroup, findGroupByHandle } from '@openpeepshq/core/groups';
-import { findProfileByHandle } from '@openpeepshq/core/profiles';
+import { createGroup, existsGroupByHandle } from '@openpeepshq/core/groups';
+import { existsProfileByHandle } from '@openpeepshq/core/profiles';
 
 export const Input = createGroupRequestSchema;
 export const Output = groupWithMetaSchema;
@@ -28,8 +28,8 @@ export const apiEndpoint = endpoint({ Input, Output, Error }).handle(
     await assertHandleAllowed(groupData.handle);
 
     if (
-      (await findGroupByHandle(groupData.handle)) ||
-      (await findProfileByHandle(groupData.handle))
+      (await existsGroupByHandle(groupData.handle)) ||
+      (await existsProfileByHandle(groupData.handle))
     ) {
       throw conflict('groups.handleExists');
     }

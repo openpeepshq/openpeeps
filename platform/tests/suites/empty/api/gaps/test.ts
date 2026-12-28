@@ -779,6 +779,66 @@ test.describe('API coverage gaps', () => {
     expect([409, 422]).toContain(duplicate.status());
   });
 
+  test('handles are unique regardless of capitalization (#2541)', async ({
+    request,
+  }) => {
+    const { token } = await loginUser(request, owner.email, owner.password);
+    const { token: memberToken, handle: memberHandle } =
+      await registerMember(request);
+    const groupBody = (handle: string) => ({
+      handle,
+      displayName: `Case ${handle}`.slice(0, 30),
+      discoverable: true,
+      capabilities: memberCaps,
+    });
+    const taken = await createGroup(
+      request,
+      token,
+      groupBody(uniqueHandle('cs1')),
+    );
+    const edited = await createGroup(
+      request,
+      token,
+      groupBody(uniqueHandle('cs2')),
+    );
+    const headers = apiHeaders(token);
+    const groupsUrl = '/api/openpeeps/core/v1/groups';
+
+    for (const handle of [taken.handle, memberHandle]) {
+      const data = groupBody(handle.toUpperCase());
+      const created = await request.post(groupsUrl, { headers, data });
+      expect(created.status(), await created.text()).toBe(409);
+      const updated = await request.put(`${groupsUrl}/${edited.id}`, {
+        headers,
+        data,
+      });
+      expect(updated.status(), await updated.text()).toBe(409);
+    }
+
+    const renamedMember = await request.patch(
+      '/api/openpeeps/core/v1/profiles/current',
+      {
+        headers: apiHeaders(memberToken),
+        data: { handle: taken.handle.toUpperCase(), type: 'local' },
+      },
+    );
+    expect(renamedMember.status()).toBe(409);
+
+    // A group may change the capitalization of its own handle.
+    const recased = await request.put(`${groupsUrl}/${edited.id}`, {
+      headers,
+      data: groupBody(edited.handle.toUpperCase()),
+    });
+    expect(recased.ok(), await recased.text()).toBeTruthy();
+
+    const found = await request.get(
+      `${groupsUrl}/by-handle/${edited.handle.toLowerCase()}`,
+      { headers },
+    );
+    expect(found.ok(), await found.text()).toBeTruthy();
+    expect(await found.json()).toMatchObject({ id: edited.id });
+  });
+
   test('group member can leave after joining', async ({ request }) => {
     const { token: ownerToken } = await loginUser(
       request,

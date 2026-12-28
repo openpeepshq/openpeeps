@@ -6,6 +6,7 @@ import {
   createdAtBetween,
   edgeFilters,
   eventTimeFilters,
+  groupFilters,
   isSqlFilter,
   notificationFilters,
   postFilters,
@@ -35,6 +36,16 @@ describe('pg filters', () => {
       operator: '||',
       predicates: [postFilters.hasJam(), { matches: { visibility: 'public' } }],
     });
+  });
+
+  it('matches handles in any capitalization, never on other servers', () => {
+    expect(flattenSql(groupFilters.handle('Club').where)).toBe(
+      'lower("groups"."handle") = lower($1) ["Club"]',
+    );
+    const rendered = flattenSql(profileFilters.localHandle('Maya').where);
+    expect(rendered).toContain('lower("profiles"."handle") = lower($1)');
+    expect(rendered).toContain('"profiles"."type" <> $2');
+    expect(rendered).toContain('["Maya","federated"]');
   });
 
   it('builds createdAtBetween ranges', () => {
