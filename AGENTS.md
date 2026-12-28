@@ -165,13 +165,16 @@ Rules behind the gates, each tied to a real failure class:
   CI's `prettier --check .` over the monorepo. Run
   `pnpm exec prettier --write <every touched file>` (or `--check .` at the
   root) on the final tree — new files count too.
-- **Lockfile changes are commit-atomic.** Any edit to a `package.json` or
-  `pnpm-workspace.yaml` (dependency add/remove/override, version bump) must be
-  paired in the same commit with a regenerated `pnpm-lock.yaml` from a clean
-  tree (`pnpm install` at repo root), verified with
-  `pnpm install --frozen-lockfile`. A manifest change without a matching
-  lockfile turns every CI job red (`ERR_PNPM_LOCKFILE_CONFIG_MISMATCH` /
-  `ERR_PNPM_OUTDATED_LOCKFILE`), including the Docker image build.
+- **Lockfile changes are commit-atomic.** Any dependency change in a
+  `package.json` (add, remove, override, or a new version range) and any edit
+  to `pnpm-workspace.yaml` must be paired in the same commit with a
+  regenerated `pnpm-lock.yaml` from a clean tree (`pnpm install` at repo
+  root), verified with `pnpm install --frozen-lockfile`. A manifest change
+  without a matching lockfile turns every CI job red
+  (`ERR_PNPM_LOCKFILE_CONFIG_MISMATCH` / `ERR_PNPM_OUTDATED_LOCKFILE`),
+  including the Docker image build. Exempt: changing only a workspace
+  package's own `version` field. Consumers depend on it via `workspace:`, so
+  the lockfile does not record that version and needs no regeneration.
 - **Unit tests must not require Postgres or Redis.** CI's `test-unit` job runs
   in a bare `node:24-alpine` container — a unit test that connects to
   `127.0.0.1:5432` (or whose before/after hooks open a DB/redis connection
@@ -205,8 +208,9 @@ Automation runs work in git worktrees of the warm seed checkout
 (`/home/openhands/.openhands/workspaces/openpeeps`), whose root `node_modules`
 is normally symlinked into the worktree so no install is needed.
 
-- If the change touches any `package.json`, `pnpm-workspace.yaml`, or
-  `pnpm-lock.yaml`, **remove the symlink first**
+- If the change touches any `package.json` (beyond a workspace package's own
+  `version` field), `pnpm-workspace.yaml`, or `pnpm-lock.yaml`, **remove the
+  symlink first**
   (`rm <worktree>/node_modules`) and run `CI=1 pnpm install` — then commit the
   regenerated `pnpm-lock.yaml` in the same commit as the manifest change and
   verify `CI=1 pnpm install --frozen-lockfile` passes. The `CI=1` is what
