@@ -217,12 +217,10 @@ export const NewPost = ({ route, navigation }: PostProps) => {
     }
   }, [t]);
 
-  const handleImageModalPress = useCallback(async () => {
-    const hasPermission = await checkMediaPermissions(t, 'photo');
-    if (hasPermission) {
-      imagePickerModalRef.current?.present();
-    }
-  }, [t]);
+  // No permission check: the system photo picker needs none.
+  const handleImageModalPress = useCallback(() => {
+    imagePickerModalRef.current?.present();
+  }, []);
 
   const handleAudioModalPress = useCallback(async () => {
     const hasPermission = await checkMediaPermissions(t, 'audio');

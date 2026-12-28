@@ -26,7 +26,6 @@ import { OpenpeepsComposerInput } from '../../components/post/post-form/Openpeep
 import { Button } from '../../components/ui/button';
 import { useTranslation } from 'react-i18next';
 import { maxContentLength } from '../../lib/utils';
-import { checkMediaPermissions } from '../../lib/media-permissions';
 import { isAttachmentProcessing } from '../../lib/post';
 
 type DraftMessageProps = MainScreenProps<'DraftMessage'>;
@@ -56,10 +55,10 @@ export const DraftMessage = ({ navigation }: DraftMessageProps) => {
     attachments,
   });
 
-  const openImagePicker = useCallback(async () => {
-    const hasPermission = await checkMediaPermissions(t, 'photo');
-    if (hasPermission) imagePickerRef.current?.present();
-  }, [t]);
+  // No permission check: the system photo picker needs none.
+  const openImagePicker = useCallback(() => {
+    imagePickerRef.current?.present();
+  }, []);
 
   const addAttachments = useCallback(
     (images: MediaAttachment[]) => {
@@ -128,7 +127,7 @@ export const DraftMessage = ({ navigation }: DraftMessageProps) => {
               size="icon"
               variant="ghost"
               accessibilityLabel={t('posts.form.addImage')}
-              onPress={() => void openImagePicker()}
+              onPress={openImagePicker}
               disabled={submitting || attachments.length >= DM_MAX_ATTACHMENTS}
               testID="conversation-add-image"
             >

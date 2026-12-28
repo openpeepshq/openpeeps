@@ -104,6 +104,10 @@ import { ImagePickerSheet } from './image-picker-sheet';
 
 const openCropper = require('react-native-image-crop-picker').default
   .openCropper;
+const { openCamera, openPicker } =
+  require('react-native-image-crop-picker').default;
+const { Platform } = require('react-native');
+const { launchCamera } = require('react-native-image-picker');
 const launchImageLibrary =
   require('react-native-image-picker').launchImageLibrary;
 const uploadMedia = require('../../../../lib/uploadMedia').uploadMedia;
@@ -123,33 +127,47 @@ const renderSheet = (onSelect: (attachments: unknown[]) => void) => {
   return tree;
 };
 
-// The Library button is the second outline Button in the sheet. Drain the
-// pick promise chain inside act so the sheet's state updates stay wrapped.
-const pressLibrary = async (
-  tree: ReturnType<typeof ReactTestRenderer.create>
+// Drain the pick promise chain inside act so the sheet's state updates stay
+// wrapped.
+const pressButton = async (
+  tree: ReturnType<typeof ReactTestRenderer.create>,
+  label: string
 ) => {
-  const buttons = tree.root.findAll(
+  const button = tree.root.find(
     (node) =>
-      typeof node.type === 'string' &&
-      node.type === 'Button' &&
-      !node.props.disabled
+      (node.type as unknown) === 'Button' &&
+      !node.props.disabled &&
+      node.findAll((child) => child.props.children === label).length > 0
   );
   await ReactTestRenderer.act(async () => {
-    buttons[buttons.length - 1].props.onPress();
+    button.props.onPress();
     for (let i = 0; i < 15; i++) {
       await Promise.resolve();
     }
   });
 };
 
+const pressCamera = (tree: ReturnType<typeof ReactTestRenderer.create>) =>
+  pressButton(tree, 'common.media.image.takePhoto');
+const pressLibrary = (tree: ReturnType<typeof ReactTestRenderer.create>) =>
+  pressButton(tree, 'common.media.image.chooseFromLibrary');
+
 describe('ImagePickerSheet error paths', () => {
   beforeEach(() => {
-    mockTranslations = { 'form.imageInput.cropError': 'Crop failed' };
+    mockTranslations = {
+      'form.imageInput.cropError': 'Crop failed',
+      'form.imageInput.libraryError': 'Library failed',
+      'form.imageInput.camera.error': 'Camera failed',
+    };
     toastShow.mockClear();
     uploadMedia.mockClear();
     bottomSheetClose.mockClear();
     openCropper.mockReset();
     launchImageLibrary.mockReset();
+    openPicker.mockReset();
+    openCamera.mockReset();
+    launchCamera.mockReset();
+    Platform.OS = 'android';
   });
 
   it('uploads nothing, toasts, and closes the sheet on a crop failure', async () => {
@@ -167,6 +185,54 @@ describe('ImagePickerSheet error paths', () => {
       expect.objectContaining({ text1: 'Crop failed' })
     );
     expect(bottomSheetClose).toHaveBeenCalled();
+  });
+
+  // A picker that fails to open used to do nothing at all (#2420).
+  it.each([
+    [
+      'android',
+      () =>
+        launchImageLibrary.mockResolvedValue({
+          errorCode: 'others',
+          errorMessage: 'no activity',
+        }),
+    ],
+    [
+      'ios',
+      () => openPicker.mockRejectedValue({ code: 'E_NO_LIBRARY_PERMISSION' }),
+    ],
+  ])('shows an error when the %s library fails to open', async (os, fail) => {
+    Platform.OS = os;
+    fail();
+
+    await pressLibrary(renderSheet(jest.fn()));
+
+    expect(toastShow).toHaveBeenCalledWith(
+      expect.objectContaining({ text1: 'Library failed' })
+    );
+    expect(uploadMedia).not.toHaveBeenCalled();
+    // The sheet stays open so the user can retry.
+    expect(bottomSheetClose).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      'android',
+      () => openCamera.mockRejectedValue({ code: 'E_NO_CAMERA_PERMISSION' }),
+    ],
+    ['ios', () => launchCamera.mockResolvedValue({ errorCode: 'permission' })],
+  ])('shows an error when the %s camera fails to open', async (os, fail) => {
+    Platform.OS = os;
+    fail();
+
+    await pressCamera(renderSheet(jest.fn()));
+
+    expect(toastShow).toHaveBeenCalledWith(
+      expect.objectContaining({ text1: 'Camera failed' })
+    );
+    expect(uploadMedia).not.toHaveBeenCalled();
+    // The sheet stays open so the user can retry.
+    expect(bottomSheetClose).not.toHaveBeenCalled();
   });
 
   it('stays silent on a cancelled pick', async () => {

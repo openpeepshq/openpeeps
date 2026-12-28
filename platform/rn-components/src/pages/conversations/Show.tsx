@@ -29,7 +29,6 @@ import {
 } from '@openpeepshq/common';
 import { ImagePickerSheet } from '../../components/custom/index';
 import { ComposeAttachments } from '../../components/post/post-form/ComposeAttachments';
-import { checkMediaPermissions } from '../../lib/media-permissions';
 import { isAttachmentProcessing } from '../../lib/post';
 import { OpenpeepsComposerInput } from '../../components/post/post-form/OpenpeepsMarkdownInput';
 import { maxContentLength } from '../../lib/utils';
@@ -104,10 +103,10 @@ export const ConversationShow = ({ route, navigation }: ConversationProps) => {
     attachments,
   });
 
-  const openImagePicker = useCallback(async () => {
-    const hasPermission = await checkMediaPermissions(t, 'photo');
-    if (hasPermission) imagePickerRef.current?.present();
-  }, [t]);
+  // No permission check: the system photo picker needs none.
+  const openImagePicker = useCallback(() => {
+    imagePickerRef.current?.present();
+  }, []);
 
   const addAttachments = useCallback((images: MediaAttachment[]) => {
     setAttachments((current) =>
@@ -329,7 +328,7 @@ export const ConversationShow = ({ route, navigation }: ConversationProps) => {
                     size="icon"
                     variant="ghost"
                     accessibilityLabel={t('posts.form.addImage')}
-                    onPress={() => void openImagePicker()}
+                    onPress={openImagePicker}
                     disabled={
                       isSending || attachments.length >= DM_MAX_ATTACHMENTS
                     }

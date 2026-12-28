@@ -188,3 +188,36 @@ describe('uploadMedia audio branch', () => {
     }
   });
 });
+
+// `ph://` is an iOS asset-library URI, which the image path copies first.
+describe('uploadMedia ph:// photo', () => {
+  const { readFile } = jest.requireMock('react-native-fs') as {
+    readFile: jest.Mock;
+  };
+  const uploadPhoto = () =>
+    uploadMedia({
+      mediaUri: 'ph://asset-1',
+      createAttachments,
+      type: 'image',
+      usage: 'post-media',
+    });
+
+  beforeEach(() => {
+    readFile.mockClear();
+    copyAssetsFileIOS.mockRejectedValueOnce(new Error('copy failed'));
+  });
+
+  it('falls back to reading the file when the asset copy fails', async () => {
+    await uploadPhoto();
+
+    expect(readFile).toHaveBeenCalledWith('ph://asset-1', 'base64');
+    expect(sentFile().uri).toMatch(/^file:\/\/\/tmp\/.*\.jpg$/);
+  });
+
+  it('rejects without uploading when the fallback read fails too', async () => {
+    readFile.mockRejectedValueOnce(new Error('unreadable'));
+
+    await expect(uploadPhoto()).rejects.toThrow('unreadable');
+    expect(createAttachments).not.toHaveBeenCalled();
+  });
+});

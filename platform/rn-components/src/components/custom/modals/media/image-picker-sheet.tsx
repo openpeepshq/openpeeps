@@ -46,6 +46,16 @@ export const ImagePickerSheet = forwardRef<
     bottomSheetClose(ref);
   };
 
+  const onLibraryError = (error: unknown) => {
+    console.error('Library pick failed:', error);
+    Toast.show({ type: 'error', text1: t('form.imageInput.libraryError') });
+  };
+
+  const onCameraError = (error: unknown) => {
+    console.error('Camera pick failed:', error);
+    Toast.show({ type: 'error', text1: t('form.imageInput.camera.error') });
+  };
+
   const cropImage = async (uri: string) => {
     const path = await toCropperPath(uri);
     return ImagePicker.openCropper(
@@ -106,8 +116,7 @@ export const ImagePickerSheet = forwardRef<
         await finalize([picked.path]);
       } catch (error) {
         if (!isPickerCancelled(error)) {
-          console.error('iOS library pick failed:', error);
-          onCropError(error);
+          onLibraryError(error);
         }
       }
       return;
@@ -120,6 +129,10 @@ export const ImagePickerSheet = forwardRef<
       selectionLimit: 1,
       quality: 1,
     });
+    if (result.errorCode) {
+      onLibraryError(`${result.errorCode}: ${result.errorMessage ?? ''}`);
+      return;
+    }
     if (result.didCancel || !result.assets?.length) {
       return;
     }
@@ -153,9 +166,7 @@ export const ImagePickerSheet = forwardRef<
       }
       const result = await launchCamera({ mediaType: 'photo', quality: 1 });
       if (result.errorCode) {
-        // No dedicated camera key exists; reuse the cropError copy so the
-        // toast resolves instead of rendering a missing key (i18n scan, #1789).
-        Toast.show({ type: 'error', text1: t('form.imageInput.cropError') });
+        onCameraError(`${result.errorCode}: ${result.errorMessage ?? ''}`);
         return;
       }
       const uri = result.assets?.[0]?.uri;
@@ -173,7 +184,7 @@ export const ImagePickerSheet = forwardRef<
       }
     } catch (error) {
       if (!isPickerCancelled(error)) {
-        console.error('Camera pick failed:', error);
+        onCameraError(error);
       }
     }
   };

@@ -7,7 +7,9 @@ import {
   type Permission,
 } from 'react-native';
 
-export type MediaPermissionType = 'photo' | 'video' | 'audio' | 'file';
+// 'photo' and 'video' are unused: the image picker sheet goes through the
+// system photo picker, which needs no runtime permission.
+export type MediaPermissionType = 'audio' | 'file';
 
 const showPermissionAlert = (t: TFunction) => {
   Alert.alert(t('media.permissions.title'), t('media.permissions.message'), [
@@ -21,10 +23,6 @@ const showPermissionAlert = (t: TFunction) => {
 
 const scopedPermissions = (type: MediaPermissionType): Permission[] => {
   switch (type) {
-    case 'photo':
-      return [PermissionsAndroid.PERMISSIONS.READ_MEDIA_IMAGES];
-    case 'video':
-      return [PermissionsAndroid.PERMISSIONS.READ_MEDIA_VIDEO];
     case 'audio':
       return [PermissionsAndroid.PERMISSIONS.READ_MEDIA_AUDIO];
     default:

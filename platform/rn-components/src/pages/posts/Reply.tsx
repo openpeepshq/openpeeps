@@ -202,12 +202,10 @@ export const ReplyPost = ({ route, navigation }: PostProps) => {
   const audioPickerModalRef = useRef<BottomSheetModal>(null);
   const documentPickerModalRef = useRef<DocumentPickerSheetHandle>(null);
 
-  const handleImageModalPress = useCallback(async () => {
-    const hasPermission = await checkMediaPermissions(t, 'photo');
-    if (hasPermission) {
-      imagePickerModalRef.current?.present();
-    }
-  }, [t]);
+  // No permission check: the system photo picker needs none.
+  const handleImageModalPress = useCallback(() => {
+    imagePickerModalRef.current?.present();
+  }, []);
 
   const handleAudioModalPress = useCallback(async () => {
     const hasPermission = await checkMediaPermissions(t, 'audio');

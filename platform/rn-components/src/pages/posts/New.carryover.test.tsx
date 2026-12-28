@@ -109,8 +109,12 @@ jest.mock('../../components/ui/themed-view', () => ({
 }));
 
 // --- picker sheets + article form: render inert ----------------------------
+const mockPresentImagePicker = jest.fn();
 jest.mock('../../components/custom/index', () => ({
-  ImagePickerSheet: () => null,
+  ImagePickerSheet: React.forwardRef((_props: unknown, ref: unknown) => {
+    React.useImperativeHandle(ref, () => ({ present: mockPresentImagePicker }));
+    return null;
+  }),
   AudioPickerSheet: () => null,
   DocumentPickerSheet: () => null,
 }));
@@ -135,8 +139,12 @@ jest.mock('../../components/post/post-form/PostTypeSwitcher', () => ({
 jest.mock('../../components/post/post-form/Footer', () => ({
   // Renders the `typeSwitcher` slot so PostTypeSwitcher mounts and captures its
   // onSelect (New.tsx passes the switcher as a prop, not a child).
-  Footer: (props: { typeSwitcher?: ReactNode }) =>
-    React.createElement('View', null, props.typeSwitcher),
+  Footer: (props: { typeSwitcher?: ReactNode; onImagePress: () => void }) =>
+    React.createElement(
+      'View',
+      { testID: 'footer', onImagePress: props.onImagePress },
+      props.typeSwitcher
+    ),
 }));
 
 import { useLocalPostStore } from '../../stores/useLocalPostStore';
@@ -242,4 +250,14 @@ test('note -> poll converts the note into a poll and drops the questionDraft sta
   });
   // A note -> poll conversion has no stash to carry, so no questionDraft.
   expect(stored.questionDraft).toBeUndefined();
+});
+
+test('the image button opens the image sheet without a permission check (#2420)', () => {
+  const tree = render();
+  const footer = tree.root.find(
+    (node) => node.type === 'View' && node.props.testID === 'footer'
+  );
+  ReactTestRenderer.act(() => footer.props.onImagePress());
+  // Synchronous on purpose: an awaited permission check would fail here.
+  expect(mockPresentImagePicker).toHaveBeenCalledTimes(1);
 });

@@ -3308,6 +3308,7 @@
     "imageInput": {
       "maxSize": "Max size: {{size}}",
       "cropError": "Couldn't process the image. Please try again.",
+      "libraryError": "Couldn't open the photo library. Please try again.",
       "camera": {
         "error": "Couldn't open the camera. Please check permissions and try again."
       },

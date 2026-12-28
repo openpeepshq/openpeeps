@@ -127,8 +127,12 @@ jest.mock('../../components/icons/index', () => ({
   SearchIcon: () => null,
 }));
 
+const mockPresentImagePicker = jest.fn();
 jest.mock('../../components/custom/index', () => ({
-  ImagePickerSheet: React.forwardRef(() => null),
+  ImagePickerSheet: React.forwardRef((_props: unknown, ref: unknown) => {
+    React.useImperativeHandle(ref, () => ({ present: mockPresentImagePicker }));
+    return null;
+  }),
 }));
 
 jest.mock('../../components/post/post-form/ComposeAttachments', () => ({
@@ -138,10 +142,6 @@ jest.mock('../../components/post/post-form/ComposeAttachments', () => ({
 jest.mock('../../components/post/post-form/OpenpeepsMarkdownInput', () => ({
   OpenpeepsMarkdownInput: () => null,
   OpenpeepsComposerInput: () => null,
-}));
-
-jest.mock('../../lib/media-permissions', () => ({
-  checkMediaPermissions: () => Promise.resolve(false),
 }));
 
 jest.mock('../../lib/post', () => ({
@@ -241,6 +241,20 @@ describe('ConversationShow 1:1 (issue #2287)', () => {
     CONVERSATION_MESSAGES = [
       { id: 'm1', profile: ada, audience: [me, ada], seen: true },
     ];
+  });
+
+  it('opens the image sheet directly from the image button (#2420)', () => {
+    const tree = renderPage();
+    const button = tree.root.find(
+      (node: { type: unknown; props: { testID?: string } }) =>
+        node.type === 'Button' && node.props.testID === 'conversation-add-image'
+    );
+
+    ReactTestRenderer.act(() => {
+      button.props.onPress();
+    });
+
+    expect(mockPresentImagePicker).toHaveBeenCalledTimes(1);
   });
 
   it('renders no ProfileCard strip under the app-bar header', () => {
