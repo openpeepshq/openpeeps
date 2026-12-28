@@ -398,6 +398,8 @@ export const serverInfoSchema = z.object({
   /** Latest post view (`post_seen.created_at`); null if none yet. */
   lastAccessed: z.iso.datetime().nullable(),
   maxProfiles: z.number().int().nonnegative().optional(),
+  /** Maximum accepted upload size in bytes (= media.maxUploadMb MiB). */
+  maxUploadSize: z.number().int().positive(),
   communityConfig: communityConfigSchema,
   jams: z.object({
     livekit: z.object({

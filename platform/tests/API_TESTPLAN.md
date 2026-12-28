@@ -232,16 +232,17 @@ Existing helpers: `platform/tests/helpers/api.ts`. Suites:
 
 ## 8. Media
 
-| ID         | Endpoint                                     | Preconditions | Expected                      | Notes     |
-| ---------- | -------------------------------------------- | ------------- | ----------------------------- | --------- |
-| API-MED-01 | `POST /media`                                | auth          | multipart upload OK           |           |
-| API-MED-02 | `POST /media`                                | unauth        | `401`/`403`                   |           |
-| API-MED-03 | `GET /media/:id`                             | allowed       | metadata                      |           |
-| API-MED-04 | `PUT /media/:id`                             | local owner   | updated                       |           |
-| API-MED-05 | `GET /media/:id/progress`                    | uploader      | SSE progress                  |           |
-| API-MED-06 | Express `GET /storage/:bucket/:id/:filename` | known object  | bytes `200`                   | non-Riddl |
-| API-MED-07 | Express `GET /storage/...`                   | missing       | `404`                         |           |
-| API-MED-08 | Express `GET /media/streaming/:storageId/*`  | HLS asset     | playlist/segment; Range `206` |           |
+| ID         | Endpoint                                     | Preconditions  | Expected                                          | Notes     |
+| ---------- | -------------------------------------------- | -------------- | ------------------------------------------------- | --------- |
+| API-MED-01 | `POST /media`                                | auth           | multipart upload OK                               |           |
+| API-MED-02 | `POST /media`                                | unauth         | `401`/`403`                                       |           |
+| API-MED-03 | `GET /media/:id`                             | allowed        | metadata                                          |           |
+| API-MED-04 | `PUT /media/:id`                             | local owner    | updated                                           |           |
+| API-MED-05 | `GET /media/:id/progress`                    | uploader       | SSE progress                                      |           |
+| API-MED-06 | Express `GET /storage/:bucket/:id/:filename` | known object   | bytes `200`                                       | non-Riddl |
+| API-MED-07 | Express `GET /storage/...`                   | missing        | `404`                                             |           |
+| API-MED-08 | Express `GET /media/streaming/:storageId/*`  | HLS asset      | playlist/segment; Range `206`                     |           |
+| API-MED-09 | `POST /media`                                | over the limit | `413`; limit equals `maxUploadSize` in API-SRV-01 |           |
 
 Do **not** assert client orphans `GET /media` list or `DELETE /media/:id` until
 server routes exist (see drift).
@@ -427,15 +428,15 @@ Unless noted: Bearer + `ensureRoleCapabilities`. Matrix: unauth `401`, member
 
 ## 16. Server, webhooks, remote-control
 
-| ID         | Endpoint                            | Preconditions                          | Expected                           | Notes |
-| ---------- | ----------------------------------- | -------------------------------------- | ---------------------------------- | ----- |
-| API-SRV-01 | `GET /server/info`                  | public                                 | name, publicContent, LiveKit, OIDC |       |
-| API-SRV-02 | `GET /server/config/capabilities`   | public                                 | capability catalog                 |       |
-| API-SRV-03 | `GET /server/keys/webhooks`         | public                                 | JWT public key                     |       |
-| API-SRV-04 | `POST /server/keys/webhooks/verify` | body token                             | verify result                      |       |
-| API-SRV-05 | `GET /server/stats/current`         | per handler                            | stats shape                        |       |
-| API-RC-01  | `POST /remote-control/render-email` | service scope `{type:'render',id:'*'}` | rendered                           |       |
-| API-RC-02  | `POST /remote-control/render-email` | user JWT                               | `403`                              |       |
+| ID         | Endpoint                            | Preconditions                          | Expected                                          | Notes |
+| ---------- | ----------------------------------- | -------------------------------------- | ------------------------------------------------- | ----- |
+| API-SRV-01 | `GET /server/info`                  | public                                 | name, publicContent, maxUploadSize, LiveKit, OIDC |       |
+| API-SRV-02 | `GET /server/config/capabilities`   | public                                 | capability catalog                                |       |
+| API-SRV-03 | `GET /server/keys/webhooks`         | public                                 | JWT public key                                    |       |
+| API-SRV-04 | `POST /server/keys/webhooks/verify` | body token                             | verify result                                     |       |
+| API-SRV-05 | `GET /server/stats/current`         | per handler                            | stats shape                                       |       |
+| API-RC-01  | `POST /remote-control/render-email` | service scope `{type:'render',id:'*'}` | rendered                                          |       |
+| API-RC-02  | `POST /remote-control/render-email` | user JWT                               | `403`                                             |       |
 
 ---
 

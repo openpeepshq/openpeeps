@@ -1,5 +1,8 @@
 import { sql } from 'drizzle-orm';
-import type { ServerInfo } from '@openpeepshq/common/types';
+import {
+  mediaUploadLimitBytes,
+  type ServerInfo,
+} from '@openpeepshq/common/types';
 import { publicSsoInfo, withLegacyThemeRoot } from '@openpeepshq/common/lib';
 import { communityConfig, config } from '../config';
 import { database } from '../db';
@@ -76,6 +79,7 @@ export const serverInfo = () =>
       disk,
       lastAccessed,
       maxProfiles: coreConfig.server.maxProfiles || undefined,
+      maxUploadSize: mediaUploadLimitBytes(coreConfig.media.maxUploadMb),
       communityConfig: {
         ...community,
         theme: withLegacyThemeRoot(community.theme),

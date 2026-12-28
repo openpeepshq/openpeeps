@@ -17,7 +17,11 @@
  * `zodDeepPartialSchema` — and the real `serverInfo` shape-building run.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { communityConfigSchema } from '@openpeepshq/common/types';
+import {
+  communityConfigSchema,
+  mediaUploadLimitBytes,
+} from '@openpeepshq/common/types';
+import { refreshConfig } from '../config';
 import { defaultConfig } from '../config/defaults/core';
 import { defaultCommunityConfig } from '../config/defaults/community';
 
@@ -99,8 +103,8 @@ describe('serverInfo community-config lenient path', () => {
     expect('legacyKey' in (info.communityConfig.content ?? {})).toBe(false);
     // The missing required `roles` key falls back to the registered default.
     expect(info.communityConfig.roles).toEqual(defaultCommunityConfig.roles);
-    // The rest of the public payload still satisfies the schema and carries
-    // core defaults (proving the whole shape built without a DB).
+    // The rest of the public payload carries core defaults, with only the
+    // external reads stubbed.
     expect(info.version).toBe(defaultConfig.version);
     expect(info.jams.livekit.url).toBe(defaultConfig.jams.livekit.url);
     expect(info.lastAccessed).toBeNull();
@@ -109,5 +113,47 @@ describe('serverInfo community-config lenient path', () => {
     expect(info.federation).toEqual({
       active: defaultConfig.federation.active,
     });
+  });
+
+  it('advertises the default upload limit in bytes', async () => {
+    const info = await serverInfo();
+    // #2509: /server/info carries the same cap the 413 upload path enforces.
+    expect(info.maxUploadSize).toBe(
+      mediaUploadLimitBytes(defaultConfig.media.maxUploadMb),
+    );
+  });
+
+  const storeCoreConfig = (stored: object) => {
+    loadConfig.mockImplementation((key: string) =>
+      Promise.resolve(
+        key === 'openpeeps-core' ? { config: stored } : undefined,
+      ),
+    );
+    // The core config promise is process-cached; drop it so the re-mocked
+    // loadConfig is actually consulted.
+    refreshConfig();
+  };
+
+  it('reads the upload limit from the configured maxUploadMb', async () => {
+    storeCoreConfig({ media: { maxUploadMb: 64 } });
+    const info = await serverInfo();
+    expect(info.maxUploadSize).toBe(mediaUploadLimitBytes(64));
+    expect(info.maxUploadSize).toBe(64 * 1024 * 1024);
+  });
+
+  it('advertises the default limit for an out-of-range maxUploadMb', async () => {
+    storeCoreConfig({ media: { maxUploadMb: 0 } });
+    const info = await serverInfo();
+    expect(info.maxUploadSize).toBe(1024 * 1024 * 1024);
+  });
+
+  it.each([
+    [{ apiKey: 'key', apiSecret: 'secret' }, true],
+    [{ apiKey: 'key', apiSecret: '' }, false],
+    [{ apiKey: '', apiSecret: 'secret' }, false],
+  ])('reports jams as enabled for %o: %s', async (credentials, enabled) => {
+    storeCoreConfig({ jams: { livekit: credentials } });
+    const info = await serverInfo();
+    expect(info.jams.livekit.enabled).toBe(enabled);
   });
 });

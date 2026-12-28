@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { communityConfig, refreshConfig, updateConfigValues } from './index';
 
-const { loadConfig, storeConfig, hubEmit } = vi.hoisted(() => ({
+const { loadConfig, storeConfig, hubEmit, resetInfo } = vi.hoisted(() => ({
   loadConfig: vi.fn(),
   storeConfig: vi.fn(),
   hubEmit: vi.fn(),
+  resetInfo: vi.fn(),
 }));
 
 vi.mock('./db', () => ({
@@ -17,7 +18,7 @@ vi.mock('../events', () => ({
 }));
 
 vi.mock('../server/stablePublicServerInfo', () => ({
-  stablePublicServerInfo: { reset: vi.fn() },
+  stablePublicServerInfo: { reset: resetInfo },
 }));
 
 // Root of the #310 worker refresh path: the worker's `configUpdated` listener
@@ -77,6 +78,13 @@ describe('refreshConfig', () => {
       (call) => call[0] === 'openpeeps-community',
     );
     expect(communityReads).toHaveLength(1);
+  });
+
+  it('drops the cached public server info, so /server/info shows the new config', async () => {
+    loadConfig.mockResolvedValue({ config: {} });
+    resetInfo.mockClear();
+    refreshConfig('openpeeps', 'core');
+    expect(resetInfo).toHaveBeenCalledTimes(1);
   });
 });
 
