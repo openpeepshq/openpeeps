@@ -34,6 +34,22 @@ assert.equal(context.path, '/feeds/local');
 // App routes never noindex, even though their meta is always null.
 assert.equal(context.noindex, false);
 
+// The boot splash follows the community default; anything but dark is light.
+const baseThemeFor = (base?: string) =>
+  spaHtmlContextFromConfig(
+    {
+      ...baseConfig,
+      theme: { ...baseConfig.theme, base },
+    } as CommunityConfig,
+    'https://echo.example',
+    'https://echo.example/',
+    null,
+  ).baseTheme;
+assert.equal(baseThemeFor('OpenpeepsDark'), 'OpenpeepsDark');
+assert.equal(baseThemeFor('OpenpeepsLight'), 'OpenpeepsLight');
+assert.equal(baseThemeFor('something-else'), 'OpenpeepsLight');
+assert.equal(baseThemeFor(undefined), 'OpenpeepsLight');
+
 const preferenceLogo = spaHtmlContextFromConfig(
   {
     ...baseConfig,
@@ -135,7 +151,7 @@ const template = `<!doctype html><html><head>
 {{#jsonLd}}
 <script type="application/ld+json">{{{jsonLd}}}</script>
 {{/jsonLd}}
-</head><body data-path="{{path}}"></body></html>`;
+</head><body data-theme="{{baseTheme}}" data-path="{{path}}"></body></html>`;
 
 const out = renderSpaHtmlTemplate(template, context);
 assert.match(out, /<title>Echo Community<\/title>/);
@@ -150,6 +166,7 @@ assert.match(
 );
 assert.match(out, /name="twitter:title" content="Echo Community"/);
 assert.match(out, /name="theme-color" content="#112233"/);
+assert.match(out, /<body data-theme="OpenpeepsLight"/);
 assert.match(out, /data-path="&#x2F;feeds&#x2F;local"/);
 // The app route has no metadata: no structured data block at all.
 assert.doesNotMatch(out, /application\/ld\+json/);
@@ -166,6 +183,7 @@ const escaped = renderSpaHtmlTemplate(
     imageUrl: '',
     pageUrl: 'https://example.com/',
     themeColor: '#000',
+    baseTheme: 'OpenpeepsLight',
     path: '/',
     jsonLd: '',
     noindex: false,

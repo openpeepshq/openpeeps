@@ -50,6 +50,7 @@ export default defineConfig({
             .replaceAll('{{name}}', 'OpenPeeps')
             .replaceAll('{{description}}', 'OpenPeeps community')
             .replaceAll('{{themeColor}}', '#0f172a')
+            .replaceAll('{{baseTheme}}', 'OpenpeepsLight')
             .replaceAll('{{pageUrl}}', '/')
             .replaceAll('{{path}}', '/')
             .replace(/\{\{#imageUrl\}\}[\s\S]*?\{\{\/imageUrl\}\}/g, '');

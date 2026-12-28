@@ -51,7 +51,20 @@
     </script>
     {{/jsonLd}}
   </head>
-  <body>
+  <body data-theme="{{baseTheme}}">
+    <script>
+      // The splash paints before the profile loads, and this HTML is cached
+      // for everyone, so the user's own theme has to come from the browser.
+      // Written by OpenpeepsThemeProvider.
+      try {
+        const theme = localStorage.getItem('openpeeps:base-theme');
+        if (theme === 'OpenpeepsDark' || theme === 'OpenpeepsLight') {
+          document.body.setAttribute('data-theme', theme);
+        }
+      } catch {
+        // Storage is blocked: keep the community default.
+      }
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

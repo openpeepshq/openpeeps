@@ -13,6 +13,18 @@ export interface OpenpeepsThemeProviderProps {
 }
 
 const THEME_GLOBAL_KEY = '__OPENPEEPS_THEME__';
+/** Read by the inline script in `platform/web/index.html`. */
+const BASE_THEME_STORAGE_KEY = 'openpeeps:base-theme';
+
+/** Lets the next page load start in the user's theme, before React boots. */
+const rememberBaseTheme = (base: string | null): void => {
+  try {
+    if (base) localStorage.setItem(BASE_THEME_STORAGE_KEY, base);
+    else localStorage.removeItem(BASE_THEME_STORAGE_KEY);
+  } catch {
+    // Storage may be blocked; the splash then uses the community default.
+  }
+};
 
 /** Resolved theme tokens exposed to plugin frontends. See docs/PLUGINS.md. */
 export interface OpenpeepsPluginTheme {
@@ -41,6 +53,14 @@ export function OpenpeepsThemeProvider({
   const profileSettings = useCurrentProfileSettings();
   const userTheme = getTheme(serverInfo.communityConfig, profileSettings);
   const base = userTheme.dark ? 'OpenpeepsDark' : 'OpenpeepsLight';
+
+  // A boolean, not the settings object: a settings refetch must not rewrite
+  // storage, but losing the settings (sign-out) must clear it.
+  const hasProfileSettings = !!profileSettings;
+
+  useEffect(() => {
+    rememberBaseTheme(hasProfileSettings ? base : null);
+  }, [base, hasProfileSettings]);
 
   useEffect(() => {
     setTheme(base);

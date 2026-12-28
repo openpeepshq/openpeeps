@@ -20,6 +20,8 @@ export type SpaHtmlContext = {
   imageUrl: string;
   pageUrl: string;
   themeColor: string;
+  /** Community default, so the boot splash is not always light. */
+  baseTheme: 'OpenpeepsDark' | 'OpenpeepsLight';
   /** Path only (`/feeds/local`) — handy for future URL-specific content. */
   path: string;
   /** Pre-stringified, script-safe JSON-LD; '' renders nothing. */
@@ -79,6 +81,11 @@ export const spaHtmlContextFromConfig = (
     imageUrl: image ? absoluteUrl(origin, image) : '',
     pageUrl,
     themeColor: config.theme.light?.primaryHex || '#0f172a',
+    // Must match the final fallback in `getMode` (platform/common).
+    baseTheme:
+      config.theme.base === 'OpenpeepsDark'
+        ? 'OpenpeepsDark'
+        : 'OpenpeepsLight',
     path,
     jsonLd: jsonLdForPage(origin, pageUrl, path, meta, community),
     noindex,
