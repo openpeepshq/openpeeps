@@ -428,19 +428,20 @@ overrides:
   # so 0.25.12 is the natural target, and drizzle-kit generate runs clean
   # through the overridden binary.
   "@esbuild-kit/core-utils>esbuild": "0.25.12"
-  # bullmq 5.81.5 (#2248) declares an OPTIONAL peer `redis >= 5.0.0` (node-
+  # bullmq (#2248, #2521) declares an OPTIONAL peer `redis >= 5.0.0` (node-
   # redis); this tree resolves the `redis@4.7.0` the lockfile links against
   # it, so that peer contract is intentionally left unsatisfied. No override
   # exists to fix it: every bullmq Queue/Worker in this repo is constructed
   # with a standalone ioredis connection ({ host, port }, see
-  # platform/core/src/jobs/index.ts), and bullmq reaches for the `redis`
-  # peer only on cluster connection paths — node-redis's createClient
+  # platform/core/src/jobs/index.ts), which bullmq 6 serves from its own
+  # optional peer `ioredis` — platform/core must therefore declare ioredis
+  # itself, or every enqueue fails at runtime. node-redis's createClient
   # (platform/core/src/redis/connection.ts) is used for cache/pub-sub and is
   # never handed to bullmq. The integration suite boots the real worker and
   # asserts the queue-stats snapshot, so the mismatch is runtime-verified.
   # A node-redis 5.x/6.x bump of platform/core's `redis ^4.7.0` dependency
   # is the follow-up that would make the contract hold; until then this
-  # lockfile entry (`bullmq@5.81.5(redis@4.7.0)`) is expected, not drift.
+  # lockfile entry (`bullmq@6.x(…)(redis@4.7.0)`) is expected, not drift.
   # GHSA-w5hq-g745-h8pq (moderate, missing buffer bounds check in v3/v5/v6 when
   # buf is provided): patched only in uuid >= 11.1.1 — no 9.x/10.x fix exists,
   # so any `^9.x`-declaring consumer cannot reach a patched release. Both

@@ -11,7 +11,7 @@ export const getSendEmailQueueStats =
 
     return {
       counts: {
-        waiting: n(raw, 'waiting') + n(raw, 'paused'),
+        waiting: n(raw, 'waiting'),
         active: n(raw, 'active'),
         completed: n(raw, 'completed'),
         failed: n(raw, 'failed'),
