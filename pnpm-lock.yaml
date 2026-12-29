@@ -15,7 +15,6 @@ overrides:
   sharp: 0.35.5
   proxy-addr: 2.0.8
   basic-ftp: 6.2.6
-  jsdom>form-data: 4.0.6
   shell-quote: 1.12.0
   brace-expansion@1: 1.1.22
   brace-expansion@2: 2.1.8
