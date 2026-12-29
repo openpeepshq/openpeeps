@@ -7,6 +7,7 @@ import {
 import { ProfileWithMeta } from '@openpeepshq/common/types';
 import { isActionTakenReportResolution } from '@openpeepshq/common/lib';
 import { allpeepDb } from '../db';
+import { findReport } from './finders';
 import { reportsMapping } from './mapping';
 import {
   createdReportConnector,
@@ -30,18 +31,24 @@ export const createReport = async (
   await Promise.all(
     reportedPosts.map((post) => reportedPostsConnector(db, report, post)),
   );
-  return throwIfUndefined(
+  const created = throwIfUndefined(
     await reportsMapping
       .find(db, report.id)
       .then((loaded) => (loaded ? transformReport(loaded) : undefined)),
   );
+  // Moderator-facing fan-out for the new report (#146). The reporter is the
+  // actor; recipients come from the notification handler's capability filter.
+  await hub.emit('reportCreated', created);
+  return created;
 };
 
 export const resolveReport = async (
   report: ReportWithMeta,
   resolution: ReportResolution,
-) =>
-  allpeepDb()
+  actor?: ProfileWithMeta,
+) => {
+  const previousResolution = report.resolution;
+  const updatedReport = await allpeepDb()
     .then(({ db }) => reportsMapping.update(db, report.id, { resolution }))
     .then(() => {
       // Close the loop for the person who filed the report: they get a
@@ -53,9 +60,34 @@ export const resolveReport = async (
           actionTaken: isActionTakenReportResolution(resolution),
         });
       }
-    });
+    })
+    // Re-read so the moderator-facing notice carries the persisted
+    // resolution; emitting the stale pre-write `report` would read as a
+    // no-op transition and notify nobody (#146).
+    .then(() =>
+      findReport(report.id).then(
+        (loaded) => loaded ?? { ...report, resolution },
+      ),
+    );
+  // Moderator-facing notice for the resolution transition itself (#146). The
+  // handler gates on `previousResolution` so re-resolving an already-resolved
+  // report does not re-announce the close.
+  return hub.emit('reportUpdated', updatedReport, previousResolution, actor);
+};
 
-export const reopenReport = async (report: ReportWithMeta) =>
-  allpeepDb().then(({ db }) =>
+export const reopenReport = async (
+  report: ReportWithMeta,
+  actor?: ProfileWithMeta,
+) => {
+  const previousResolution = report.resolution;
+  await allpeepDb().then(({ db }) =>
     reportsMapping.update(db, report.id, { resolution: undefined }),
   );
+  const updatedReport = (await findReport(report.id)) ?? {
+    ...report,
+    resolution: undefined,
+  };
+  // Moderator-facing notice for the reopen transition (#146). The handler
+  // gates on `previousResolution` so reopening an open report emits nothing.
+  return hub.emit('reportUpdated', updatedReport, previousResolution, actor);
+};

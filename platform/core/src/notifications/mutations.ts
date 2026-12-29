@@ -66,6 +66,7 @@ export const setAllSeen = async (
 export const maybeCreateNotification = async (
   profile: PublicProfile,
   data: Omit<NotificationData, 'profileId'>,
+  opts?: { skipBlockPairCheck?: boolean },
 ) => {
   const type = data.type;
 
@@ -75,7 +76,17 @@ export const maybeCreateNotification = async (
     log.error(`Profile ${profile.id} not found`);
     return;
   }
-  if (data.fromProfileId && isBlockedPair(fullProfile, data.fromProfileId)) {
+  // `skipBlockPairCheck` is for trust- and workflow-bound notices where the
+  // sender/recipient block relationship must not suppress delivery — e.g.
+  // moderator-facing moderation notices (#146), where a reporter who blocked
+  // a moderator would otherwise silence the moderation queue. It does not
+  // change the behavior of the default (block-pair-checked) notification
+  // types.
+  if (
+    !opts?.skipBlockPairCheck &&
+    data.fromProfileId &&
+    isBlockedPair(fullProfile, data.fromProfileId)
+  ) {
     return;
   }
   const profileSettings = await findProfileSettings(profile.id);

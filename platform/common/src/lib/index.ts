@@ -22,6 +22,7 @@ export * from './timeZone';
 export * from './eventRecurrence';
 export * from './eventWaitlist';
 export * from './reportNotice';
+export * from './moderatorReportNotice';
 export * from './tokenHelpers';
 export * from './jamHelpers';
 export * from './scopeHelpers';

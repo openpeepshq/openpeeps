@@ -27,6 +27,9 @@ import {
   RsvpCanceled,
   WaitlistOffer,
   ReportResolved,
+  ReportCreated,
+  ReportReopened,
+  ReportClosed,
 } from './types';
 import { ThemedText } from '../ui/themed-text';
 import { NewGroupPost } from './types/NewGroupPost';
@@ -63,6 +66,9 @@ const notificationComponentMap: Record<
   rsvpCanceled: RsvpCanceled,
   waitlistOffer: WaitlistOffer,
   reportResolved: ReportResolved,
+  reportCreated: ReportCreated,
+  reportReopened: ReportReopened,
+  reportClosed: ReportClosed,
 };
 
 export const NotificationItem: React.FC<NotificationComponentProps> = ({

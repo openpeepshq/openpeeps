@@ -25,7 +25,7 @@ export const apiEndpoint = endpoint({ Param, Output, Error }).handle(
       throw notFound();
     }
 
-    await reopenReport(report);
+    await reopenReport(report, event.context.currentProfile);
 
     if (event.context.currentProfile) {
       void auditAction(event, event.context.currentProfile, {

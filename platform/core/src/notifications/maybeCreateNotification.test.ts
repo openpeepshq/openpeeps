@@ -120,3 +120,54 @@ describe('maybeCreateNotification jamStarted delivery gate', () => {
     expect(createMock).not.toHaveBeenCalled();
   });
 });
+
+describe('moderation-notification block-pair opt-out (issue #146)', () => {
+  const sender = 'reporter-1';
+  const moderator = (id: string): PublicProfile => ({ id }) as never;
+  // `reportCreated` carries no group scope, so the group gate passes
+  // unconditionally — the moderator's profile settings merely need to exist.
+  const notice = (recipientId: string, skipBlockPairCheck: boolean) =>
+    maybeCreateNotification(
+      moderator(recipientId),
+      {
+        type: 'reportCreated',
+        fromProfileId: sender,
+        postId: undefined,
+        data: { reportId: 'report-1' },
+      } as never,
+      { skipBlockPairCheck },
+    );
+
+  beforeEach(() => {
+    settingsById['mod-1'] = 'all';
+    settingsById['mod-2'] = 'all';
+  });
+
+  it('delivers to a moderator by default when no block pair exists', async () => {
+    profilesById['mod-1'] = member('mod-1');
+    await notice('mod-1', true);
+    expect(createMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('delivers even when the reporter blocked the moderator, because the handlers pass skipBlockPairCheck', async () => {
+    // Plan option (c): a reporter who blocked a moderator must not silence
+    // the moderation queue, so the report handlers opt out of the guard.
+    profilesById['mod-2'] = {
+      id: 'mod-2',
+      blockedByIds: [sender],
+    } as unknown as ProfileWithMeta;
+    await notice('mod-2', true);
+    expect(createMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('without the flag the default block-pair guard still drops the notice', async () => {
+    // Pre-existing behavior of the unflagged path is unchanged: a block
+    // pair between sender and recipient suppresses delivery.
+    profilesById['mod-2'] = {
+      id: 'mod-2',
+      blockedByIds: [sender],
+    } as unknown as ProfileWithMeta;
+    await notice('mod-2', false);
+    expect(createMock).not.toHaveBeenCalled();
+  });
+});

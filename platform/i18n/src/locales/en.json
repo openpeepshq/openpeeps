@@ -3123,6 +3123,18 @@
         "reportResolved": {
           "label": "Report outcome",
           "description": "Get a notification when a report you filed has been reviewed by a moderator"
+        },
+        "reportCreated": {
+          "label": "New moderation report",
+          "description": "Get a notification when a new report is filed (moderators and admins)"
+        },
+        "reportReopened": {
+          "label": "Moderation report re-opened",
+          "description": "Get a notification when a report you can moderate is re-opened"
+        },
+        "reportClosed": {
+          "label": "Moderation report closed",
+          "description": "Get a notification when a report you can moderate is closed"
         }
       },
       "pushSettings": "Push Notifications",
@@ -3712,10 +3724,21 @@
     }
   },
   "reports": {
+    "types": {
+      "post": "post",
+      "profile": "profile"
+    },
     "categories": {
       "spamDescription": "Spam or irrelevant content",
       "otherDescription": "Other issues",
       "violationDescription": "It's racist, sexist, or hateful"
+    },
+    "resolutions": {
+      "ignoreDescription": "Closed without action",
+      "removeDescription": "Content removed",
+      "warnDescription": "Warning issued",
+      "banDescription": "Profile banned",
+      "otherDescription": "Other action"
     },
     "create": {
       "back": "Back",
@@ -3837,6 +3860,15 @@
     },
     "groupMemberExit": {
       "text": "{{profileName}} left {{groupName}}"
+    },
+    "reportCreated": {
+      "text": "{{profileName}} made a moderation report"
+    },
+    "reportReopened": {
+      "text": "{{profileName}} re-opened a moderation report"
+    },
+    "reportClosed": {
+      "text": "{{profileName}} closed a moderation report"
     },
     "reportResolved": {
       "actionTaken": "Action was taken on your report",
@@ -3972,6 +4004,26 @@
       "actionTakenTitle": "Action was taken on your report",
       "reviewedTitle": "Your report was reviewed",
       "body": "We reviewed the report you sent. You will not be contacted further about it. Thanks for helping keep the community safe."
+    },
+    "reportCreated": {
+      "subject": "New moderation request for @{{reportedHandle}}",
+      "intro": "{{profileName}} made a {{reportType}} report.",
+      "reasonHeading": "Reason",
+      "commentHeading": "Comment",
+      "cta": "View Report"
+    },
+    "reportReopened": {
+      "subject": "Moderation report re-opened for @{{reportedHandle}}",
+      "intro": "{{profileName}} re-opened a moderation report for @{{reportedHandle}}.",
+      "commentsHeading": "Comments",
+      "cta": "View Report"
+    },
+    "reportClosed": {
+      "subject": "@{{moderatorName}} closed report for @{{reportedHandle}}",
+      "intro": "The {{reportType}} report for @{{reportedHandle}} made by @{{reporterHandle}} was closed by @{{moderatorName}}.",
+      "resolutionHeading": "Resolution",
+      "commentsHeading": "Comments",
+      "cta": "View Report"
     },
     "waitlistOffer": {
       "subject": "A spot opened at {{eventName}}",

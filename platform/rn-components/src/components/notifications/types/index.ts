@@ -21,3 +21,6 @@ export * from './Rsvp';
 export * from './RsvpCanceled';
 export * from './WaitlistOffer';
 export * from './ReportResolved';
+export * from './ReportCreated';
+export * from './ReportReopened';
+export * from './ReportClosed';

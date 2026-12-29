@@ -12,6 +12,9 @@ import type {
   JamRecordingWithMeta,
   RSVP,
   RsvpResponse,
+  ProfileWithMeta,
+  ReportResolution,
+  ReportWithMeta,
 } from '@openpeepshq/common/types';
 import { getConnection } from '../redis/connection';
 import type { RedisClientType } from 'redis';
@@ -56,6 +59,24 @@ export type CoreEvents = {
   profileSettingsUpdated: (profileId: string) => void;
   pollEnded: (post: PostWithMeta) => void;
   /**
+   * A report was created by a reporter. The payload is the fully expanded
+   * report; moderator-facing notification handlers derive recipients and copy
+   * from it (#146).
+   */
+  reportCreated: (report: ReportWithMeta) => void;
+  /**
+   * A moderator changed a report's resolution. `actor` is the moderator who
+   * acted (a server endpoint's `currentProfile`); handlers treat an undefined
+   * actor as a system caller. `previousResolution` is the value stored before
+   * this write: `undefined → defined` is a resolve, `defined → undefined` is
+   * a reopen, so handlers can tell the two transitions apart on one event.
+   */
+  reportUpdated: (
+    report: ReportWithMeta,
+    previousResolution: ReportResolution | undefined,
+    actor: ProfileWithMeta | undefined,
+  ) => void;
+  /**
    * A report was resolved by a moderator. The payload carries only the
    * neutral outcome for the reporter (never the reporter's comment, the
    * moderator's note, or the moderator's identity) — #1763.
@@ -86,6 +107,8 @@ const validEventKeyMap = {
   configUpdated: true,
   profileSettingsUpdated: true,
   pollEnded: true,
+  reportCreated: true,
+  reportUpdated: true,
   reportResolved: true,
 } satisfies Record<CoreEventKey, true>;
 
