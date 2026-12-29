@@ -3,7 +3,17 @@ Changelog for OpenPeeps
 
 ## Current
 
-- No changes
+### Features
+
+- **deps**: pin semver ReDoS remediation behind CI gates
+
+### Bug Fixes
+
+- **react**: stop the page from reloading while a composer is open
+
+### Chores
+
+- **deps**: upgrade livekit-client from 2.19.2 to 2.26.3
 
 ## 2026-12-24
 
