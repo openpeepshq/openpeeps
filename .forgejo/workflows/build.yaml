@@ -1232,7 +1232,7 @@ jobs:
           git branch main origin/main
           node scripts/check-branch.mjs
           node scripts/check-pr-references.mjs
-          # The next five lines are the dependency-override patch gates,
+          # The next six lines are the dependency-override patch gates,
           # kept adjacent so a future override gate has an obvious home:
           # the esbuild override gate (#2251), the css-what override gate
           # (#2467), the semver override gate (#2524), the domutils
@@ -1244,6 +1244,9 @@ jobs:
           node scripts/check-domutils-patch.mjs
           node scripts/check-postcss-selector-parser-patch.mjs
           node scripts/check-hono-patch.mjs
+          # Deprecated-transitive tracking gate (#2558): the lockfile's
+          # npm-deprecated resolutions stay a known, re-verifiable set.
+          node scripts/check-deprecated-transitives.mjs
 
   # Workflow-shape regression guard (see scripts/check-ci-invariants.sh): the
   # multi-arch guarantee depends on several workflow/script shapes that a
