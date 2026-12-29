@@ -11,6 +11,7 @@ import { createReadStream, createWriteStream } from 'node:fs';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { spawn } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
 import {
   getTheme,
   randomString,
@@ -526,16 +527,18 @@ const convertOfficeToPdf = async (
 ): Promise<string> => {
   const outputDir = join(tmpdir(), `office-${randomString(16)}`);
   await fs.mkdir(outputDir, { recursive: true });
+  const profileDir = join(outputDir, 'profile');
 
   await new Promise<void>((resolve, reject) => {
     const proc = spawn(
       'libreoffice',
       [
         '--headless',
-        '--no-first-run',
-        '--nofirstwizard',
+        // Per-invocation profile dir: concurrent conversions otherwise share
+        // the default profile and collide (the processing worker runs at
+        // concurrency 5 — platform/core/src/jobs/index.ts).
+        `-env:UserInstallation=${pathToFileURL(profileDir)}`,
         '--norestore',
-        '--nologging',
         '--convert-to',
         'pdf',
         '--outdir',
@@ -566,7 +569,7 @@ const convertOfficeToPdf = async (
         );
       }
     });
-  });
+  }).finally(() => fs.rm(profileDir, { recursive: true, force: true }));
 
   const files = await fs.readdir(outputDir);
   const pdfFile = files.find((f) => f.endsWith('.pdf'));

@@ -100,6 +100,13 @@ export function GalleryModal({
           />
         ) : (
           <div className="bg-surface space-y-3 rounded-md p-6 text-center">
+            {attachment.previewUrl ? (
+              <img
+                src={attachment.previewUrl}
+                alt={attachment.description ?? ''}
+                className="mx-auto max-h-[60vh] max-w-full rounded-md object-contain"
+              />
+            ) : null}
             <p className="font-medium">
               {attachment.filename ?? attachment.description ?? 'Document'}
             </p>
