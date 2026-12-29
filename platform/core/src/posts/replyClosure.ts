@@ -59,3 +59,16 @@ export const collectReplyClosureIds = async (
   const result = (await db.execute(query)) as unknown as ExecuteResult;
   return result.rows.map((row) => row.id as string);
 };
+
+/**
+ * Recursive step of an upward `walk(…, node_id, depth)` CTE: joins each node
+ * to its parent as `parent.to_id`. `OFFSET 0` keeps the lookup an index probe
+ * per node. As a plain join the planner overestimates the walk and scans all
+ * of reply_to once per level, which takes minutes on long threads.
+ */
+export const parentOfWalkNode = sql`CROSS JOIN LATERAL (
+        SELECT rt.to_id
+        FROM reply_to rt
+        WHERE rt.from_id = walk.node_id
+        OFFSET 0
+      ) parent`;

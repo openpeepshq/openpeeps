@@ -24,7 +24,6 @@ import { edgeFilters, postFilters } from '../db/pg/filters';
 import { findProfileByHandle } from '../profiles/finders';
 import {
   contextRelation,
-  conversationLeavesMappingForProfile,
   postContextMappingForProfile,
   postsAuthMapping,
   postsMappingForProfile,
@@ -333,23 +332,6 @@ export const listPosts = async (
   toFilteredPostsList(
     baseListPosts({ start, profile: authData.profile }).filter(filter),
     { authData, limit },
-  );
-
-export const listConversationLeaves = async (authData: AuthorizationData) =>
-  withSpan('conversations.list', () =>
-    toFilteredPostsList(
-      profilesMapping.relationsFrom(requireProfile(authData), {
-        alias: 'posts',
-        edgeCollection: collectionInfos.audienceCollection.name,
-        direction: 'INBOUND',
-        skipEdge: true,
-        cardinality: 'many',
-        mapping: conversationLeavesMappingForProfile(requireProfile(authData))
-          .sort(sorts.createdAtDesc)
-          .data(),
-      }),
-      { authData, limit: 9999 },
-    ),
   );
 
 export const listPostsByProfile = async (
@@ -767,13 +749,18 @@ export const getConversationByStart = async (
   post: PostWithMeta,
   authData: AuthorizationData,
   options?: { focusId?: string },
-) => {
-  if (isOneToOneDm(post)) {
-    const conversation = await getOneToOneConversation(post, authData, options);
-    if (conversation.length > 0) return conversation;
-  }
-  return getConversationThread(post, authData, options);
-};
+) =>
+  withSpan('conversations.thread', async () => {
+    if (isOneToOneDm(post)) {
+      const conversation = await getOneToOneConversation(
+        post,
+        authData,
+        options,
+      );
+      if (conversation.length > 0) return conversation;
+    }
+    return getConversationThread(post, authData, options);
+  });
 
 /** Newest post across all roots of a 1:1 conversation (uuidv7-ordered). */
 export const findLatestOneToOnePostId = async (

@@ -17,8 +17,10 @@ import { allpeepDb } from '../db';
 import type { PgDb } from '../db/pg/client';
 import { fetchRowsByIds, hydrateMapData } from '../db/pg/map/relations';
 import { capabilitiesConfig } from '../config';
+import { withSpan } from '../performance';
 import { canReadPost, transformPost } from './helpers';
 import { CONTEXT_NODE_CAP, collectReplyClosureIds } from './contextClosure';
+import { parentOfWalkNode } from './replyClosure';
 import { findReplyRootId } from './activity';
 import { postContextMappingForProfile } from './mapping';
 
@@ -62,9 +64,10 @@ export const listConversationRootLeafPairs = async (
       SELECT l.leaf_id, l.leaf_id AS node_id, 0 AS depth
       FROM leaves l
       UNION ALL
-      SELECT walk.leaf_id, rt.to_id, walk.depth + 1
-      FROM reply_to rt
-      INNER JOIN walk ON rt.from_id = walk.node_id
+      SELECT walk.leaf_id, parent.to_id, walk.depth + 1
+      FROM walk
+      -- LATERAL + OFFSET 0 keeps the parent lookup an index probe per node — see replyClosure.ts.
+      ${parentOfWalkNode}
       -- Unreachable for a well-formed reply tree; caps pathological data only.
       WHERE walk.depth < 9999
     ),
@@ -156,20 +159,23 @@ const hydrateLeanPostsByIds = async (
  */
 export const listConversationPreviews = async (
   authData: AuthorizationData,
-): Promise<PostWithMeta[][]> => {
-  const profile = authData.profile;
-  if (!profile) {
-    throw new Error('AuthorizationData.profile is required for this finder');
-  }
-  const { db } = await allpeepDb();
-  const pairs = await listConversationRootLeafPairs(db, profile.id);
-  const ids = [...new Set(pairs.flatMap((pair) => [pair.rootId, pair.leafId]))];
-  const byId = await hydrateLeanPostsByIds(authData, ids);
-  const blocked = new Set(blockedPairIds(profile));
-  return mergeOneToOnePreviews(
-    conversationPreviewsFromPairs(pairs, byId, profile, blocked),
-  );
-};
+): Promise<PostWithMeta[][]> =>
+  withSpan('conversations.inbox', async () => {
+    const profile = authData.profile;
+    if (!profile) {
+      throw new Error('AuthorizationData.profile is required for this finder');
+    }
+    const { db } = await allpeepDb();
+    const pairs = await listConversationRootLeafPairs(db, profile.id);
+    const ids = [
+      ...new Set(pairs.flatMap((pair) => [pair.rootId, pair.leafId])),
+    ];
+    const byId = await hydrateLeanPostsByIds(authData, ids);
+    const blocked = new Set(blockedPairIds(profile));
+    return mergeOneToOnePreviews(
+      conversationPreviewsFromPairs(pairs, byId, profile, blocked),
+    );
+  });
 
 const conversationPreviewsFromPairs = (
   pairs: RootLeafPair[],
@@ -391,8 +397,14 @@ const oneToOnePairPost = (
   alias = 'p',
 ) => {
   const table = sqlAlias(alias);
+  // A pair post always has an audience edge to at least one of the two, so
+  // start from their edges instead of scanning every direct post.
   return sql`
-  ${table}.visibility = 'direct'
+  ${table}.id::text IN (
+    SELECT a.from_id FROM audience a
+    WHERE a.to_id IN (${profileAId}, ${profileBId})
+  )
+  AND ${table}.visibility = 'direct'
   AND ${table}.deleted_at IS NULL
   AND NOT EXISTS (
     SELECT 1 FROM audience a
@@ -416,7 +428,8 @@ const oneToOnePairPost = (
  * every post of the pair, plus their reply descendants (e.g. system "left"
  * posts, whose participants are only the remaining participant and which
  * are reachable as descendants only). Ids are uuidv7, so ordering is
- * chronological.
+ * chronological. The walk uses UNION because every pair post is a start:
+ * without deduplication a chain of n messages is walked n times.
  */
 export const listOneToOneConversationPostIds = async (
   db: PgDb,
@@ -431,7 +444,7 @@ export const listOneToOneConversationPostIds = async (
     ),
     walk AS (
       SELECT id FROM start
-      UNION ALL
+      UNION
       SELECT rt.from_id::text
       FROM reply_to rt
       INNER JOIN walk ON rt.to_id = walk.id
@@ -570,7 +583,7 @@ const conversationScopeSql = async (db: PgDb, post: PostWithMeta) => {
       ),
       pair_walk AS (
         SELECT id FROM pair_posts
-        UNION ALL
+        UNION
         SELECT rt.from_id::text
         FROM reply_to rt
         INNER JOIN pair_walk ON rt.to_id = pair_walk.id

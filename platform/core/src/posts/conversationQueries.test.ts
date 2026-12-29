@@ -81,6 +81,12 @@ describe('listOneToOneConversationPostIds', () => {
     expect(query).toContain('FROM reply_to rt');
     expect(query).toContain('ORDER BY id');
   });
+
+  it('deduplicates the walk so long chains are not walked once per message', async () => {
+    const { db, getQuery } = capturingDb([]);
+    await listOneToOneConversationPostIds(db, 'profile1', 'profile2');
+    expect(getQuery()).not.toContain('UNION ALL');
+  });
 });
 
 describe('listOneToOneConversationRootLeaves', () => {
@@ -610,6 +616,148 @@ SELECT root_id, leaf_id FROM roots ORDER BY leaf_id DESC`;
     expect(dmEntry![0].id).toBe(dmRoot);
     expect(dmEntry![1].id).toBe(newMsg);
     expect(dmEntry![1].deletedAt).toBeTruthy();
+  });
+});
+
+maybe('listOneToOneConversationPostIds (postgres)', () => {
+  // Second worker database for this file: the block above closes the
+  // pool in its afterAll, so pgPool() here lazily recreates it and
+  // initPostgres() is a no-op on the already-migrated database — the
+  // same reuse rules as the block above (disjoint id range, own rows
+  // only, no TRUNCATE).
+  const poolId = Number(process.env.VITEST_POOL_ID ?? '0');
+  const base = (Number.isFinite(poolId) ? poolId : 0)
+    .toString(16)
+    .padStart(4, '0');
+  const fid = (n: number) =>
+    `01970000-0000-7000-8000-${base}${n.toString(16).padStart(8, '0')}`;
+  const alice2 = fid(4100);
+  const bob2 = fid(4200);
+  const dmRoot2 = fid(4101);
+  const dmRoot2b = fid(4103);
+  const dmReply2 = fid(4102);
+  const postIds = [dmRoot2, dmRoot2b, dmReply2];
+  const profileIds = [alice2, bob2];
+
+  const seed = async () => {
+    const pool = pgPool();
+    await pool.query('DELETE FROM reply_to WHERE from_id = ANY($1::text[])', [
+      postIds,
+    ]);
+    await pool.query('DELETE FROM audience WHERE from_id = ANY($1::text[])', [
+      postIds,
+    ]);
+    await pool.query('DELETE FROM posts WHERE id = ANY($1::uuid[])', [postIds]);
+    await pool.query('DELETE FROM profiles WHERE id = ANY($1::uuid[])', [
+      profileIds,
+    ]);
+    const profile = async (profileId: string, handle: string) =>
+      pool.query(
+        `INSERT INTO profiles (id, handle, type, body, created_at, updated_at)
+         VALUES ($1, $2, 'local', $3, now(), now())`,
+        [profileId, handle, JSON.stringify({ handle, type: 'local' })],
+      );
+    await profile(alice2, `dedup-alice-${base}`);
+    await profile(bob2, `dedup-bob-${base}`);
+    const note = (postId: string, creatorId: string, content: string) =>
+      pool.query(
+        `INSERT INTO posts (id, type, visibility, creator_id, body,
+                            created_at, updated_at, last_activity_at, published_at)
+         VALUES ($1, 'note', 'direct', $2, $3, now(), now(), now(), now())`,
+        [
+          postId,
+          creatorId,
+          JSON.stringify({
+            type: 'note',
+            visibility: 'direct',
+            creatorId,
+            data: { type: 'note', content },
+          }),
+        ],
+      );
+    await note(dmRoot2, bob2, 'bob opens the 1:1');
+    await note(dmRoot2b, bob2, 'bob opens a second 1:1 message');
+    await note(dmReply2, alice2, 'alice replies');
+    const edge = (
+      table: 'audience' | 'reply_to',
+      fromId: string,
+      toId: string,
+    ) =>
+      pool.query(
+        `INSERT INTO ${table} (id, from_id, to_id, created_at, updated_at)
+         VALUES (gen_random_uuid(), $1, $2, now(), now())`,
+        [fromId, toId],
+      );
+    await edge('audience', dmRoot2, alice2);
+    await edge('audience', dmRoot2, bob2);
+    await edge('audience', dmRoot2b, alice2);
+    await edge('audience', dmRoot2b, bob2);
+    await edge('audience', dmReply2, alice2);
+    await edge('audience', dmReply2, bob2);
+    // Deliberately inconsistent reply tree: alice's reply claims TWO
+    // parents, both inside the same 1:1 pair. Every reply_to row is legal
+    // (unique (from_id, to_id)), but a plain UNION-ALL-style walk would
+    // visit dmReply2 once per parent (and, transitively, once per parent
+    // chain). The walk must emit each post exactly once — the UNION (not
+    // just the final DISTINCT) does the deduplication.
+    await edge('reply_to', dmReply2, dmRoot2);
+    await edge('reply_to', dmReply2, dmRoot2b);
+    // Tripwire: a fixture edit that adds a post/profile without extending
+    // the delete lists above would leak into the reused database.
+    const prefix = `01970000-0000-7000-8000-${base}%`;
+    const leftPosts = await pool.query(
+      'SELECT count(*)::int AS n FROM posts WHERE id::text LIKE $1',
+      [prefix],
+    );
+    expect(leftPosts.rows[0].n).toBe(3);
+  };
+
+  const cleanup = async () => {
+    const pool = pgPool();
+    await pool.query('DELETE FROM reply_to WHERE from_id = ANY($1::text[])', [
+      postIds,
+    ]);
+    await pool.query('DELETE FROM audience WHERE from_id = ANY($1::text[])', [
+      postIds,
+    ]);
+    await pool.query('DELETE FROM posts WHERE id = ANY($1::uuid[])', [postIds]);
+    await pool.query('DELETE FROM profiles WHERE id = ANY($1::uuid[])', [
+      profileIds,
+    ]);
+    const prefix = `01970000-0000-7000-8000-${base}%`;
+    const leftPosts = await pool.query(
+      'SELECT count(*)::int AS n FROM posts WHERE id::text LIKE $1',
+      [prefix],
+    );
+    expect(leftPosts.rows[0].n).toBe(0);
+  };
+
+  let db: PgDb;
+
+  beforeAll(async () => {
+    // Bring the worker database up through the app's own init path before
+    // any raw SQL runs (see the listLeftConversations block above), and
+    // keep the returned handle: allpeepDb() here would hand back a db
+    // bound to the pool the block above ended in its afterAll — its
+    // cache reset went through a post-resetModules re-import of '../db',
+    // so the statically imported copy stays stale.
+    db = await initPostgres();
+  });
+
+  afterAll(async () => {
+    await cleanup();
+    await closePostgres();
+  });
+
+  it('returns each post exactly once when a reply claims two parents in the same 1:1', async () => {
+    await seed();
+    // dmReply2 has two reply_to rows (→ dmRoot2 and → dmRoot2b), both inside
+    // the same pair. A UNION-ALL-style walk would reach dmReply2 twice (once
+    // per parent); the walk's UNION deduplication must collapse that to one
+    // visit before the final DISTINCT ever applies.
+    const ids = await listOneToOneConversationPostIds(db, alice2, bob2);
+    expect([...ids].sort()).toEqual([dmRoot2, dmRoot2b, dmReply2].sort());
+    expect(ids).toEqual([...ids].filter((id, i) => ids.indexOf(id) === i));
   });
 });
 

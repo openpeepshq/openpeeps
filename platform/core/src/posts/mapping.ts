@@ -342,22 +342,4 @@ export const contextRelation = (
   mapping: contextMapping.data(),
 });
 
-const conversationLeafFilters = [
-  postFilters.replyCountZero(),
-  postFilters.isDirect(),
-];
-
-export const conversationLeavesMapping = map<PostData, DbPost>({
-  ...basePostMapData,
-  relations: [replyCountRelation],
-  filters: conversationLeafFilters,
-});
-
-export const conversationLeavesMappingForProfile = (profile?: { id: string }) =>
-  map<PostData, DbPost>({
-    ...basePostMapDataForProfile(profile),
-    relations: [replyCountRelation],
-    filters: conversationLeafFilters,
-  });
-
 export const postIdsMapping = map<PostData, { id: string }>(preFilterMapData);

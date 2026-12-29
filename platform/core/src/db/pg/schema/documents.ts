@@ -144,6 +144,9 @@ export const posts = pgTable(
     index('posts_type_idx').on(t.type),
     index('posts_visibility_idx').on(t.visibility),
     index('posts_creator_idx').on(t.creatorId),
+    // Edge tables store post ids as text, so joins compare `id::text` and
+    // cannot use the uuid primary key.
+    index('posts_id_text_idx').on(sql`(id::text)`),
     uniqueIndex('posts_uri_unique').on(t.uri),
     uniqueIndex('posts_at_uri_unique').on(t.atUri),
     index('posts_in_reply_to_uri_idx').on(t.inReplyToUri),

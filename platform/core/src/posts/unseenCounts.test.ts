@@ -9,6 +9,7 @@ import {
 } from '../db/pg/client';
 import { allpeepDb } from '../db';
 import {
+  countUnseenDirectPosts,
   countUnseenGroupPosts,
   listUnseenGroupPostIds,
   mergeOneToOneDirectCounts,
@@ -111,6 +112,26 @@ describe('listUnseenGroupPostIds', () => {
   });
 });
 
+describe('countUnseenDirectPosts', () => {
+  it('recurses through the LATERAL/OFFSET 0 planner fragment', async () => {
+    let captured = '';
+    const db = {
+      execute: async (query: unknown) => {
+        captured = JSON.stringify(query);
+        return { rows: [] } as ExecuteResult;
+      },
+    } as unknown as PgDb;
+    await countUnseenDirectPosts(db, 'profile1');
+    // Structural lock (R5-style): the unseen walk must recurse through the
+    // shared parentOfWalkNode fragment (LATERAL + OFFSET 0 index probe per
+    // node). A future edit that re-inlines it as a plain `INNER JOIN
+    // reply_to` would scan all of reply_to once per level and take minutes
+    // on long threads — this catches that drift on this walk.
+    expect(captured).toContain('CROSS JOIN LATERAL');
+    expect(captured).toContain('OFFSET 0');
+  });
+});
+
 describe('mergeOneToOneDirectCounts', () => {
   it('returns empty counts without querying', async () => {
     let executed = false;
@@ -173,6 +194,13 @@ describe('mergeOneToOneDirectCounts', () => {
     expect(captured).toContain(
       'INNER JOIN visible_roots vr ON vr.root_id = p.id::text',
     );
+    // Structural lock (R5-style): this second unseen walk must also
+    // recurse through the shared parentOfWalkNode fragment (LATERAL +
+    // OFFSET 0 index probe per node) — a future edit that re-inlines it
+    // as a plain join would scan all of reply_to once per level on long
+    // threads while the inbox walk keeps the planner hint.
+    expect(captured).toContain('CROSS JOIN LATERAL');
+    expect(captured).toContain('OFFSET 0');
   });
 });
 
@@ -365,6 +393,24 @@ maybe('mergeOneToOneDirectCounts (postgres)', () => {
       [dmRoot]: 1,
       [carolPairRoot]: 1,
     });
+  });
+
+  it('counts an unseen reply under its already seen root, but not own replies', async () => {
+    await seed([eventRoot, carolEventRoot, dmRoot, carolPairRoot, dm2Root]);
+    const pool = pgPool();
+    const { db } = await allpeepDb();
+    await pool.query(
+      `INSERT INTO audience (id, from_id, to_id, created_at, updated_at)
+       VALUES (gen_random_uuid(), $1, $2, now(), now())`,
+      [dm2Reply, alice],
+    );
+    // dm2Reply is alice's own message.
+    expect(await countUnseenDirectPosts(db, alice)).toEqual({});
+    await pool.query('UPDATE posts SET creator_id = $1 WHERE id = $2', [
+      bob,
+      dm2Reply,
+    ]);
+    expect(await countUnseenDirectPosts(db, alice)).toEqual({ [dm2Root]: 1 });
   });
 
   it('a seen 3-participant root leaves the 1:1 badge on its own listed entry', async () => {

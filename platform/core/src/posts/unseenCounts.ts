@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import type { UnseenPostCounts } from '@openpeepshq/common/types';
 import type { PgDb } from '../db/pg/client';
+import { parentOfWalkNode } from './replyClosure';
 
 type ExecuteResult = { rows: Record<string, unknown>[] };
 
@@ -74,47 +75,47 @@ export const listUnseenGroupPostIds = async (
 
 /**
  * Direct-message unread counts keyed by conversation root.
- * Walks reply_to to roots without hydrating posts.
+ * Walks reply_to to roots without hydrating posts. Only unseen posts are
+ * walked: the cost follows the unread count, not the whole DM history.
  */
 export const countUnseenDirectPosts = async (
   db: PgDb,
   profileId: string,
 ): Promise<Record<string, number>> => {
   const result = (await db.execute(sql`
-    WITH RECURSIVE my_direct AS (
-      SELECT p.id::text AS post_id, p.creator_id
+    WITH RECURSIVE unseen AS (
+      SELECT p.id::text AS post_id
       FROM audience a
       INNER JOIN posts p
         ON p.id::text = a.from_id
         AND p.deleted_at IS NULL
       WHERE a.to_id = ${profileId}
         AND p.visibility = 'direct'
+        AND p.creator_id <> ${profileId}
+        AND NOT EXISTS (
+          SELECT 1
+          FROM post_seen ps
+          WHERE ps.from_id = ${profileId}
+            AND ps.to_id = a.from_id
+        )
     ),
     walk AS (
-      SELECT d.post_id, d.post_id AS node_id, 0 AS depth
-      FROM my_direct d
+      SELECT post_id, post_id AS node_id, 0 AS depth
+      FROM unseen
       UNION ALL
-      SELECT walk.post_id, rt.to_id, walk.depth + 1
-      FROM reply_to rt
-      INNER JOIN walk ON rt.from_id = walk.node_id
+      SELECT walk.post_id, parent.to_id, walk.depth + 1
+      FROM walk
+      -- LATERAL + OFFSET 0 keeps the parent lookup an index probe per node — see replyClosure.ts.
+      ${parentOfWalkNode}
     ),
     roots AS (
       SELECT DISTINCT ON (post_id) post_id, node_id AS root_id
       FROM walk
       ORDER BY post_id, depth DESC
     )
-    SELECT roots.root_id, count(*)::int AS cnt
-    FROM my_direct d
-    INNER JOIN roots ON roots.post_id = d.post_id
-    WHERE d.creator_id <> ${profileId}
-      AND NOT EXISTS (
-        SELECT 1
-        FROM post_seen ps
-        WHERE ps.from_id = ${profileId}
-          AND ps.to_id = d.post_id
-      )
-    GROUP BY roots.root_id
-    HAVING count(*) > 0
+    SELECT root_id, count(*)::int AS cnt
+    FROM roots
+    GROUP BY root_id
   `)) as unknown as ExecuteResult;
 
   return Object.fromEntries(
@@ -186,9 +187,10 @@ export const mergeOneToOneDirectCounts = async (
       SELECT leaf_id, leaf_id AS node_id, 0 AS depth
       FROM leaves
       UNION ALL
-      SELECT walk.leaf_id, rt.to_id, walk.depth + 1
-      FROM reply_to rt
-      INNER JOIN walk ON rt.from_id = walk.node_id
+      SELECT walk.leaf_id, parent.to_id, walk.depth + 1
+      FROM walk
+      -- LATERAL + OFFSET 0 keeps the parent lookup an index probe per node — see replyClosure.ts.
+      ${parentOfWalkNode}
       -- Unreachable for a well-formed reply tree; caps pathological data only.
       WHERE walk.depth < 9999
     ),
