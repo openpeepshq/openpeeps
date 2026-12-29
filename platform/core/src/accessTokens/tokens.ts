@@ -73,6 +73,7 @@ export const createSignedProfileAccessToken = async ({
   description,
   scopes = [{ scopeLevel: 'admin', resource: { type: '*', id: '*' } }],
   expirationTime = '1y',
+  ssoProvider,
 }: {
   profile?: ProfileWithMeta;
   account?: AccountWithMeta;
@@ -80,6 +81,8 @@ export const createSignedProfileAccessToken = async ({
   description?: string;
   scopes?: [Scope, ...Scope[]];
   expirationTime: string;
+  /** OIDC provider id, for sessions signed in through SSO. */
+  ssoProvider?: string;
 }) => {
   const authorization: Authorization = {
     identities: {
@@ -87,6 +90,7 @@ export const createSignedProfileAccessToken = async ({
       account: account?.id,
     },
     scopes,
+    ...(ssoProvider ? { ssoProvider } : {}),
   };
   return createSignedAccessToken({
     profile,

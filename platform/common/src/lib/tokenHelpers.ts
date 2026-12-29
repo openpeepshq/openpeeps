@@ -65,6 +65,21 @@ export const isAccountlessJwt = (token: string | undefined | null): boolean => {
   }
 };
 
+/** OIDC provider id a session token was issued for, if it is an SSO session. */
+export const ssoProviderOfJwt = (
+  token: string | undefined | null,
+): string | undefined => {
+  if (!token?.trim()) {
+    return undefined;
+  }
+  try {
+    const parsed = authorizationSchema.safeParse(decodeJwt(token));
+    return parsed.success ? parsed.data.ssoProvider : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
 /**
  * True when the token has a numeric `exp`, is not expired yet, and seconds until expiry is at least
  * `minRemainingSeconds`. Non-finite or negative `minRemainingSeconds` yields false. Invalid or undecodable

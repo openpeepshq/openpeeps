@@ -32,6 +32,11 @@ import {
   useHrefOf,
 } from '../../index';
 import { sanitizeRedirect } from '../../lib/sanitizeRedirect';
+import {
+  clearSsoLogoutState,
+  LOGGED_OUT_PARAM,
+  readSsoLogoutState,
+} from '../../lib/ssoLogoutState';
 import { AuthLayout, useServerInfo, useToast } from '../../components';
 import { usePasswordLogin } from '../../hooks';
 
@@ -58,8 +63,24 @@ export function Login() {
   const paymentParam = searchParams.get('payment');
   const destinations = ssoLoginDestinations(serverInfo.sso);
   const onlySsoView = resolveOnlySsoView(serverInfo.sso, searchParams);
+  // Read once at mount: the effect below clears the stored state, and the
+  // confirmation must survive that.
+  const [ssoLogoutState] = useState(readSsoLogoutState);
+  const afterSsoLogout = searchParams.has(LOGGED_OUT_PARAM);
+  const logoutConfirmed =
+    afterSsoLogout &&
+    !!ssoLogoutState &&
+    searchParams.get('state') === ssoLogoutState;
+  // Signing straight back in would undo a logout that just finished or is
+  // still on its way to the provider.
   const ssoRedirect =
-    onlySsoView.mode === 'redirect' ? onlySsoView.href : undefined;
+    onlySsoView.mode === 'redirect' && !afterSsoLogout && !ssoLogoutState
+      ? onlySsoView.href
+      : undefined;
+
+  useEffect(() => {
+    if (afterSsoLogout) clearSsoLogoutState();
+  }, [afterSsoLogout]);
 
   useEffect(() => {
     if (!ssoRedirect) return;
@@ -100,6 +121,13 @@ export function Login() {
       navigate={(url) => void navigate(url)}
       hasPayment={!!paymentParam}
     >
+      {logoutConfirmed && (
+        <p role="status" data-testid="auth-login-logged-out">
+          {t('auth.login.loggedOut', {
+            defaultValue: 'You have been logged out.',
+          })}
+        </p>
+      )}
       {children}
     </AuthLayout>
   );
@@ -182,7 +210,7 @@ export function Login() {
     );
   }
 
-  if (onlySsoView.mode === 'chooser') {
+  if (onlySsoView.mode !== 'form') {
     return layout(
       <>
         <h2 className="text-xl" data-testid="auth-login-title">

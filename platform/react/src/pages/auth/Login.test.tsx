@@ -4,6 +4,11 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { registerApiErrorMessage } from '../../lib/registerErrors';
+import type { ServerInfo } from '@openpeepshq/common/types';
+import {
+  readSsoLogoutState,
+  storeSsoLogoutState,
+} from '../../lib/ssoLogoutState';
 import { webNavHrefOf } from '../../test/webNavHrefOf';
 import { Login } from './Login';
 
@@ -14,6 +19,7 @@ const href = vi.fn(webNavHrefOf);
 let searchParams = new URLSearchParams();
 const navigate = vi.fn();
 let authLayoutRedirectTo: string | null | undefined;
+let serverSso: ServerInfo['sso'];
 
 // Drives the `usePasswordLogin` error per test (see the display-path
 // describe block below). The mock factory is hoisted, so both it and the
@@ -29,6 +35,7 @@ const { loginState, t } = vi.hoisted(() => {
     'auth.login.invalidCredentials':
       "This email/password combination doesn't match a valid account.",
     'auth.login.error': 'Invalid credentials',
+    'auth.login.loggedOut': 'You have been logged out.',
     'common.errors.unauthorized': 'Please log in to continue',
     'common.errors.networkError':
       'Network error. Please check your connection.',
@@ -78,7 +85,7 @@ vi.mock('../../components', () => ({
     authLayoutRedirectTo = props.redirectTo;
     return createElement('div', null, props.children);
   },
-  useServerInfo: () => ({ sso: [], communityConfig: {} }),
+  useServerInfo: () => ({ sso: serverSso, communityConfig: {} }),
   useToast: () => ({ success: vi.fn(), error: vi.fn() }),
 }));
 
@@ -393,5 +400,79 @@ describe('Login field validation copy (display path)', () => {
     const text = container?.textContent ?? '';
     expect(text).not.toContain('Enter a valid email address');
     expect(text).not.toContain('Password must be at least 8 characters');
+  });
+});
+
+describe('Login as the landing page of an SSO logout', () => {
+  let root: Root | undefined;
+  const replace = vi.fn();
+
+  beforeEach(() => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    vi.stubGlobal('location', { replace });
+    replace.mockClear();
+    sessionStorage.clear();
+    serverSso = {
+      onlySSO: true,
+      generic: [],
+      oidc: [{ id: 'kc', name: 'Keycloak' }],
+    };
+  });
+
+  afterEach(() => {
+    act(() => root?.unmount());
+    root = undefined;
+    serverSso = undefined;
+    searchParams = new URLSearchParams();
+    vi.unstubAllGlobals();
+  });
+
+  const renderLogin = async (query: string) => {
+    searchParams = new URLSearchParams(query);
+    const container = document.createElement('div');
+    root = createRoot(container);
+    await act(async () => root?.render(createElement(Login)));
+    return container;
+  };
+  const confirmation = (container: HTMLElement) =>
+    container.querySelector('[data-testid="auth-login-logged-out"]')
+      ?.textContent;
+
+  it('confirms the logout when the state matches, once', async () => {
+    storeSsoLogoutState('st');
+    const container = await renderLogin('loggedOut=1&state=st');
+    expect(confirmation(container)).toBe('You have been logged out.');
+    expect(replace).not.toHaveBeenCalled();
+    expect(readSsoLogoutState()).toBeNull();
+  });
+
+  it('shows the login page without a confirmation on a state mismatch', async () => {
+    storeSsoLogoutState('st');
+    const container = await renderLogin('loggedOut=1&state=other');
+    expect(confirmation(container)).toBeUndefined();
+    expect(container.textContent).toContain('Login with Keycloak');
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  // The stored state is per tab, so a return in another tab has none.
+  it('neither confirms nor signs back in on a return in a fresh tab', async () => {
+    const container = await renderLogin('loggedOut=1&state=st');
+    expect(confirmation(container)).toBeUndefined();
+    expect(container.textContent).toContain('Login with Keycloak');
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it('does not sign back in while the logout redirect is under way', async () => {
+    storeSsoLogoutState('st');
+    await renderLogin('redirect=/feeds/local');
+    expect(replace).not.toHaveBeenCalled();
+    expect(readSsoLogoutState()).toBe('st');
+  });
+
+  it('still redirects an SSO-only community otherwise', async () => {
+    await renderLogin('');
+    expect(replace).toHaveBeenCalledWith(
+      '/api/openpeeps/core/v1/sso/oidc/kc/authorize',
+    );
   });
 });

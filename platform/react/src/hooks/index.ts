@@ -87,6 +87,8 @@ export { useAccountExport } from './settings/useAccountExport';
 export { usePushEnabledDevices } from './settings/usePushEnabledDevices';
 export { useCalendarFeedLink } from './settings/useCalendarFeedLink';
 export { useConnectedApps } from './settings/useConnectedApps';
+export { useSsoLogout } from './auth/useSsoLogout';
+export type { SsoLogoutResult } from './auth/useSsoLogout';
 export { oauthScopeLabelKey, useOAuthConsent } from './auth/useOAuthConsent';
 export type { CalendarFeedStatus } from './settings/useCalendarFeedLink';
 export {

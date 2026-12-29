@@ -38,6 +38,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   useAdminRoles,
   useOpenpeeps,
+  useSsoLogout,
   subscribePushNotifications,
   useT,
 } from '@openpeepshq/react';
@@ -366,12 +367,11 @@ export function AppSideBarMainMenu() {
   );
 }
 
-function LogoutRow() {
+export function LogoutRow() {
   const t = useT();
   const toast = useToast();
   const navigate = useNavigate();
-  const { openpeepsApi } = useOpenpeeps();
-  const logout = openpeepsApi.logoutAction();
+  const logout = useSsoLogout();
   return (
     <NavButton
       icon={LogOut}
@@ -382,7 +382,9 @@ function LogoutRow() {
         if (result.pushCleanup === 'failed' && result.pushCleanupMessage) {
           toast.error(result.pushCleanupMessage);
         }
-        navigate(href({ type: 'auth', mode: 'login' }));
+        if (result.redirectedTo !== 'idp') {
+          navigate(href({ type: 'auth', mode: 'login' }));
+        }
       }}
     >
       {t('navigation.logOut')}

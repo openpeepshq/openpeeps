@@ -128,7 +128,7 @@ describe('sso oidc logout', () => {
       'st',
     );
     expect(url?.href).toBe(
-      'https://accounts.google.com/logout?post_logout_redirect_uri=https%3A%2F%2Fapp.example.com%2Fsigned-out&state=st',
+      'https://accounts.google.com/logout?client_id=google-client-id&post_logout_redirect_uri=https%3A%2F%2Fapp.example.com%2Fsigned-out&state=st',
     );
   });
 });

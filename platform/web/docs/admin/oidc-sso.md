@@ -178,6 +178,25 @@ including scheme, host, port, and path.
 
 <div style="height:20px"></div>
 
+## Logout
+
+When **Logout URL** is set for a provider, logging out of OpenPeep in the
+browser also sends the member to that URL to end their session at the identity
+provider. Without it, only the OpenPeep session ends.
+
+To bring members back afterwards, register this post-logout redirect URI at the
+provider:
+
+```
+https://your-community.com/auth/login?loggedOut=1
+```
+
+Whether members are returned depends on the provider. Google, for example, ends
+the session but does not redirect back. Sessions started before this feature
+was available log out locally only until the member signs in again.
+
+<div style="height:20px"></div>
+
 ## Provider setup checklist
 
 1. Create an OAuth/OIDC client at your identity provider.

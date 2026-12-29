@@ -418,6 +418,7 @@ export const callback = async (
       profile,
       name: 'sso:oidc',
       expirationTime: '1w',
+      ssoProvider: providerId,
     }).then((at) => at.signedToken);
 
     if (!token) {
@@ -459,6 +460,7 @@ export const callback = async (
     profile,
     name: 'sso:oidc',
     expirationTime: '1w',
+    ssoProvider: providerId,
   }).then((at) => at.signedToken);
 
   if (!token) {
@@ -540,6 +542,9 @@ export const initiateLogout = async (
   if (!provider?.endSessionUrl) return undefined;
 
   const url = new URL(provider.endSessionUrl);
+  // Without an `id_token_hint`, providers such as Keycloak only accept a
+  // redirect target when `client_id` says whose registration to check.
+  url.searchParams.set('client_id', provider.clientId);
   if (postLogoutRedirectUri) {
     url.searchParams.set('post_logout_redirect_uri', postLogoutRedirectUri);
   }

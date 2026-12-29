@@ -21,6 +21,7 @@
       "loginWith": "Login with {{provider}}",
       "loginLink": "Continue to sign in",
       "redirectingToSso": "Redirecting you to sign in…",
+      "loggedOut": "You have been logged out.",
       "adminLogin": "Administrator login",
       "continueInBrowser": "Continue in browser",
       "browserError": "Browser sign-in failed. Please try again."

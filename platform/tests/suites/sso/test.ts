@@ -7,10 +7,8 @@ import { getServerInfo, loginUser } from '../../helpers/api';
 //     session token, and
 //   * the OP-side front-channel end_session `/oauth/logout` only honors a
 //     `post_logout_redirect_uri` that a registered OAuth client may use.
-// `initiateLogout` (which builds the upstream end-session URL) is a
-// server-internal helper with no HTTP route in Phase 1 — the client-side wiring
-// that would call it is Phase 2 — so it is covered by the server unit suite
-// (`sso/oidc/__tests__/logout.test.ts`) rather than end-to-end here.
+// Building the upstream end-session URL and the client's redirect to it are
+// covered by unit tests, as the mock provider has no end-session endpoint.
 const owner = {
   email: 'sso-owner@openpeeps.test',
   password: 'testtesttest',

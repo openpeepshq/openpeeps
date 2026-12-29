@@ -21,6 +21,7 @@
       "loginWith": "Mit {{provider}} anmelden",
       "loginLink": "Weiter zur Anmeldung",
       "redirectingToSso": "Sie werden zur Anmeldung weitergeleitet…",
+      "loggedOut": "Sie wurden abgemeldet.",
       "adminLogin": "Administratoranmeldung",
       "continueInBrowser": "Im Browser fortfahren",
       "browserError": "Die Anmeldung im Browser ist fehlgeschlagen. Bitte versuchen Sie es erneut."

@@ -19,5 +19,10 @@ export const sso = (rawClient: FetchClient) => ({
       { id: string },
       Record<string, string>
     >(rawClient, '/sso/oidc/{id}/callback', 'get'),
+    logout: allpeepNoPayloadEndpoint<
+      { ok: boolean; revoked: boolean; error?: string; url?: string },
+      { id: string },
+      { postLogoutRedirectUri?: string; state?: string }
+    >(rawClient, '/sso/oidc/{id}/logout', 'get'),
   },
 });
