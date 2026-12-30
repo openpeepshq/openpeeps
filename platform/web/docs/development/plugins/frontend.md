@@ -77,16 +77,20 @@ The greeter is a hand-written script and has no front-end build. If you compile 
 
 These are the slots the web app renders today. A component registered for any other name stays in the registry until some future `PluginSlot` asks for it.
 
-| Slot                                 | Page                                   | Extra props                         |
-| ------------------------------------ | -------------------------------------- | ----------------------------------- |
-| `plugins.header`                     | Community feed and the Plugins page    | —                                   |
-| `plugins.footer`                     | Plugins page                           | —                                   |
-| `plugins.profile.fields`             | Profile page, below the custom fields  | `profile`, `isCurrentProfile`       |
-| `plugins.profile.settings`           | `/settings/public-profile`, below Save | —                                   |
-| `plugins.profile.tabs.<slug>`        | New tab on the profile page            | `profile`, `isCurrentProfile`       |
-| `plugins.settings.<slug>`            | `/settings/<slug>`                     | —                                   |
-| `plugins.admin.analytics.<slug>`     | `/admin/analytics/<slug>`              | `analyticsRange`, `analyticsGroups` |
-| `plugins.admin.configuration.<slug>` | `/admin/configuration/<slug>`          | —                                   |
+| Slot                                     | Page                                   | Extra props                         |
+| ---------------------------------------- | -------------------------------------- | ----------------------------------- |
+| `plugins.header`                         | Community feed and the Plugins page    | —                                   |
+| `plugins.footer`                         | Plugins page                           | —                                   |
+| `plugins.profile.fields`                 | Profile page, below the custom fields  | `profile`, `isCurrentProfile`       |
+| `plugins.profile.settings`               | `/settings/public-profile`, below Save | —                                   |
+| `plugins.profile.tabs.<slug>`            | New tab on the profile page            | `profile`, `isCurrentProfile`       |
+| `plugins.settings.<slug>`                | `/settings/<slug>`                     | —                                   |
+| `plugins.navigation.main.replace`        | Sidebar main menu                      | `navigate`, `currentPath`           |
+| `plugins.navigation.main.top`            | Sidebar main menu                      | `navigate`, `currentPath`           |
+| `plugins.navigation.main.beforeSettings` | Sidebar main menu                      | `navigate`, `currentPath`           |
+| `plugins.navigation.main.afterSettings`  | Sidebar main menu                      | `navigate`, `currentPath`           |
+| `plugins.admin.analytics.<slug>`         | `/admin/analytics/<slug>`              | `analyticsRange`, `analyticsGroups` |
+| `plugins.admin.configuration.<slug>`     | `/admin/configuration/<slug>`          | —                                   |
 
 All slots are web-only: the React Native app never mounts
 `PluginRegistryProvider`, so `PluginSlot` renders nothing there. The static
@@ -115,6 +119,21 @@ saves through its own API route, so it is not covered by that button.
 The label is `t('profile.tabs.plugins.<slug>')`, falling back to the slug with
 each word capitalized. Reserved slugs, which do not get a tab: `posts`,
 `activity`, `groups`.
+
+### Main navigation
+
+`plugins.navigation.main.top` renders above the community feed link, and
+`plugins.navigation.main.beforeSettings` and `.afterSettings` render directly
+around the Settings link. Use the `navigate(path)` prop for in-app links: it
+closes the mobile drawer and avoids a full page reload. `currentPath` tells you
+which item is active.
+
+A component in `plugins.navigation.main.replace` takes over the core link list.
+The admin section and Log out stay below it, so an admin can still reach
+`/admin/plugins` to disable a broken menu. While `replace` is filled, the other
+three slots are not rendered.
+
+These slots exist only on web; the React Native menu has no counterpart.
 
 ### Member settings
 
