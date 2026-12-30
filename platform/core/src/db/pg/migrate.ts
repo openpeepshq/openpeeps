@@ -231,13 +231,13 @@ const readPendingMigrations = (
   });
 };
 
-export type MigrationFailure = {
+type MigrationFailure = {
   tag: string;
   error: unknown;
 };
 
 /** Result of one migration batch: what applied, what failed and was skipped. */
-export type MigrationReport = {
+type MigrationReport = {
   /** Migrations applied (journal rows written) during the run, in order. */
   applied: string[];
   /** Migrations whose transaction failed and were skipped. */
@@ -349,7 +349,7 @@ const postgresHasAppData = async (): Promise<boolean> => {
   return false;
 };
 
-const resetAndMigrate = async (reason: string) => {
+const resetAndMigrate = async (reason: string): Promise<MigrationReport> => {
   if (await postgresHasAppData()) {
     throw new Error(
       `${reason}; refusing to DROP SCHEMA because Postgres already has application data`,
@@ -357,7 +357,7 @@ const resetAndMigrate = async (reason: string) => {
   }
   log.warn('%s; resetting public + drizzle schemas and remigrating', reason);
   await resetPostgresSchemas();
-  await applyMigrations();
+  return applyMigrations();
 };
 
 /** Fail if app tables are missing (used when RUN_DB_MIGRATE_ON_BOOT=false). */
@@ -386,8 +386,12 @@ export const assertSchemaReady = async () => {
  *
  * Callers that may race (initPostgres, auto-migrate) must hold
  * SCHEMA_MIGRATE_LOCK around this function.
+ *
+ * Returns the report of the last migrate attempt — the reset-and-remigrate
+ * retry when one ran, otherwise the initial attempt — so callers can see
+ * which migrations actually applied or were skipped.
  */
-export const runMigrations = async () => {
+export const runMigrations = async (): Promise<MigrationReport> => {
   log.info('Running Postgres migrations from %s', migrationsFolder);
 
   let report: MigrationReport = { applied: [], skipped: [] };
@@ -404,7 +408,10 @@ export const runMigrations = async () => {
 
   const missing = await missingAppTables();
   if (missing.length > 0) {
-    await resetAndMigrate(
+    // The retry supersedes the first attempt: its report is what describes
+    // the schema this run leaves behind, so the final skip warning below
+    // must reflect it instead of the pre-reset attempt.
+    report = await resetAndMigrate(
       `App tables missing after migrate (${missing.join(', ')})`,
     );
   }
@@ -424,4 +431,5 @@ export const runMigrations = async () => {
   } else {
     log.info('Postgres migrations complete');
   }
+  return report;
 };

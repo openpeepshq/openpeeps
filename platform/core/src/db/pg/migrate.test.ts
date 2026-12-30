@@ -14,6 +14,13 @@ import { fileURLToPath } from 'node:url';
 const execute = vi.fn();
 const transaction = vi.fn();
 const resetPostgresSchemas = vi.fn();
+const logMock = {
+  info: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+  fatal: vi.fn(),
+  debug: vi.fn(),
+};
 
 const sqlFolder = join(dirname(fileURLToPath(import.meta.url)), 'sql');
 
@@ -21,6 +28,8 @@ vi.mock('./client', () => ({
   pgDb: () => ({ execute, transaction }),
   resetPostgresSchemas: (...args: unknown[]) => resetPostgresSchemas(...args),
 }));
+
+vi.mock('../../log', () => ({ logger: vi.fn(() => logMock) }));
 
 const {
   applyMigrationsFrom,
@@ -62,6 +71,67 @@ const hashOf = (tag: string): string =>
 
 const executedSql = (): string[] =>
   execute.mock.calls.map((call) => sqlText(call[0]));
+
+type MigrationPhase = {
+  /**
+   * Journal probe (`SELECT hash FROM …`) before every attempt. The default
+   * returns a drifted hash for the journal's first entry, which keeps that
+   * migration pending on every attempt — the setup that forces a conflicting
+   * re-apply.
+   */
+  appliedHashes?: () => { rows: unknown };
+  /**
+   * App-table probe (`to_regclass`), phase-differentiated so a run can start
+   * with a missing table (forcing resetAndMigrate) and end with all tables
+   * present (letting the run complete).
+   */
+  appTables: (
+    phase: 'pre-reset' | 'post-reset',
+    statement: string,
+  ) => {
+    rows: unknown;
+  };
+  /** Row-existence probe (`SELECT 1 FROM …`) inside postgresHasAppData. */
+  appData?: (statement: string) => { rows: unknown };
+  /**
+   * Statement executed inside a migration's transaction, phase-differentiated:
+   * a throw records that migration as skipped for the phase it ran in.
+   */
+  apply?: (
+    phase: 'pre-reset' | 'post-reset',
+    statement: string,
+  ) => Promise<unknown>;
+};
+
+/**
+ * Parameterized `execute` mock shared by the runMigrations phase tests:
+ * journal hash probe → app-table probe → row-existence probe → migration
+ * statements, with `resetDone` tracking which phase (pre/post-reset) a
+ * statement belongs to. Tests that call `execute.mockReset()` themselves must
+ * re-run this helper afterwards — a reset drops its implementation.
+ */
+const mockMigrationsRun = (config: MigrationPhase): void => {
+  let resetDone = false;
+  execute.mockImplementation(async (statement: unknown) => {
+    const text = sqlText(statement);
+    const phase = (resetDone ? 'post-reset' : 'pre-reset') as
+      | 'pre-reset'
+      | 'post-reset';
+    if (text.includes('SELECT hash FROM')) {
+      return config.appliedHashes?.() ?? { rows: [] };
+    }
+    if (text.includes('to_regclass')) {
+      return config.appTables(phase, text);
+    }
+    if (text.includes('SELECT 1 FROM')) {
+      return config.appData?.(text) ?? { rows: [] };
+    }
+    return config.apply?.(phase, text) ?? { rows: [] };
+  });
+  resetPostgresSchemas.mockImplementation(async () => {
+    resetDone = true;
+  });
+};
 
 /** Build a journal + sql folder subset containing only the given tags. */
 const buildSubsetFolder = (tags: string[]): string => {
@@ -424,6 +494,10 @@ describe('runMigrations', () => {
   beforeEach(() => {
     execute.mockReset();
     resetPostgresSchemas.mockReset().mockResolvedValue(undefined);
+    logMock.info.mockClear();
+    logMock.warn.mockClear();
+    logMock.error.mockClear();
+    logMock.debug.mockClear();
     transaction.mockReset();
     transaction.mockImplementation(
       async (fn: (tx: { execute: typeof execute }) => Promise<unknown>) =>
@@ -476,8 +550,10 @@ describe('runMigrations', () => {
       healed = true;
     });
 
-    await expect(runMigrations()).resolves.toBeUndefined();
+    const report = await runMigrations();
     expect(resetPostgresSchemas).toHaveBeenCalledOnce();
+    expect(report.applied.length).toBeGreaterThan(0);
+    expect(report.skipped).toEqual([]);
   });
 
   it('continues when duplicate_column fires but app tables exist', async () => {
@@ -496,8 +572,9 @@ describe('runMigrations', () => {
       return { rows: [] };
     });
 
-    await expect(runMigrations()).resolves.toBeUndefined();
+    const report = await runMigrations();
     expect(resetPostgresSchemas).not.toHaveBeenCalled();
+    expect(report.skipped).toEqual([]);
   });
 
   it('applies migrations stranded behind a conflicting re-apply', async () => {
@@ -534,11 +611,116 @@ describe('runMigrations', () => {
       return { rows: [] };
     });
 
-    await expect(runMigrations()).resolves.toBeUndefined();
+    const report = await runMigrations();
     expect(
       executedSql().some((s) => s.includes('posts_slug_profile_unique')),
     ).toBe(true);
     expect(resetPostgresSchemas).not.toHaveBeenCalled();
+    expect(report.applied).toEqual(['0022_add_article_slug_indexes']);
+    expect(report.skipped.map((failure) => failure.tag)).toEqual([
+      '0019_posts_published_at',
+    ]);
+  });
+
+  it('reports the post-reset retry, not the pre-reset attempt', async () => {
+    // Regression (review of PR #2417, suggestion 1): after a successful
+    // reset-and-remigrate, the pre-reset attempt's skipped list must not
+    // leak into the final report/warning. The pre-reset run here fails 0019
+    // (its drifted re-apply conflicts) and leaves app tables missing, so
+    // runMigrations resets; the retry applies everything — including 0019.
+    // The report the run returns (and warns from) must be the retry's.
+    let resetSawPublishedAt = false;
+    mockMigrationsRun({
+      appliedHashes: () => ({
+        // Drifted journal row → the full journal is pending on every attempt.
+        rows: [{ hash: 'stale-hash-from-older-file-content' }],
+      }),
+      appTables: (phase, text) => ({
+        rows: [
+          {
+            regclass:
+              phase === 'pre-reset' && text.includes('public.accounts')
+                ? null
+                : (text.match(/public\.(\w+)/)?.[1] ?? 'unknown'),
+          },
+        ],
+      }),
+      apply: (phase, text) => {
+        if (text.includes('"published_at"')) {
+          if (phase === 'pre-reset') {
+            // Pre-reset: 0019's re-apply conflicts.
+            throw Object.assign(new Error('column already exists'), {
+              code: '42701',
+            });
+          }
+          resetSawPublishedAt = true;
+        }
+        return { rows: [] };
+      },
+    });
+
+    const report = await runMigrations();
+    expect(resetPostgresSchemas).toHaveBeenCalledOnce();
+    expect(resetSawPublishedAt).toBe(true);
+    // The retry re-applied the entire journal, including 0019 which failed
+    // before the reset — the reported run is a complete migration set.
+    expect(report.applied).toEqual(journalEntries().map((entry) => entry.tag));
+    expect(report.skipped).toEqual([]);
+  });
+
+  it('reports the post-reset retry when it fails a different migration', async () => {
+    // The complementary shape: pre-reset 0019 conflicts and the retry fails
+    // 0020 instead. The final report must name the retry's failure (0020),
+    // not the pre-reset attempt's (0019), and must show 0019 as applied.
+    mockMigrationsRun({
+      appliedHashes: () => ({
+        // Drifted journal row → the full journal is pending on every attempt.
+        rows: [{ hash: 'stale-hash-from-older-file-content' }],
+      }),
+      appTables: (phase, text) => ({
+        rows: [
+          {
+            regclass:
+              phase === 'pre-reset' && text.includes('public.accounts')
+                ? null
+                : (text.match(/public\.(\w+)/)?.[1] ?? 'unknown'),
+          },
+        ],
+      }),
+      apply: (phase, text) => {
+        if (phase === 'pre-reset' && text.includes('"published_at"')) {
+          // Pre-reset: 0019's re-apply conflicts.
+          throw Object.assign(new Error('column already exists'), {
+            code: '42701',
+          });
+        }
+        if (phase === 'post-reset' && text.includes('"audit_logs"')) {
+          // Post-reset: 0020 fails where the earlier attempt saw it succeed.
+          throw Object.assign(new Error('relation already exists'), {
+            code: '42P07',
+          });
+        }
+        return { rows: [] };
+      },
+    });
+
+    const report = await runMigrations();
+    expect(resetPostgresSchemas).toHaveBeenCalledOnce();
+    expect(report.skipped.map((failure) => failure.tag)).toEqual([
+      '0020_add_audit_logs',
+    ]);
+    expect(report.applied).toContain('0019_posts_published_at');
+    expect(report.applied).not.toContain('0020_add_audit_logs');
+    // The final log is what operators see: one warning, naming the retry's
+    // failure only, and no false "complete".
+    const skipWarning =
+      'Postgres migration run finished with unapplied migrations: %s';
+    expect(
+      logMock.warn.mock.calls.filter(([message]) => message === skipWarning),
+    ).toEqual([[skipWarning, '0020_add_audit_logs']]);
+    expect(logMock.info).not.toHaveBeenCalledWith(
+      'Postgres migrations complete',
+    );
   });
 });
 
