@@ -79,7 +79,7 @@ overrides:
   # brace-expansion: ReDoS family (18 advisories, patched >=1.1.12/1.1.21,
   # >=2.1.5/2.1.7, >=5.0.6/5.0.12). In-tree consumers after the minimatch
   # sweep below: minimatch@3.1.5 (major 1, declares ^1.1.7) and minimatch
-  # 11.x (major 5, declares ^5.0.12) — both caret, so pinning the latest of
+  # 11.x (major 5, declares ^5.1.6) — both caret, so pinning the latest of
   # each major stays in-range. The 2.x pin's only consumers (minimatch 8/9)
   # left the tree with the sweep; it stays so a future 2.x resolution cannot
   # re-introduce a vulnerable release.
@@ -97,17 +97,18 @@ overrides:
   # lines is patched, and no affected consumer declares a range that includes
   # 11.x (typescript-estree: ^10.2.2, api-extractor: 10.2.3,
   # @vue/language-core: ^9.0.3, readdir-glob: ^10.2.2), so an in-range upgrade
-  # is impossible — the cross-major override to the patched line (11.0.10,
-  # latest 11.x) is the only tree-wide fix; 11.0.10 also clears
-  # GHSA-3924-r96c-gp9w (proto-key bypass of the shared matcher-cache key
-  # weighting, vulnerable <11.0.10). The earlier 8.0.7/9.0.9 pins were
+  # is impossible — the cross-major override to the patched line (11.0.25)
+  # is the only tree-wide fix. 11.0.25 also clears GHSA-3924-r96c-gp9w
+  # (proto-key bypass of the shared matcher-cache key weighting, vulnerable
+  # <11.0.10) and GHSA-p9q2-3w37-w9wr (superlinear compile-time CPU,
+  # vulnerable >=11.0.0 <11.0.25). The earlier 8.0.7/9.0.9 pins were
   # themselves inside the vulnerable range. Consumers are lint/build tooling
   # plus one runtime-reachable leg (minimatch via archiver → readdir-glob,
   # platform/core uses archiver at runtime), though minimatch itself never
   # ships in bundles. Split by declared range:
   #   - declare ^11.0.5, resolve in-range (no override needed): eslint (direct),
   #     @eslint/config-array, glob@14.0.6
-  #   - declare a pre-11 range, resolve 11.0.10 via this override:
+  #   - declare a pre-11 range, resolve 11.0.25 via this override:
   #     babel-plugin-module-resolver (glob, via the glob override),
   #     typescript-estree, @vue/language-core, api-extractor,
   #     readdir-glob (the runtime-reachable leg)
@@ -116,7 +117,7 @@ overrides:
   # sits below the advisory's >=7 floor and keeps its patched
   # 3.1.5 pin.
   "minimatch@<7": "3.1.5"
-  "minimatch@>=7": "11.0.10"
+  "minimatch@>=7": "11.0.25"
   # fast-uri: 10 advisories (patched >=3.1.9), only consumer ajv@8.20.0 (^3.0.1).
   "fast-uri@<4": "3.1.9"
   # semver: ReDoS in range parsing (GHSA-rfgr-cjwv-66j6, moderate). Three
