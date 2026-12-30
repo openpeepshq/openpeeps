@@ -3,17 +3,23 @@ Changelog for OpenPeeps
 
 ## Current
 
-- No changes
-
-## 2026-12-24
-
 ### Features
 
+- **moderation**: notify moderators of report events (#146)
 - **deps**: pin semver ReDoS remediation behind CI gates
 
 ### Bug Fixes
 
+- **core**: make member and group handles case-insensitive
+- **deps**: move hono to 4.13.28 to fix GHSA-fchq-xxfc-3c5m
+- **core**: stop conversation queries from scanning all posts
+- **2459**: restore @-mention autocomplete in WYSIWYG composer
+- **web**: show the boot splash in the right theme
 - **react**: stop the page from reloading while a composer is open
+
+### Documentation
+
+- **agents**: exempt version-only bumps from the lockfile rule
 
 ### Chores
 
@@ -23,7 +29,6 @@ Changelog for OpenPeeps
 
 ### Features
 
-- **moderation**: notify moderators of report events (#146)
 - **admin**: community subscription admin area
 - **groups**: allow group handles to be changed when editing a group
 - **react**: add key search filter to i18n customization screen
