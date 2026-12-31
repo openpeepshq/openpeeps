@@ -218,6 +218,13 @@
       "when": 1798622034653,
       "tag": "0033_atproto_records_source",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798716449660,
+      "tag": "0034_rename_legacy_theme_base",
+      "breakpoints": true
     }
   ]
 }

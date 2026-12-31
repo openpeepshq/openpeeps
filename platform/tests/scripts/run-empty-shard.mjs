@@ -39,6 +39,7 @@ const shardGroups = [
     'ui/test.ts',
   ],
   [
+    'migrations/test.ts',
     'moderation/test.ts',
     'roles/test.ts',
     'ui/group-visibility.test.ts',
