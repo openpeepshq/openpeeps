@@ -92,11 +92,17 @@ overrides:
   "brace-expansion@1": "1.1.22"
   "brace-expansion@2": "2.1.8"
   "brace-expansion@>=3 <5": "5.0.13"
-  # js-yaml: prototype-pollution / input-validation family (10 advisories,
-  # patched >=3.14.2 and >=4.1.2..4.3.2). Consumers: cosmiconfig@5 (3.x line)
-  # and cosmiconfig@8/9 + @istanbuljs/load-nyc-config (4.x line) — all caret.
-  "js-yaml@<4": "3.15.2"
-  "js-yaml@>=4": "4.3.2"
+  # js-yaml: prototype-pollution / input-validation family (11 advisories,
+  # patched >=3.14.2 and >=4.1.2..4.3.2), plus GHSA-2xrw-5p2q-h55j
+  # (high, Uncontrolled Resource Consumption, vulnerable 3.x >=3.0.0 <3.15.3
+  # and 4.x >=4.0.0 <4.3.3). Consumers: cosmiconfig@5 (3.x line) and
+  # cosmiconfig@8/9 + @istanbuljs/load-nyc-config + @mdxeditor/editor (4.x
+  # line) — all caret except @mdxeditor/editor, which pins 4.3.2 exactly in
+  # every published line through 5.1.0 (latest), so no in-range upgrade
+  # exists and the override is the only tree-wide fix. 3.15.3/4.3.3 are the
+  # first releases patched for the whole family.
+  "js-yaml@<4": "3.15.3"
+  "js-yaml@>=4": "4.3.3"
   # minimatch: two advisory families. ReDoS (patched >=3.1.4, >=8.0.6, >=9.0.7)
   # and GHSA-g3hv-75wg-m249 — globparts amplification DoS, vulnerable
   # >=7.0.0 <11.0.1 (moderate; patched 11.0.1). No release in the 7.x-10.x
