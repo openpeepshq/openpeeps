@@ -1,6 +1,6 @@
 {
   "name": "@openpeepshq/react",
-  "version": "0.70.1",
+  "version": "0.70.2",
   "license": "MIT",
   "type": "module",
   "main": "./dist/index.js",
@@ -45,7 +45,7 @@
     "@hookform/resolvers": "^5.4.2",
     "@livekit/components-react": "^2.9.21",
     "@livekit/components-styles": "^1.1.6",
-    "@mdxeditor/editor": "4.5.0",
+    "@mdxeditor/editor": "4.6.8",
     "@openpeepshq/client": "workspace:^",
     "@openpeepshq/common": "workspace:^",
     "@openpeepshq/fetch-client": "workspace:^",
