@@ -214,6 +214,9 @@ RUN apk add --no-cache \
     fontconfig \
     font-dejavu \
     git \
+    # Alpine git does not depend on the SSH client; plugin git-over-SSH needs
+    # OpenSSH (mlkem768x25519-sha256 on current Alpine).
+    openssh-client \
     # imagemagick decodes HEIC uploads (iPhone photos) for thumbnailing;
     # its heic coder links libheif, which apk does not pull in automatically.
     # poppler-utils (pdftoppm) rasterizes PDF first pages for thumbnails —

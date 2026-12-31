@@ -25,6 +25,8 @@ const testState = vi.hoisted(() => ({
   askpassMode: 0,
   sshKey: '',
   sshKeyMode: 0,
+  sshKexAlgorithms: ['mlkem768x25519-sha256', 'curve25519-sha256'] as string[],
+  sshKexProbeExitCode: 0,
   pluginBuild: false,
   buildSawNpmConfig: false,
   peerDependencies: undefined as Record<string, string> | undefined,
@@ -37,6 +39,12 @@ const testState = vi.hoisted(() => ({
       }
     | undefined,
 }));
+
+const isKexProbe = vi.hoisted(
+  () =>
+    ({ command, args }: Pick<SpawnCall, 'command' | 'args'>) =>
+      command === 'ssh' && args[0] === '-Q' && args[1] === 'kex',
+);
 
 vi.mock('node:child_process', () => ({
   spawn: vi.fn(
@@ -61,6 +69,14 @@ vi.mock('node:child_process', () => ({
             const askpassPath = String(environment.GIT_ASKPASS);
             testState.askpass = await fs.readFile(askpassPath, 'utf8');
             testState.askpassMode = (await fs.stat(askpassPath)).mode & 0o777;
+          }
+          if (isKexProbe({ command, args })) {
+            child.stdout.emit(
+              'data',
+              Buffer.from(`${testState.sshKexAlgorithms.join('\n')}\n`),
+            );
+            child.emit('close', testState.sshKexProbeExitCode);
+            return;
           }
           if (environment.GIT_SSH_COMMAND) {
             const keyPath = path.join(String(options.cwd), 'git-deploy-key');
@@ -175,6 +191,8 @@ beforeEach(async () => {
   testState.askpassMode = 0;
   testState.sshKey = '';
   testState.sshKeyMode = 0;
+  testState.sshKexAlgorithms = ['mlkem768x25519-sha256', 'curve25519-sha256'];
+  testState.sshKexProbeExitCode = 0;
   testState.pluginBuild = false;
   testState.buildSawNpmConfig = false;
   testState.peerDependencies = undefined;
@@ -282,11 +300,78 @@ describe('installPlugin credentials', () => {
     expect(cloneCall?.options.env?.GIT_SSH_COMMAND).toContain(
       'StrictHostKeyChecking=accept-new',
     );
+    expect(cloneCall?.options.env?.GIT_SSH_COMMAND).toContain(
+      'KexAlgorithms=^mlkem768x25519-sha256',
+    );
     expect(testState.sshKey.trim()).toBe(privateKey);
     expect(testState.sshKeyMode).toBe(0o600);
     expect(
       JSON.stringify([testState.persistedValues, testState.logs]),
     ).not.toContain(privateKey);
+  });
+
+  it('keeps classical SSH KEX when the client lacks the hybrid algorithm', async () => {
+    testState.sshKexAlgorithms = ['curve25519-sha256'];
+    const privateKey =
+      '-----BEGIN PRIVATE KEY-----\nkey\n-----END PRIVATE KEY-----';
+    const result = await installPlugin({
+      type: 'git',
+      url: 'ssh://git@git.example.com/acme/private-plugin.git',
+      auth: { type: 'ssh', privateKey },
+    });
+
+    expect(result.success).toBe(true);
+    const cloneCall = testState.spawnCalls.find(
+      ({ command }) => command === 'git',
+    );
+    expect(cloneCall?.options.env?.GIT_SSH_COMMAND).toContain(
+      'StrictHostKeyChecking=accept-new',
+    );
+    expect(cloneCall?.options.env?.GIT_SSH_COMMAND).not.toContain(
+      'KexAlgorithms',
+    );
+    expect(testState.spawnCalls.some(isKexProbe)).toBe(true);
+  });
+
+  it('clones without a KEX pin when the algorithm probe fails', async () => {
+    testState.sshKexProbeExitCode = 1;
+    const result = await installPlugin({
+      type: 'git',
+      url: 'ssh://git@git.example.com/acme/private-plugin.git',
+      auth: { type: 'ssh', privateKey: 'key' },
+    });
+
+    expect(result.success).toBe(true);
+    expect(testState.spawnCalls.some(isKexProbe)).toBe(true);
+    const cloneCall = testState.spawnCalls.find(
+      ({ command }) => command === 'git',
+    );
+    expect(cloneCall?.options.env?.GIT_SSH_COMMAND).toContain(
+      'StrictHostKeyChecking=accept-new',
+    );
+    expect(cloneCall?.options.env?.GIT_SSH_COMMAND).not.toContain(
+      'KexAlgorithms',
+    );
+  });
+
+  it('leaves unauthenticated ssh:// clones on the operator SSH settings', async () => {
+    const result = await installPlugin({
+      type: 'git',
+      url: 'ssh://git@git.example.com/acme/private-plugin.git',
+    });
+
+    expect(result.success).toBe(true);
+    const cloneCall = testState.spawnCalls.find(
+      ({ command }) => command === 'git',
+    );
+    expect(cloneCall?.args).toContain(
+      'ssh://git@git.example.com/acme/private-plugin.git',
+    );
+    expect(cloneCall?.options.env?.GIT_SSH_COMMAND).toBeUndefined();
+    expect(cloneCall?.options.env).toMatchObject({
+      GIT_TERMINAL_PROMPT: '0',
+    });
+    expect(testState.spawnCalls.some(isKexProbe)).toBe(false);
   });
 
   it('redacts command errors and removes temporary credentials', async () => {

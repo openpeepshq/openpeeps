@@ -138,6 +138,12 @@ keys portable across git providers, but an intercepted first connection could
 be trusted. Prefer HTTPS token authentication when host identity cannot be
 verified independently.
 
+Clones that use an SSH deploy key prefer the hybrid key exchange
+`mlkem768x25519-sha256` when the client lists it, and keep the classical
+algorithms as fallbacks. Unauthenticated `ssh://` clones use the operator's
+SSH settings. Token authentication is HTTPS only, so the preference does not
+apply to it.
+
 ---
 
 ## 3. Plugin Routes and Security

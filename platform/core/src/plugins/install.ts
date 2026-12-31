@@ -16,6 +16,8 @@ const requireFromHost = createRequire(
   new URL('../../package.json', import.meta.url),
 );
 const MAX_COMMAND_OUTPUT = 16_000;
+/** OpenSSH hybrid PQ/T KEX. */
+const MLKEM768X25519_SHA256_KEX = 'mlkem768x25519-sha256';
 
 const INSTALLED_PLUGINS_KEY = 'openpeeps-installed-plugins';
 
@@ -288,6 +290,24 @@ const writeNpmConfig = async (
 const removeNpmConfig = (tempDir: string): Promise<void> =>
   fs.rm(path.join(tempDir, '.npmrc'), { force: true });
 
+/**
+ * The `-o KexAlgorithms=^…` ssh option that puts the hybrid KEX first and keeps
+ * the client's defaults, or `undefined` if the client does not list it.
+ */
+const hybridSshKexOption = async (
+  tempDir: string,
+): Promise<string | undefined> => {
+  const listed = await runCommand('ssh', ['-Q', 'kex'], tempDir);
+  if (
+    listed.exitCode === 0 &&
+    listed.stdout.split('\n').includes(MLKEM768X25519_SHA256_KEX)
+  ) {
+    // Any OpenSSH new enough to list it (9.9+) understands the `^` prefix.
+    return `-o KexAlgorithms=^${MLKEM768X25519_SHA256_KEX}`;
+  }
+  return undefined;
+};
+
 const writeGitAuth = async (
   tempDir: string,
   auth: Extract<PluginInstallSource, { type: 'git' }>['auth'],
@@ -322,6 +342,7 @@ const writeGitAuth = async (
   const knownHostsPath = path.join(tempDir, 'known_hosts');
   await fs.writeFile(keyPath, `${auth.privateKey.trim()}\n`, { mode: 0o600 });
   await fs.writeFile(knownHostsPath, '', { mode: 0o600 });
+  const kexOption = await hybridSshKexOption(tempDir);
   return {
     GIT_SSH_COMMAND: [
       'ssh',
@@ -331,6 +352,7 @@ const writeGitAuth = async (
       '-o IdentitiesOnly=yes',
       '-o StrictHostKeyChecking=accept-new',
       `-o UserKnownHostsFile="${knownHostsPath}"`,
+      ...(kexOption ? [kexOption] : []),
     ].join(' '),
     GIT_SSH_VARIANT: 'ssh',
     GIT_TERMINAL_PROMPT: '0',
