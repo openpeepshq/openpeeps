@@ -1,6 +1,6 @@
 import { endpoint, z } from '#lib/endpoint';
 import { forbidden, authNeeded, notFound } from '#lib/errors';
-import { ensureLocalProfile, ensurePostCapabilities } from '#lib/auth';
+import { ensureJamModeration, ensureLocalProfile } from '#lib/auth';
 import type { RequestEvent } from '@riddl/core';
 import { findJamEvent, getJamObserverPath } from '@openpeepshq/core/jams';
 import { parseOccurrenceQuery } from '@openpeepshq/common/lib';
@@ -28,7 +28,7 @@ export const apiEndpoint = endpoint({ Param, Query, Output, Error }).handle(
 
     await ensureLocalProfile(event);
 
-    ensurePostCapabilities(event, jamEvent, ['core-posts-jam-moderate']);
+    await ensureJamModeration(event, jamEvent);
 
     const path = await getJamObserverPath(
       input.eventId,

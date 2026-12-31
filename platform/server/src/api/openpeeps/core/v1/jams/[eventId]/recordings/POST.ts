@@ -2,7 +2,7 @@ import { endpoint, z } from '#lib/endpoint';
 import { forbidden, notFound, rethrowIfOpenpeepsError } from '#lib/errors';
 import { jamRecordingSchema } from '@openpeepshq/common/types';
 import { parseOccurrenceQuery } from '@openpeepshq/common/lib';
-import { ensureLocalProfile, ensurePostCapabilities } from '#lib/auth';
+import { ensureLocalProfile, ensureJamModeration } from '#lib/auth';
 import type { RequestEvent } from '@riddl/core';
 import { findJamEvent, startRecording } from '@openpeepshq/core/jams';
 
@@ -28,7 +28,7 @@ export const apiEndpoint = endpoint({ Param, Query, Output, Error }).handle(
 
     const profile = await ensureLocalProfile(event);
 
-    await ensurePostCapabilities(event, jamEvent, ['core-posts-jam-moderate']);
+    await ensureJamModeration(event, jamEvent);
 
     // startRecording marks the row active, starts egress, and persists the
     // recordStart event before its trailing best-effort steps (participant

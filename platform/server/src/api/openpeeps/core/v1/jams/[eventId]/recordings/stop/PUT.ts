@@ -2,7 +2,7 @@ import { endpoint, z } from '#lib/endpoint';
 import { forbidden, notFound } from '#lib/errors';
 import { jamRecordingSchema } from '@openpeepshq/common/types';
 import { parseOccurrenceQuery } from '@openpeepshq/common/lib';
-import { ensurePostCapabilities } from '#lib/auth';
+import { ensureJamModeration } from '#lib/auth';
 import type { RequestEvent } from '@riddl/core';
 import { findJamEvent, stopRecording } from '@openpeepshq/core/jams';
 
@@ -26,7 +26,7 @@ export const apiEndpoint = endpoint({ Param, Query, Output, Error }).handle(
       throw notFound('Jam');
     }
 
-    ensurePostCapabilities(event, jamEvent, ['core-posts-jam-moderate']);
+    await ensureJamModeration(event, jamEvent);
 
     const recording = await stopRecording(
       jamEvent,

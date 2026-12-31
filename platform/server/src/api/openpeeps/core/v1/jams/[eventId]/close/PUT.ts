@@ -6,7 +6,7 @@ import {
   successResponseSchema,
   type SuccessResponse,
 } from '@openpeepshq/common/types';
-import { ensureLocalProfile, ensurePostCapabilities } from '#lib/auth';
+import { ensureLocalProfile, ensureJamModeration } from '#lib/auth';
 
 export const Param = z.object({
   eventId: z.string(),
@@ -33,14 +33,9 @@ export const apiEndpoint = endpoint({ Param, Query, Output, Error }).handle(
     if (!jamEvent) {
       throw notFound(`Object with id ${param.eventId}`);
     }
-    if (jamEvent.profile.id === profile.id) {
-      await closeJam(profile, jamEvent, recurrenceId);
-    } else {
-      await ensurePostCapabilities(event, jamEvent, [
-        'core-posts-jam-moderate',
-      ]);
-      await closeJam(profile, jamEvent, recurrenceId);
-    }
+
+    await ensureJamModeration(event, jamEvent);
+    await closeJam(profile, jamEvent, recurrenceId);
 
     return { success: true } as SuccessResponse;
   },

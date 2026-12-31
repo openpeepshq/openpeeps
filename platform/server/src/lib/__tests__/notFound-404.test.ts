@@ -11,6 +11,7 @@ vi.mock('#lib/auth', () => ({
   ensureLocalProfile: vi.fn(async () => undefined),
   ensureProfileOrGuest: vi.fn(async () => undefined),
   ensurePostCapabilities: vi.fn(async () => undefined),
+  ensureJamModeration: vi.fn(async () => undefined),
   ensureProfileCapabilities: vi.fn(async () => undefined),
 }));
 

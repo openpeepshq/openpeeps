@@ -119,6 +119,16 @@ export const ensureGroupCapabilities = async (
   }
 };
 
+// What anyone may do in a public jam, including guests whose pass only covers
+// the jam. Everything else (edit, delete, moderate) needs the real check.
+const PUBLIC_JAM_CAPABILITIES = [
+  'core-posts-read',
+  'core-posts-reply',
+  'core-posts-react',
+  'core-posts-rsvp',
+  'core-posts-vote',
+];
+
 export const ensurePostCapabilities = async (
   event: RequestEvent,
   post: PostWithMeta,
@@ -128,7 +138,8 @@ export const ensurePostCapabilities = async (
     post.type === 'event' &&
     post.data?.type === 'event' &&
     post.data?.jam &&
-    post.visibility === 'public'
+    post.visibility === 'public' &&
+    capabilities.every((c) => PUBLIC_JAM_CAPABILITIES.includes(c))
   ) {
     return;
   }
@@ -147,14 +158,11 @@ export const ensurePostCapabilities = async (
 };
 
 /**
- * Host-or-moderator gate for jam-moderation mutations (remove-participant,
- * lift-ban). `ensurePostCapabilities` alone cannot be the gate: it
- * early-returns for public jams (see above), so a non-moderator would pass it.
- * The host and co-moderators (the `jam.moderators` array, via
- * `canModerateJam`) are checked directly first — mirroring the UI, which shows
- * the moderation controls to exactly that set; everyone else needs
- * `core-posts-jam-moderate`, evaluated with the real `checkPostCapabilities`
- * (no early return).
+ * Host-or-moderator gate for jam-moderation mutations. The host and
+ * co-moderators (the `jam.moderators` array, via `canModerateJam`) are checked
+ * directly first — mirroring the UI, which shows the moderation controls to
+ * exactly that set; everyone else needs `core-posts-jam-moderate`.
+ * `ensurePostCapabilities` alone would refuse co-moderators.
  */
 export const ensureJamModeration = async (
   event: RequestEvent,
