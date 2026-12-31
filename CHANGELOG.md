@@ -5,13 +5,27 @@ Changelog for OpenPeeps
 
 ### Features
 
+- **react**: add profile and settings plugin slots
+- **atproto**: ingest, sync, and AppView-lite
+- **api**: expose maxUploadSize on public server info endpoint
+- **sso**: end the identity provider session on logout
+
+### Bug Fixes
+
+- **plugins**: resolve default plugin paths from the repo root
+- **deps**: raise the minimatch override to 11.0.25 (GHSA-p9q2-3w37-w9wr)
+- **core**: make member and group handles case-insensitive
+- **deps**: move hono to 4.13.28 to fix GHSA-fchq-xxfc-3c5m
+
+## 2026-12-30
+
+### Features
+
 - **moderation**: notify moderators of report events (#146)
 - **deps**: pin semver ReDoS remediation behind CI gates
 
 ### Bug Fixes
 
-- **core**: make member and group handles case-insensitive
-- **deps**: move hono to 4.13.28 to fix GHSA-fchq-xxfc-3c5m
 - **core**: stop conversation queries from scanning all posts
 - **2459**: restore @-mention autocomplete in WYSIWYG composer
 - **web**: show the boot splash in the right theme
