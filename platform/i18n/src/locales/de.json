@@ -1109,6 +1109,7 @@
       "title": "Teilnehmende",
       "muteSuccess": "Teilnehmer erfolgreich stummgeschaltet",
       "muteError": "Teilnehmer konnte nicht stummgeschaltet werden",
+      "muteNoAudio": "Teilnehmer hat kein Mikrofon zum Stummschalten",
       "cameraOffSuccess": "Kamera des Teilnehmers erfolgreich ausgeschaltet",
       "cameraOffError": "Kamera des Teilnehmers konnte nicht ausgeschaltet werden",
       "muteParticipant": "Teilnehmer stummschalten",

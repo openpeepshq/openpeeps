@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
-import type { Participant } from 'livekit-client';
+import { Track, type Participant } from 'livekit-client';
 import type { SseError } from '@openpeepshq/fetch-client';
 import { useOpenpeeps } from '../../contexts/openpeeps';
 import { useT } from '../../i18n';
@@ -18,7 +18,11 @@ export type UseJamParticipantRemoveArgs = {
   onError: (message: string) => void;
 };
 
-/** Moderator action: server-side mute of a remote participant's microphone. */
+/**
+ * Moderator action: server-side mute of a remote participant's microphone.
+ * This is a one-time mute of the current track, so the participant can unmute
+ * again. Without a microphone it calls `onError`.
+ */
 export const useJamParticipantMute = ({
   participant,
   onSuccess,
@@ -32,14 +36,21 @@ export const useJamParticipantMute = ({
   });
 
   return async () => {
-    const audioPublication = participant
-      .getTrackPublications()
-      .find((pub) => pub.track?.kind === 'audio');
-    if (!audioPublication) return;
+    // Looked up by source, not through `publication.track`: that is unset until
+    // the track is subscribed, and screen-share sound is an audio track too.
+    const microphone = participant.getTrackPublication(Track.Source.Microphone);
+    if (!microphone) {
+      onError(
+        t('jams.participants.muteNoAudio', {
+          defaultValue: 'Participant has no microphone to mute',
+        }),
+      );
+      return;
+    }
     try {
       await muteParticipant({
         identity: participant.identity,
-        trackSid: audioPublication.trackSid,
+        trackSid: microphone.trackSid,
       });
       onSuccess(
         t('jams.participants.muteSuccess', {

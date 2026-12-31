@@ -1114,6 +1114,7 @@
       "title": "Participants",
       "muteSuccess": "Participant muted successfully",
       "muteError": "Failed to mute participant",
+      "muteNoAudio": "Participant has no microphone to mute",
       "cameraOffSuccess": "Participant camera turned off successfully",
       "cameraOffError": "Failed to turn off participant camera",
       "muteParticipant": "Mute Participant",

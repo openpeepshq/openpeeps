@@ -3,7 +3,11 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { JamJoinParams } from './useJamRoom';
-import { useJoinWaitingRoomToken } from './useJamParticipant';
+import type { Participant } from 'livekit-client';
+import {
+  useJamParticipantMute,
+  useJoinWaitingRoomToken,
+} from './useJamParticipant';
 
 // The join-waiting-room stream is the only thing that leaves the hook, so it
 // is stubbed to a controllable value; `onJoin`/`onDenied` are caller-supplied
@@ -20,12 +24,14 @@ let mockStreamResponse: StreamResponse;
 // vi.fn-backed stream stub: its recorded calls are the single source of
 // truth for what `onError` identity the hook handed the stream on each render.
 const mockUseJoinWaitingRoomStream = vi.fn();
+const mockMute = vi.fn();
 
 vi.mock('../../contexts/openpeeps', () => ({
   useOpenpeeps: () => ({
     openpeepsApi: {
       useJoinWaitingRoomStream: (...args: unknown[]) =>
         mockUseJoinWaitingRoomStream(...args),
+      muteJamParticipantAction: () => mockMute,
     },
   }),
 }));
@@ -135,5 +141,100 @@ describe('useJoinWaitingRoomToken denied branch', () => {
     for (const call of mockUseJoinWaitingRoomStream.mock.calls) {
       expect(call[2]).toBe(firstOnError);
     }
+  });
+});
+
+describe('useJamParticipantMute', () => {
+  const mute = async (
+    publications: { source: string; kind: string; trackSid: string }[],
+  ) => {
+    const onSuccess = vi.fn();
+    const onError = vi.fn();
+    const participant = {
+      identity: 'guest-1',
+      getTrackPublications: () => publications,
+      getTrackPublication: (source: string) =>
+        publications.find((pub) => pub.source === source),
+    } as unknown as Participant;
+    let handleMute: (() => Promise<void>) | undefined;
+    const Host = () => {
+      handleMute = useJamParticipantMute({ participant, onSuccess, onError });
+      return null;
+    };
+    const root = createRoot(document.createElement('div'));
+    act(() => {
+      root.render(createElement(Host));
+    });
+    await handleMute?.();
+    act(() => {
+      root.unmount();
+    });
+    return { onSuccess, onError };
+  };
+
+  // No `track`: the state of a publication that is not subscribed yet.
+  const microphone = {
+    source: 'microphone',
+    kind: 'audio',
+    trackSid: 'TR_mic',
+  };
+  const camera = { source: 'camera', kind: 'video', trackSid: 'TR_cam' };
+  const screenShareAudio = {
+    source: 'screen_share_audio',
+    kind: 'audio',
+    trackSid: 'TR_screen',
+  };
+
+  beforeEach(() => {
+    mockMute.mockReset();
+    mockMute.mockResolvedValue({ success: true });
+  });
+
+  it('mutes a microphone whose track is not attached yet', async () => {
+    const { onSuccess, onError } = await mute([microphone]);
+    expect(mockMute).toHaveBeenCalledWith({
+      identity: 'guest-1',
+      trackSid: 'TR_mic',
+    });
+    expect(onSuccess).toHaveBeenCalledTimes(1);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it('mutes the microphone, not the sound of a screen share', async () => {
+    await mute([screenShareAudio, microphone]);
+    expect(mockMute).toHaveBeenCalledWith({
+      identity: 'guest-1',
+      trackSid: 'TR_mic',
+    });
+  });
+
+  it.each([
+    ['no tracks', []],
+    ['only a camera', [camera]],
+  ])('reports a participant with %s', async (_name, publications) => {
+    const { onSuccess, onError } = await mute(publications);
+    expect(onError).toHaveBeenCalledWith(
+      'Participant has no microphone to mute',
+    );
+    expect(mockMute).not.toHaveBeenCalled();
+    expect(onSuccess).not.toHaveBeenCalled();
+  });
+
+  it('does not mute a participant whose only audio is a screen share', async () => {
+    // The in-between input the plan's original any-audio matching would have
+    // muted wrongly: an audio track that is a screen share, not a microphone.
+    const { onSuccess, onError } = await mute([screenShareAudio]);
+    expect(onError).toHaveBeenCalledWith(
+      'Participant has no microphone to mute',
+    );
+    expect(mockMute).not.toHaveBeenCalled();
+    expect(onSuccess).not.toHaveBeenCalled();
+  });
+
+  it('reports a failed request and not a success', async () => {
+    mockMute.mockRejectedValueOnce(new Error('500'));
+    const { onSuccess, onError } = await mute([microphone]);
+    expect(onError).toHaveBeenCalledWith('Failed to mute participant');
+    expect(onSuccess).not.toHaveBeenCalled();
   });
 });
