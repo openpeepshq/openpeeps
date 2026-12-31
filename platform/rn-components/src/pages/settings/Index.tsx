@@ -1,5 +1,5 @@
 import React from 'react';
-import { View } from 'react-native';
+import { ScrollView } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import {
   NativeStackNavigationProp,
@@ -26,8 +26,8 @@ export const Settings = (
   useSetPageHeader(t('settings.menu'));
 
   return (
-    <ThemedView className="flex-1 relative">
-      <View className="grow p-4">
+    <ThemedView className="flex-1">
+      <ScrollView contentContainerClassName="p-4 pb-12">
         {profile ? (
           <ConfigMenuButton
             translationPrefix="settings.publicProfile"
@@ -76,7 +76,7 @@ export const Settings = (
           translationPrefix="settings.calendarFeed"
           onPress={() => navigation.navigate('CalendarFeedSettings')}
         />
-      </View>
+      </ScrollView>
     </ThemedView>
   );
 };
