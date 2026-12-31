@@ -304,31 +304,35 @@ overrides:
   # glob 7/8 (CLI cmd injection high, fixed in 7.2.3 / 8.1.0).
   "glob@7": "7.2.3"
   "glob@8": "8.1.0"
-  # glob >=9 <14.0.2: AbortSignal cancellation bypass (GHSA-3g3m-2fjr-6pw4,
-  # moderate) — the 9.3.5 / 10.5.0 pins from the wave-3 batch are themselves
-  # vulnerable (advisory range is >=9.0.0 <=14.0.1). The only patched line is
-  # 14.x (first 14.0.2). One remaining consumer of glob 9/10, dev/build
-  # tooling (archiver@8's server-side zip path went through readdir-glob,
-  # not archiver-utils/glob; sucrase's glob leg was removed by the 3.35.1
-  # override below):
-  #   - babel-plugin-module-resolver 5.0.2 (wants glob ^9.3.3; react-native-builder-bob dev tooling
-  #     for platform/rn-components and react-native-components-example):
-  #     _interopRequireDefault(require('glob')).default — glob >=10 (CJS) sets
-  #     __esModule: true but exports no default, so the plugin's glob call
-  #     sites (normalizeRoot: hasMagic/sync) crash with "Cannot read properties
-  #     of undefined" if reached. normalizeRoot calls hasMagic on every
-  #     non-empty `root` entry (the glob.sync branch only runs on magic
-  #     paths), so under 14.0.6 any `root` option — glob-magic or plain —
-  #     crashes, not just magic ones; no first-party config passes `root`
-  #     (bob's generated config passes only `alias`), and the `root`
-  #     regression guard in
-  #     platform/rn-components/src/lib/moduleResolverRootGuard.test.ts keeps
-  #     it that way. The 9.3.5 resolved for that consumer before the override
-  #     does export `default`, so this one consumer is a behavior-visible
-  #     change on a latent path, not a no-op.
-  # The named call site uses the stable named v8+ API that is unchanged
-  # through 14.x, so 14.0.6 (latest 14.x) resolves cleanly.
-  "glob@>=9 <14.0.2": "14.0.6"
+  # glob >=9: four advisories on the last remaining consumer, the 9/10/14 leg
+  # (babel-plugin-module-resolver 5.0.2 — dev/build tooling for
+  # react-native-builder-bob in platform/rn-components and
+  # react-native-components-example — declares ^9.3.3; a parent bump cannot
+  # reach a patched line, so the override is the only fix):
+  #   - GHSA-3g3m-2fjr-6pw4 (moderate): AbortSignal cancellation bypass,
+  #     vulnerable >=9.0.0 <=14.0.1 — the reason the leg is on 14.0.6 (issue
+  #     #2255; the 9.3.5 / 10.5.0 pins from the wave-3 batch were themselves
+  #     vulnerable).
+  #   - GHSA-c2rc-mfgr-7g6v + GHSA-hp5p-9wvv-f553 (moderate): absolute ignore
+  #     patterns silently bypassed when root contains a literal backslash /
+  #     braces-with-windowsPathsNoEscape; vulnerable 14.x >=14.0.5, patched
+  #     >=14.0.8/14.0.9 — no 14.x release fixes all four, so the line re-point
+  #     goes to 15.
+  #   - GHSA-ph72-6qx5-m2gq (moderate) + GHSA-w4g8-mp59-hhc3 (low):
+  #     includeChildMatches:false ignore-pattern leak and childrenIgnored()
+  #     bypass; vulnerable through 15.0.4/15.0.13, patched >=15.0.5/15.0.14.
+  # 15.0.20 is the first release patched for all four. glob 15 (CJS) sets
+  # `__esModule: true` and exports no `default` like glob >=10, so the
+  # module-resolver crash class documented for the 14.0.6 pin still applies
+  # (normalizeRoot calls hasMagic on every non-empty `root` entry; the
+  # glob.sync branch only runs on magic paths): any `root` option — magic or
+  # plain — would crash, not just magic ones. No first-party config passes
+  # `root` (bob's generated config passes only `alias`), and the `root`
+  # regression guard in
+  # platform/rn-components/src/lib/moduleResolverRootGuard.test.ts keeps it
+  # that way. The named call sites use the stable named v8+ API, unchanged
+  # through 15.x, so 15.0.20 resolves cleanly.
+  "glob@>=9": "15.0.20"
   # sucrase 3.35.0 (pulled by tailwindcss 3.x's build-time tooling — one
   # consumer, @openpeepshq/rn-components, declares tailwindcss as a runtime
   # dependency) pulls the vulnerable glob@^10.3.10; 3.35.1 (latest 3.x)
@@ -592,3 +596,9 @@ minimumReleaseAgeExclude:
   # compiled against instead of relying on whatever version @atproto/api
   # happens to hoist.
   - multiformats
+  # Same name-only rule as above, for the "glob@>=9" override: when the glob
+  # leg is re-pointed at a future patched release (issue #2578 re-pointed it
+  # to 15.0.20, published 2026-12-29 — inside the window), the pattern lets
+  # the new pin resolve immediately even when it publishes inside the 24h
+  # gate instead of hard-failing the strict age policy.
+  - glob
