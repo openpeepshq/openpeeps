@@ -8,6 +8,11 @@ packages:
 linkWorkspacePackages: deep
 
 overrides:
+  # GHSA-xmcr-vgrj-vxj8 (moderate, polynomial ReDoS in Naver/Archos detection):
+  # dashjs@5.1.1's locked ua-parser-js@1.0.41. dashjs declares ^1.0.37, so the
+  # patched 1.0.42 is in-range; floor-pin it tree-wide. Drop when dashjs
+  # (via @videojs/core) re-points past 1.0.42 or drops the dep.
+  ua-parser-js: "1.0.42"
   stripe: "18.4.0"
   # --- Dependency-constraint note (not an override) ---
   # react-native-audio-recorder-player is deliberately not overridden here — the recorded .m4a/audio/mp4 trust in `uploadMedia` depends on this lib's defaults; see record-audio-sheet.tsx (onStartRecord) for the full rationale.
