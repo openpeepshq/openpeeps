@@ -159,6 +159,7 @@ against the **post-rebase** diff and apply any that are missing.
    node scripts/check-postcss-selector-parser-patch.mjs
    node scripts/check-hono-patch.mjs
    node scripts/check-es-toolkit-patch.mjs
+   node scripts/check-ws-patch.mjs
    ```
 
    Note this is an *amend of the rebase's own single commit* (the branch is
