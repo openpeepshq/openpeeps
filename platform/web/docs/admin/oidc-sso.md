@@ -195,6 +195,27 @@ Whether members are returned depends on the provider. Google, for example, ends
 the session but does not redirect back. Sessions started before this feature
 was available log out locally only until the member signs in again.
 
+### Back-channel logout
+
+A provider can also tell OpenPeep directly that a session has ended, for
+example when an administrator disables a member. Register this back-channel
+logout URI for the client at your provider:
+
+```
+https://your-community.com/api/openpeeps/core/v1/sso/oidc/{providerId}/backchannel-logout
+```
+
+The SSO page shows it below the redirect URI. OpenPeep then ends the session the
+provider names, or all sessions the member started through that provider when it
+names only the member.
+
+- **JwksUri** must be set, because OpenPeep only accepts logout tokens signed by
+  the provider.
+- The provider must be able to reach your community's URL.
+- Sessions started before this feature was available are not covered until the
+  member signs in again.
+- Sessions started with a password are not affected.
+
 <div style="height:20px"></div>
 
 ## Provider setup checklist

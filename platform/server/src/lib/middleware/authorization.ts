@@ -12,20 +12,22 @@ import { loadCurrentProfile, loadCurrentAccount } from '../auth';
 const emptyAuthData = () => ({ scopes: [] as Authorization['scopes'] });
 
 /**
- * Tokens delegated to an OAuth client are checked for revocation (consent can
- * be withdrawn at any time) and, unless they carry full access, confined to
- * the routes their scopes cover — most routes gate on role capabilities only,
- * so scopes are enforced here rather than per endpoint. A rejected token is
- * treated as absent, so public content stays readable.
+ * SSO sessions and tokens delegated to an OAuth client are checked for
+ * revocation: the provider can end a session, and consent can be withdrawn, at
+ * any time. Unless they carry full access, delegated tokens are also confined
+ * to the routes their scopes cover — most routes gate on role capabilities
+ * only, so scopes are enforced here rather than per endpoint. A rejected token
+ * is treated as absent, so public content stays readable.
  */
-const delegationAllows = async (
+const isAllowed = async (
   event: RequestEvent,
   authorization: Authorization,
   jti: string | undefined,
 ): Promise<boolean> => {
-  if (!authorization.identities.client) return true;
+  const { client } = authorization.identities;
+  if (!client && !authorization.ssoProvider) return true;
   if (!jti || (await isRevoked(jti))) return false;
-  if (hasFullAccessScope(authorization.scopes)) return true;
+  if (!client || hasFullAccessScope(authorization.scopes)) return true;
   const requiredScope = oauthRequiredScope(
     event.request.method,
     event.url.pathname,
@@ -50,7 +52,7 @@ const pre = async (event: RequestEvent): Promise<RequestEvent> => {
     const authorization = verified?.payload as Authorization | undefined;
     if (
       authorization &&
-      (await delegationAllows(event, authorization, verified?.payload.jti))
+      (await isAllowed(event, authorization, verified?.payload.jti))
     ) {
       event.context.authorization = authorization;
       event.context.currentProfile = await loadCurrentProfile(authorization);

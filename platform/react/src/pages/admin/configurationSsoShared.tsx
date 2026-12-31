@@ -128,10 +128,14 @@ export const fromGeneric = (provider: GenericProvider): ProviderFormState => ({
   createProfiles: provider.createProfiles !== false,
 });
 
-export const oidcCallbackUrl = (host: string | undefined, id: string) => {
+export const oidcEndpointUrl = (
+  host: string | undefined,
+  id: string,
+  endpoint: 'callback' | 'backchannel-logout',
+) => {
   if (!host || !id) return '';
   const protocol = host.startsWith('localhost') ? 'http' : 'https';
-  return `${protocol}://${host}/api/openpeeps/core/v1/sso/oidc/${encodeURIComponent(id)}/callback`;
+  return `${protocol}://${host}/api/openpeeps/core/v1/sso/oidc/${encodeURIComponent(id)}/${endpoint}`;
 };
 
 export const usedProviderIds = (sso: SsoConfig, except?: string) =>
@@ -277,7 +281,7 @@ export const SsoProviderFields = ({
   const t = useT();
   const set = (patch: Partial<ProviderFormState>) =>
     onChange({ ...form, ...patch });
-  const callback = oidcCallbackUrl(host, form.id);
+  const callback = oidcEndpointUrl(host, form.id, 'callback');
   return (
     <div className="flex flex-col gap-4">
       <TextField
@@ -440,6 +444,15 @@ export const SsoProviderFields = ({
               data-testid="admin-sso-callback"
             >
               {t('configuration.sso.callbackUrl')}: {callback}
+            </p>
+          ) : null}
+          {callback && toOidc(form).jwksUri ? (
+            <p
+              className="text-muted-foreground text-xs"
+              data-testid="admin-sso-backchannel-logout"
+            >
+              {t('configuration.sso.backchannelLogoutUrl')}:{' '}
+              {oidcEndpointUrl(host, form.id, 'backchannel-logout')}
             </p>
           ) : null}
         </>

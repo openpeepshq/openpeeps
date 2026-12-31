@@ -48,14 +48,23 @@ vi.mock('@openpeepshq/core/redis', () => ({
   }),
 }));
 
+// The provider has no JWKS URL, so the callback decodes this unverified.
+const idToken = `e30.${Buffer.from(
+  JSON.stringify({ sub: 'ada-sub', sid: 'sid1' }),
+).toString('base64url')}.`;
+
 describe('OIDC callback', () => {
   beforeEach(() => {
     vi.mocked(createSignedProfileAccessToken).mockClear();
     vi.stubGlobal('fetch', async (input: string | URL | Request) =>
       Response.json(
         String(input).endsWith('/token')
-          ? { access_token: 'at' }
-          : { email: 'ada@example.com', preferred_username: 'ada' },
+          ? { access_token: 'at', id_token: idToken }
+          : {
+              sub: 'userinfo-sub',
+              email: 'ada@example.com',
+              preferred_username: 'ada',
+            },
       ),
     );
   });
@@ -72,7 +81,11 @@ describe('OIDC callback', () => {
         callback('kc', { code: 'c', state: 's' }),
       ).resolves.toMatchObject({ success: true, token: 'tok' });
       expect(createSignedProfileAccessToken).toHaveBeenCalledWith(
-        expect.objectContaining({ ssoProvider: 'kc' }),
+        expect.objectContaining({
+          ssoProvider: 'kc',
+          ssoSubject: 'ada-sub',
+          ssoSessionId: 'sid1',
+        }),
       );
     },
   );

@@ -23,6 +23,9 @@ export const authorizationSchema = z.object({
    * delegated to an OAuth client and excludes them from session refresh.
    */
   ssoProvider: z.string().optional(),
+  /** The provider's `sub` and `sid` for the sign-in; its logout tokens name them. */
+  ssoSubject: z.string().optional(),
+  ssoSessionId: z.string().optional(),
 });
 export type Authorization = z.infer<typeof authorizationSchema>;
 

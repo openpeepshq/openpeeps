@@ -18,8 +18,8 @@ const owner = {
 // reject may lag a beat after the revoke lands: poll the canonical enforcement
 // path until it refuses rather than racing the filter. The refresh endpoint is
 // used because it is the canonical path for non-delegated bearer tokens — the
-// general authorization middleware treats the JWT as stateless and only checks
-// revocation for OAuth-delegated tokens, while `refreshSignedAccessToken`
+// general authorization middleware treats a password session's JWT as stateless
+// and only checks revocation for SSO and OAuth-delegated tokens, while `refreshSignedAccessToken`
 // consults `isRevoked(jti)` for profile tokens and returns 403 once revoked.
 const waitForTokenRevocation = async (
   request: APIRequestContext,
@@ -149,7 +149,7 @@ test.describe('OIDC SSO', () => {
     await expect(page.getByTestId('auth-login-oidc-mock')).toBeVisible();
   });
 
-  test('authorize → callback establishes a session token', async ({
+  test('authorize → callback establishes a session that back-channel logout ends', async ({
     page,
     baseURL,
   }) => {
@@ -202,5 +202,36 @@ test.describe('OIDC SSO', () => {
     expect(me.ok()).toBeTruthy();
     const profile = await me.json();
     expect(profile.handle).toBeTruthy();
+
+    // Back-channel logout: the mock provider signs a logout token for the
+    // `sub` it signed in above (see docker-compose.integration.yml).
+    const issuer =
+      process.env.OAUTH_ISSUER_URL ?? 'http://127.0.0.1:8081/default';
+    const issued = await page.request.post(`${issuer}/token`, {
+      form: {
+        grant_type: 'client_credentials',
+        client_id: 'openpeeps-integration',
+        client_secret: 'openpeeps-integration-secret',
+        scope: 'backchannel-logout',
+      },
+    });
+    const { access_token: logoutToken } = await issued.json();
+    const logout = await page.request.post(
+      '/api/openpeeps/core/v1/sso/oidc/mock/backchannel-logout',
+      { form: { logout_token: logoutToken } },
+    );
+    expect(logout.ok(), await logout.text()).toBe(true);
+
+    await expect
+      .poll(
+        async () =>
+          (
+            await page.request.get('/api/openpeeps/core/v1/profiles/current', {
+              headers: { Authorization: `Bearer ${token}` },
+            })
+          ).status(),
+        { message: 'the session should be refused right after the logout' },
+      )
+      .toBe(403);
   });
 });

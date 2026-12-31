@@ -39,9 +39,15 @@ describe('SSO provider claim', () => {
       name: 'sso:oidc',
       expirationTime: '1w',
       ssoProvider: 'keycloak',
+      ssoSubject: 'sub1',
+      ssoSessionId: 'sid1',
     });
     const { payload } = sign.mock.calls[0]![0];
-    expect(payload.ssoProvider).toBe('keycloak');
+    expect(payload).toMatchObject({
+      ssoProvider: 'keycloak',
+      ssoSubject: 'sub1',
+      ssoSessionId: 'sid1',
+    });
     expect(payload.identities.client).toBeUndefined();
   });
 
@@ -55,6 +61,8 @@ describe('SSO provider claim', () => {
           identities: { profile: 'p1', account: 'a1' },
           scopes: [],
           ssoProvider: 'keycloak',
+          ssoSubject: 'sub1',
+          ssoSessionId: 'sid1',
         },
       }),
     } as never);
@@ -63,6 +71,10 @@ describe('SSO provider claim', () => {
       name: 'sso:oidc',
     } as never);
     await expect(refreshSignedAccessToken('old')).resolves.toBeDefined();
-    expect(sign.mock.calls[0]![0].payload.ssoProvider).toBe('keycloak');
+    expect(sign.mock.calls[0]![0].payload).toMatchObject({
+      ssoProvider: 'keycloak',
+      ssoSubject: 'sub1',
+      ssoSessionId: 'sid1',
+    });
   });
 });

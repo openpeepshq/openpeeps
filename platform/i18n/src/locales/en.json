@@ -2180,6 +2180,7 @@
       "updateSuccess": "SSO configuration updated.",
       "duplicateId": "A provider with this id already exists.",
       "idRequired": "Enter a short, URL-safe id.",
+      "backchannelLogoutUrl": "Back-channel logout URI",
       "callbackUrl": "Redirect URI",
       "kind": {
         "gitlab": "GitLab",

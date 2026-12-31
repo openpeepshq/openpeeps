@@ -730,7 +730,7 @@ jobs:
         env:
           LOG_LEVEL: info
           SERVER_PORT: "8080"
-          JSON_CONFIG: '{"interactiveLogin":false,"tokenCallbacks":[{"issuerId":"default","tokenExpiry":3600,"requestMappings":[{"requestParam":"client_id","match":"*","claims":{"sub":"sso-test-user","email":"sso-oidc@openpeeps.test","preferred_username":"ssooidc","name":"SSO OIDC User"}}]}]}'
+          JSON_CONFIG: '{"interactiveLogin":false,"tokenCallbacks":[{"issuerId":"default","tokenExpiry":3600,"requestMappings":[{"requestParam":"scope","match":"backchannel-logout","claims":{"sub":"sso-test-user","aud":["openpeeps-integration"],"events":{"http://schemas.openid.net/event/backchannel-logout":{}}}},{"requestParam":"client_id","match":"*","claims":{"sub":"sso-test-user","email":"sso-oidc@openpeeps.test","preferred_username":"ssooidc","name":"SSO OIDC User"}}]}]}'
       web:
         image:
           ${{ needs.set-variables.outputs.registry_image_base }}:${{ needs.set-variables.outputs.short_sha

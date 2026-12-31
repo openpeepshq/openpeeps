@@ -96,6 +96,28 @@ describe('authorization middleware', () => {
     expect(mocks.isRevoked).toHaveBeenCalledWith('jti1');
   });
 
+  it('rejects a revoked SSO session', async () => {
+    mocks.payload = {
+      identities: { profile: 'p1' },
+      scopes: [{ scopeLevel: 'admin', resource: { type: '*', id: '*' } }],
+      ssoProvider: 'kc',
+      jti: 'jti1',
+    };
+    expect((await run('GET', 'admin/config')).currentProfile).toBeDefined();
+    mocks.isRevoked.mockResolvedValue(true);
+    expect((await run('GET', 'admin/config')).authorization).toBeUndefined();
+  });
+
+  it('does not confine SSO sessions to OAuth scopes', async () => {
+    mocks.payload = {
+      identities: { profile: 'p1' },
+      scopes: postsRead,
+      ssoProvider: 'kc',
+      jti: 'jti1',
+    };
+    expect((await run('GET', 'groups')).authorization).toBeDefined();
+  });
+
   it('lets first-party full-access tokens reach every route', async () => {
     mocks.payload = delegated([
       { scopeLevel: 'admin', resource: { type: '*', id: '*' } },

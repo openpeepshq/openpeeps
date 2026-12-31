@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto';
+import type { JWTVerifyGetKey } from 'jose';
 
 import {
   clampProfileDisplayName,
@@ -26,6 +27,7 @@ import { serverRootUrl } from '@openpeepshq/core/server';
 import {
   createSignedProfileAccessToken,
   revokeAccessToken,
+  revokeSsoSessions,
 } from '@openpeepshq/core/accessTokens';
 import { jwtUtil } from '@openpeepshq/core/jwt';
 import { getSharedConnection } from '@openpeepshq/core/redis';
@@ -106,6 +108,14 @@ const extractEmail = (
   return claims[key] as string | undefined;
 };
 
+const stringClaim = (
+  claims: Record<string, unknown>,
+  key: string,
+): string | undefined => {
+  const value = claims[key];
+  return typeof value === 'string' && value ? value : undefined;
+};
+
 const fetchToken = async (
   oidcConfig: CoreConfig['sso']['oidc'][number],
   authorizationCode: string,
@@ -151,6 +161,18 @@ const fetchToken = async (
   );
 };
 
+// Kept per URL so jose's key cache and fetch cooldown apply: the back-channel
+// endpoint is public, and each forged token would otherwise cause a request to
+// the provider.
+const jwksByUri = new Map<string, JWTVerifyGetKey>();
+
+const jwksFor = async (uri: string): Promise<JWTVerifyGetKey> => {
+  const { createRemoteJWKSet } = await import('jose');
+  const jwks = jwksByUri.get(uri) ?? createRemoteJWKSet(new URL(uri));
+  jwksByUri.set(uri, jwks);
+  return jwks;
+};
+
 const verifyAndDecodeToken = async (
   oidcConfig: CoreConfig['sso']['oidc'][number],
   idToken: string,
@@ -160,9 +182,11 @@ const verifyAndDecodeToken = async (
     return decodeJwt(idToken) as Record<string, unknown>;
   }
 
-  const { createRemoteJWKSet, jwtVerify } = await import('jose');
-  const jwks = createRemoteJWKSet(new URL(oidcConfig.jwksUri));
-  const { payload } = await jwtVerify(idToken, jwks);
+  const { jwtVerify } = await import('jose');
+  const { payload } = await jwtVerify(
+    idToken,
+    await jwksFor(oidcConfig.jwksUri),
+  );
   return payload as Record<string, unknown>;
 };
 
@@ -342,6 +366,12 @@ export const callback = async (
     }
   }
 
+  const ssoSession = {
+    ssoProvider: providerId,
+    ssoSubject: stringClaim(claims, 'sub'),
+    ssoSessionId: stringClaim(claims, 'sid'),
+  };
+
   const accessToken = tokenData.access_token as string | undefined;
   if (accessToken && provider.userinfoUrl) {
     const userinfoData = await fetchUserinfo(provider, accessToken);
@@ -418,7 +448,7 @@ export const callback = async (
       profile,
       name: 'sso:oidc',
       expirationTime: '1w',
-      ssoProvider: providerId,
+      ...ssoSession,
     }).then((at) => at.signedToken);
 
     if (!token) {
@@ -460,7 +490,7 @@ export const callback = async (
     profile,
     name: 'sso:oidc',
     expirationTime: '1w',
-    ssoProvider: providerId,
+    ...ssoSession,
   }).then((at) => at.signedToken);
 
   if (!token) {
@@ -552,4 +582,74 @@ export const initiateLogout = async (
     url.searchParams.set('state', state);
   }
   return url;
+};
+
+// ============================================================
+// OIDC back-channel logout
+// ============================================================
+
+const BACKCHANNEL_LOGOUT_EVENT =
+  'http://schemas.openid.net/event/backchannel-logout';
+
+/**
+ * Checks a logout token as OpenID Connect Back-Channel Logout 1.0 requires.
+ * `iss` is not compared because the provider config has no issuer; the
+ * provider's own keys and the audience tie the token to it. The age limit
+ * stops an old token from ending later sessions.
+ */
+const verifyLogoutToken = async (
+  provider: CoreConfig['sso']['oidc'][number],
+  token: string,
+): Promise<{ sub?: string; sid?: string }> => {
+  if (!provider.jwksUri) {
+    throw new Error('the provider has no JWKS URL');
+  }
+  const { jwtVerify } = await import('jose');
+  const { payload } = await jwtVerify(token, await jwksFor(provider.jwksUri), {
+    audience: provider.clientId,
+    maxTokenAge: '5m',
+    clockTolerance: '1m',
+  });
+  const events = payload.events as Record<string, unknown> | undefined;
+  if (!events?.[BACKCHANNEL_LOGOUT_EVENT]) {
+    throw new Error('not a back-channel logout token');
+  }
+  // The spec forbids `nonce` so that an `id_token` cannot pass as one.
+  if ('nonce' in payload) {
+    throw new Error('a logout token must not have a nonce');
+  }
+  const subject = {
+    sub: stringClaim(payload, 'sub'),
+    sid: stringClaim(payload, 'sid'),
+  };
+  if (!subject.sub && !subject.sid) {
+    throw new Error('the logout token names no session');
+  }
+  return subject;
+};
+
+export type BackchannelLogoutResult =
+  | 'ok'
+  | 'unknown-provider'
+  | 'invalid-token';
+
+/** Ends the sessions named by a logout token the provider sent us. */
+export const backchannelLogout = async (
+  providerId: string,
+  logoutToken: string,
+): Promise<BackchannelLogoutResult> => {
+  const provider = (await config()).sso.oidc.find((p) => p.id === providerId);
+  if (!provider) return 'unknown-provider';
+
+  const subject = await verifyLogoutToken(provider, logoutToken).catch(
+    (error) => {
+      log.warn({ error, providerId }, 'OIDC back-channel logout rejected');
+      return undefined;
+    },
+  );
+  if (!subject) return 'invalid-token';
+
+  const revoked = await revokeSsoSessions(providerId, subject);
+  log.info({ providerId, revoked }, 'OIDC back-channel logout');
+  return 'ok';
 };
