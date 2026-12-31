@@ -231,8 +231,8 @@ const DropdownMenuContent = ({
   /** `top` opens the menu above the trigger (drop-up for bottom toolbars). */
   side?: 'top' | 'bottom';
 }) => {
-  const { open, setOpen, triggerLayout, portalName } =
-    React.useContext(DropdownContext);
+  const menu = React.useContext(DropdownContext);
+  const { open, setOpen, triggerLayout, portalName } = menu;
   const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
 
   if (!open || !triggerLayout) return null;
@@ -249,27 +249,31 @@ const DropdownMenuContent = ({
 
   return (
     <Portal name={portalName}>
-      {open && (
-        <Pressable
-          style={StyleSheet.absoluteFill}
-          onPress={() => setOpen(false)}
-        />
-      )}
-      <ThemedView
-        className={`p-4 ${className}`}
-        style={[
-          styles.content,
-          { ...placementStyle, width: MENU_WIDTH },
-          !open && styles.hidden,
-        ]}
-      >
-        <ScrollView
-          style={{ maxHeight: placementStyle.maxHeight }}
-          contentContainerStyle={{ flexGrow: 0 }}
+      {/* The portal renders at the app root, outside the menu's provider.
+          Without this the items get the default context and never close. */}
+      <DropdownContext.Provider value={menu}>
+        {open && (
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setOpen(false)}
+          />
+        )}
+        <ThemedView
+          className={`p-4 ${className}`}
+          style={[
+            styles.content,
+            { ...placementStyle, width: MENU_WIDTH },
+            !open && styles.hidden,
+          ]}
         >
-          {children}
-        </ScrollView>
-      </ThemedView>
+          <ScrollView
+            style={{ maxHeight: placementStyle.maxHeight }}
+            contentContainerStyle={{ flexGrow: 0 }}
+          >
+            {children}
+          </ScrollView>
+        </ThemedView>
+      </DropdownContext.Provider>
     </Portal>
   );
 };
