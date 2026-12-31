@@ -400,6 +400,10 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
+Inbound TLS on that stack is terminated by the external Traefik. Load
+`traefik/tls-options.yml` there (Traefik v3.8.3 or newer) so TLS 1.3 prefers
+`X25519MLKEM768` while TLS 1.2 and classical groups remain available.
+
 The `Dockerfile` also sets `ROOT_PACKAGE_JSON_PATH=/apat/package.json` alongside
 `PLUGINS_PATH=/apat/plugins`, so referenced plugins (§7) resolve correctly in
 this image without extra configuration — the loader reads the same root

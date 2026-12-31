@@ -8,6 +8,7 @@
 # Prerequisites:
 #   - setup.sh must have completed successfully
 #   - python3 (for JSON parsing)
+#   - node (Node 24 / OpenSSL 3.5+; TLS handshake checks)
 # =============================================================================
 set -euo pipefail
 
@@ -52,10 +53,81 @@ info() { echo -e "  ${YELLOW}…${NC} $1"; }
 
 FAILURES=0
 
+# Node 24 (OpenSSL 3.5) can offer X25519MLKEM768; the host openssl may be older.
+tls_handshake() {
+  node -e '
+    const tls = require("tls");
+    const servername = process.argv[1];
+    const extra = JSON.parse(process.argv[2] || "{}");
+    const socket = tls.connect(
+      { host: servername, port: 443, servername, rejectUnauthorized: false, ...extra },
+      () => {
+        const group = (socket.getEphemeralKeyInfo() || {}).name || "";
+        process.stdout.write(JSON.stringify({ protocol: socket.getProtocol(), group }));
+        socket.end();
+      },
+    );
+    socket.on("error", (err) => {
+      console.error(err.message);
+      process.exit(1);
+    });
+  ' "$ALPHA_DOMAIN" "$1"
+}
+
 echo ""
 echo "═══════════════════════════════════════════════════════════════"
 echo " ActivityPub Federation Test Suite"
 echo "═══════════════════════════════════════════════════════════════"
+echo ""
+
+# ── 0. TLS handshake (hybrid preferred, classical + TLS 1.2 kept) ────────────
+echo "── TLS handshake checks ──────────────────────────────────"
+
+info "Checking host Node can offer X25519MLKEM768..."
+if ! command -v node >/dev/null 2>&1; then
+  fail "node is required for TLS handshake checks (Node 24 / OpenSSL 3.5+)"
+  NODE_CLIENT="node missing"
+  NODE_OPENSSL="unknown"
+else
+  NODE_CLIENT="node $(node -v)"
+  NODE_OPENSSL=$(node -p 'process.versions.openssl' 2>/dev/null || echo unknown)
+  if node -e 'const [maj, min] = process.versions.openssl.split(".").map(Number); process.exit(maj > 3 || (maj === 3 && min >= 5) ? 0 : 1)'; then
+    pass "Host $NODE_CLIENT (OpenSSL $NODE_OPENSSL) can offer X25519MLKEM768"
+  else
+    fail "Host $NODE_CLIENT (OpenSSL $NODE_OPENSSL) cannot offer X25519MLKEM768"
+  fi
+fi
+
+info "Checking TLS 1.3 handshake prefers X25519MLKEM768..."
+TLS13=$(tls_handshake '{}' || true)
+if echo "$TLS13" | grep -q '"protocol":"TLSv1.3"' \
+  && echo "$TLS13" | grep -q '"group":"X25519MLKEM768"'; then
+  pass "TLS 1.3 negotiated X25519MLKEM768"
+else
+  fail "TLS 1.3 handshake did not negotiate X25519MLKEM768"
+  echo "   Response: $TLS13"
+  echo "   Client: $NODE_CLIENT, OpenSSL $NODE_OPENSSL"
+fi
+
+info "Checking TLS 1.2 handshake still succeeds..."
+TLS12=$(tls_handshake '{"minVersion":"TLSv1.2","maxVersion":"TLSv1.2"}' || true)
+if echo "$TLS12" | grep -q '"protocol":"TLSv1.2"'; then
+  pass "TLS 1.2 handshake succeeded"
+else
+  fail "TLS 1.2 handshake failed"
+  echo "   Response: $TLS12"
+fi
+
+info "Checking TLS 1.3 classical X25519 fallback..."
+TLS13_CLASSICAL=$(tls_handshake '{"ecdhCurve":"X25519"}' || true)
+if echo "$TLS13_CLASSICAL" | grep -q '"protocol":"TLSv1.3"' \
+  && echo "$TLS13_CLASSICAL" | grep -q '"group":"X25519"'; then
+  pass "TLS 1.3 classical X25519 fallback succeeded"
+else
+  fail "TLS 1.3 classical X25519 fallback failed"
+  echo "   Response: $TLS13_CLASSICAL"
+fi
+
 echo ""
 
 # ── 1. Verify actor endpoints are served ─────────────────────────────────────

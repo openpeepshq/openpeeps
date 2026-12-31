@@ -10,10 +10,8 @@
 # Routers in dynamic.yml that carry `tls.certResolver: le` trigger ACME; the HTTP-01
 # challenge is answered on the `web` entrypoint (port 80).
 #
-# NOTE: The Docker provider is intentionally disabled. Traefik v3.0's Docker
-# client hardcodes API version 1.24, which Docker 29.x daemons reject
-# (minimum 1.40). Instead, all routers/services are defined statically in
-# dynamic.yml (file provider) with explicit IPs/ports.
+# NOTE: The Docker provider is intentionally disabled. Routers and services
+# are defined statically in dynamic.yml (file provider) with explicit IPs/ports.
 
 entryPoints:
   web:

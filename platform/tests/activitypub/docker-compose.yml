@@ -162,12 +162,11 @@ services:
 
   # ────────────────────────────────────────────────────────────────────
   # Traefik — TLS termination + reverse proxy by Host header
-  # Routes are defined statically in traefik/dynamic.yml (file provider)
-  # because Traefik v3.0's Docker provider uses API version 1.24, which
-  # Docker 29.x daemons reject (minimum 1.40).
+  # Routes are defined statically in traefik/dynamic.yml (file provider).
+  # The Docker provider stays unused.
   # ────────────────────────────────────────────────────────────────────
   traefik:
-    image: traefik:v3.0
+    image: traefik:v3.8.3
     networks:
       ap-net:
         ipv4_address: 172.50.0.30

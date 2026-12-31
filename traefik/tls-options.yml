@@ -1,0 +1,20 @@
+# Dynamic TLS options for the external Traefik that terminates OpenPeeps HTTPS.
+# Load this file with Traefik's file provider (Traefik v3.8.3 or newer).
+#
+# Default path stays dual-stack: TLS 1.2 and classical groups remain available.
+# TLS 1.3 clients that offer X25519MLKEM768 negotiate that hybrid. Do not
+# replace curvePreferences with a classical-only list — that disables the hybrid.
+# Keep curvePreferences in sync with pagekite/traefik-routing.yml and
+# platform/tests/activitypub/traefik/dynamic.yml.
+tls:
+  options:
+    default:
+      minVersion: VersionTLS12
+      curvePreferences:
+        - X25519MLKEM768
+        - SecP256r1MLKEM768
+        - SecP384r1MLKEM1024
+        - X25519
+        - CurveP256
+        - CurveP384
+        - CurveP521
