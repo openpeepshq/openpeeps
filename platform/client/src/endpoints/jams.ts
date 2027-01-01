@@ -45,8 +45,11 @@ export const jams = (
       { id: string },
       OccurrenceQuery & { reconnect?: 'true' }
     >(rawClient, '/jams/:id/token'),
+    // `SuccessFailureResponse`, not `SuccessResponse`: the endpoint answers
+    // 200 with `{ success: false }` when LiveKit is not configured or the
+    // track was not muted, so the success bit is data, not a status.
     muteParticipant: allpeepPayloadEndpoint<
-      SuccessResponse,
+      SuccessFailureResponse,
       MuteParticipantRequest,
       { id: string },
       OccurrenceQuery

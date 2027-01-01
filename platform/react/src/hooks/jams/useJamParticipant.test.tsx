@@ -237,4 +237,14 @@ describe('useJamParticipantMute', () => {
     expect(onError).toHaveBeenCalledWith('Failed to mute participant');
     expect(onSuccess).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['`success: false` (LiveKit off / track not muted)', { success: false }],
+    ['an empty answer (missing `success`)', {}],
+  ])('reports %s as a failure, not a success', async (_name, answer) => {
+    mockMute.mockResolvedValueOnce(answer);
+    const { onSuccess, onError } = await mute([microphone]);
+    expect(onError).toHaveBeenCalledWith('Failed to mute participant');
+    expect(onSuccess).not.toHaveBeenCalled();
+  });
 });

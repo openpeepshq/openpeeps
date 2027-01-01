@@ -48,10 +48,22 @@ export const useJamParticipantMute = ({
       return;
     }
     try {
-      await muteParticipant({
+      const response = await muteParticipant({
         identity: participant.identity,
         trackSid: microphone.trackSid,
       });
+      // The endpoint answers 200 with `success: false` when LiveKit is
+      // not configured or the track was not muted. `success` is
+      // optional in `SuccessFailureResponse`, so only an explicit
+      // `true` counts as a confirmed mute.
+      if (response.success !== true) {
+        onError(
+          t('jams.participants.muteError', {
+            defaultValue: 'Failed to mute participant',
+          }),
+        );
+        return;
+      }
       onSuccess(
         t('jams.participants.muteSuccess', {
           defaultValue: 'Participant muted successfully',
