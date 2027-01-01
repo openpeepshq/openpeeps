@@ -104,12 +104,12 @@ importers:
 
   docs-site:
     dependencies:
+      '@openpeepshq/react':
+        specifier: workspace:^
+        version: link:../platform/react
       '@openpeepshq/react-ui':
         specifier: workspace:^
         version: link:../libraries/react-ui
-      marked:
-        specifier: ^15.0.6
-        version: 15.0.12
       mermaid:
         specifier: ^12.4.1
         version: 12.4.1

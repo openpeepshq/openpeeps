@@ -20,10 +20,13 @@ There is **no** separate `stable` entry — it is collapsed into the newest
 
 ```bash
 pnpm install
-pnpm --filter @openpeepshq/react-ui build
+pnpm --filter '@openpeepshq/docs-site^...' build   # react, react-ui and their dependencies
 pnpm --filter @openpeepshq/docs-site run build:local   # worktree → dist/main/
 pnpm --filter @openpeepshq/docs-site run dev           # Vite dev server :5175
 ```
+
+The tests (`pnpm --filter @openpeepshq/docs-site test`) need the same
+dependency build first.
 
 Full multi-version (needs remotes + tags):
 

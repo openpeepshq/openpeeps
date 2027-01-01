@@ -98,12 +98,12 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --filter @openpeepshq/docs-site...
 
-      - name: Build react-ui + multi-version docs
+      - name: Build workspace packages + multi-version docs
         env:
           CI: 'true'
           DOCS_STRICT: '1'
         run: |
-          pnpm --filter @openpeepshq/react-ui build
+          pnpm --filter '@openpeepshq/docs-site^...' build
           pnpm --filter @openpeepshq/docs-site run build
 
       - name: Docker login

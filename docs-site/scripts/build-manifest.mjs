@@ -5,6 +5,7 @@
  * Env:
  *   DOCS_VERSION_ID, DOCS_VERSION_LABEL
  *   DOCS_CONTENT_DIR (default: docs-site/docs)
+ *   DOCS_MANIFEST_FILE (default: src/generated/docs-manifest.json)
  */
 import {
   existsSync,
@@ -16,40 +17,19 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { marked, Renderer } from 'marked';
+import { compileMarkdownToHtml } from '@openpeepshq/react/email';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SITE_ROOT = path.resolve(__dirname, '..');
 const contentDir = process.env.DOCS_CONTENT_DIR
   ? path.resolve(process.env.DOCS_CONTENT_DIR)
   : path.join(SITE_ROOT, 'docs');
-const outFile = path.join(SITE_ROOT, 'src/generated/docs-manifest.json');
+const outFile = process.env.DOCS_MANIFEST_FILE
+  ? path.resolve(process.env.DOCS_MANIFEST_FILE)
+  : path.join(SITE_ROOT, 'src/generated/docs-manifest.json');
 
 const versionId = process.env.DOCS_VERSION_ID || 'main';
 const versionLabel = process.env.DOCS_VERSION_LABEL || versionId;
-
-const escapeHtml = (text) =>
-  text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-
-const compileMarkdownToHtml = (source) => {
-  const renderer = new Renderer();
-  renderer.link = function ({ href, title, tokens }) {
-    const text = this.parser.parseInline(tokens);
-    if (!href) return text;
-    let out = `<a href="${href}"`;
-    if (title) out += ` title="${escapeHtml(title)}"`;
-    if (/^https?:/i.test(href)) {
-      out += ' target="_blank" rel="noopener noreferrer"';
-    }
-    out += `>${text}</a>`;
-    return out;
-  };
-  return marked.parse(source, { renderer, async: false });
-};
 
 const stripHtml = (html) =>
   html
