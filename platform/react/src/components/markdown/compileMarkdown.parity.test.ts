@@ -382,3 +382,38 @@ describe('round-7: default URI scheme policy parity (both branches)', () => {
     expect(domfree).toContain('class="col bg-primary"');
   });
 });
+
+describe('strikethrough and ordered-list start parity (issue #2592)', () => {
+  it.each([
+    ['~~gone~~', '<p><del>gone</del></p>'],
+    ['<s>gone</s>', '<p><s>gone</s></p>'],
+    ['3. three', '<ol start="3">\n<li>three</li>\n</ol>'],
+    ['<del onclick="alert(1)">gone</del>', '<p><del>gone</del></p>'],
+  ])('both branches render: %s', (md, expected) => {
+    const html = marked.parse(md, { async: false }) as string;
+    expect(sanitizeBrowser(html).trim(), 'browser').toBe(expected);
+    expect(sanitizeMarkdownHtml(html).trim(), 'dom-free').toBe(expected);
+  });
+
+  it('strips onclick from an allowed tag (del + span) — regression pin', () => {
+    // The exact-match vector above would also pass on the pre-fix tree (del was
+    // not allowlisted then, so the tag — and its attribute — were dropped
+    // together). Pin the attribute-strip explicitly, and pair it with `span`,
+    // a tag that was already allowlisted pre-fix, so the assertion cannot pass
+    // by the tag disappearing: if `onclick` ever enters the allowlist, both
+    // outputs carry it and this test fails.
+    for (const tag of ['del', 'span']) {
+      const input = `<${tag} onclick="alert(1)">g</${tag}>`;
+      for (const [name, out] of [
+        ['browser', sanitizeBrowser(input)],
+        ['dom-free', sanitizeMarkdownHtml(input)],
+      ] as const) {
+        expect(out, `${name}: ${tag} must survive`).toContain(`<${tag}`);
+        expect(
+          out,
+          `${name}: onclick must be stripped from ${tag}`,
+        ).not.toContain('onclick');
+      }
+    }
+  });
+});

@@ -81,4 +81,14 @@ describe('markdownHtmlPolicy (the shared policy leaf)', () => {
     expect(MARKDOWN_HTML_ALLOWED_ATTRS).toContain('class');
     expect(MARKDOWN_HTML_ALLOWED_ATTRS).toContain('style');
   });
+
+  it('allows strikethrough and ordered-list start numbers (issue #2592)', () => {
+    for (const tag of ['del', 's']) {
+      expect(MARKDOWN_HTML_ALLOWED_TAGS, `${tag} must be allowed`).toContain(
+        tag,
+      );
+      expect(MARKDOWN_HTML_BLOCK_TAGS).not.toContain(tag);
+    }
+    expect(MARKDOWN_HTML_ALLOWED_ATTRS).toContain('start');
+  });
 });

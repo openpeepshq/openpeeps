@@ -34,6 +34,13 @@ describe('compileMarkdownToHtml (DOM-free / email branch)', () => {
     expect(html).toContain('</table>');
   });
 
+  it('keeps strikethrough and the start number of an ordered list', () => {
+    expect(compileMarkdownToHtml('~~gone~~')).toContain('<del>gone</del>');
+    expect(compileMarkdownToHtml('3. three\n4. four')).toContain(
+      '<ol start="3">',
+    );
+  });
+
   it('never lets <script> or event handlers reach the email HTML', () => {
     const md = ['hello', '<script>alert(1)</script>', 'world'].join('\n');
     const html = compileMarkdownToHtml(md);

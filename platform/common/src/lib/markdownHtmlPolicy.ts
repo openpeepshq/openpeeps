@@ -7,6 +7,11 @@
  * `platform/common` (web + Node/email), `platform/react` and
  * `platform/rn-components` all import the SAME source of truth instead of
  * hand-copying the lists. `markdownHelpers.ts` re-exports these.
+ *
+ * Note on inline tags: the RN plain-text fallback only *derives its block set*
+ * from this module — it does not render inline markup. So a newly-allowlisted
+ * inline tag (e.g. `del`, `s`) is surfaced on web / email / docs but stays
+ * plain text on RN.
  */
 
 /**
@@ -19,6 +24,8 @@ export const MARKDOWN_HTML_ALLOWED_TAGS = [
   'i',
   'em',
   'strong',
+  'del',
+  's',
   'a',
   'p',
   'br',
@@ -88,6 +95,7 @@ export const MARKDOWN_HTML_ALLOWED_ATTRS = [
   'class',
   'colspan',
   'rowspan',
+  'start',
 ] as const;
 
 export const MARKDOWN_HTML_FORBIDDEN_TAGS = [
