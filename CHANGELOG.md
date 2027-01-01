@@ -5,6 +5,9 @@ Changelog for OpenPeeps
 
 ### Features
 
+- **react,rn-components**: first-page/slide thumbnails for document attachments
+- **react**: add main-navigation plugin slots
+- **tls**: prefer X25519MLKEM768 on inbound Traefik
 - **react**: add profile and settings plugin slots
 - **atproto**: ingest, sync, and AppView-lite
 - **api**: expose maxUploadSize on public server info endpoint
@@ -12,10 +15,26 @@ Changelog for OpenPeeps
 
 ### Bug Fixes
 
+- **deps**: re-point the ws overrides to 6.2.9/7.5.16/8.23.4
+- **deps**: pin ua-parser-js to 1.0.42 for GHSA-xmcr-vgrj-vxj8
+- **react**: upgrade @mdxeditor/editor to 4.6.8 for security fixes
+- **rn-components**: close dropdown menus when an item is pressed
+- **jams**: make "Mute Participant" work before the track is attached
+- **core**: rename the stored theme of communities from before OpenPeeps
+- **deps**: re-point the js-yaml overrides to 3.15.3/4.3.3 (GHSA-2xrw-5p2q-h55j)
+- **deps**: re-point the glob override to 15.0.20 (GHSA-c2rc-mfgr-7g6v et al.)
+- **plugins**: prefer hybrid SSH KEX for git installs
+- **rn-components**: open the photo library without a permission check
+- **core**: report the post-reset migration run, not the pre-reset attempt
 - **plugins**: resolve default plugin paths from the repo root
 - **deps**: raise the minimatch override to 11.0.25 (GHSA-p9q2-3w37-w9wr)
 - **core**: make member and group handles case-insensitive
 - **deps**: move hono to 4.13.28 to fix GHSA-fchq-xxfc-3c5m
+
+### Chores
+
+- **deps**: record the #2543 merge-order outcome in the workspace note
+- **deps**: pin es-toolkit 1.54.0 to fix GHSA-mc5p-3gj7-h877
 
 ## 2026-12-30
 
