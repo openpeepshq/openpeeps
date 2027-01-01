@@ -76,3 +76,11 @@ test('non-text-bearing styles are left untouched by baseTextStyle', () => {
   expect(themed.code_inline).toEqual(plain.code_inline);
   expect(themed.heading1).toEqual(plain.heading1);
 });
+
+test('a margin reset reaches the paragraph style (issue #2422)', () => {
+  // `TruncatedMarkdown` relies on this to drop the renderer's 10pt margins.
+  const theme = markdownTheme(colors, {
+    baseTextStyle: { marginTop: 0, marginBottom: 0 },
+  });
+  expect(theme.paragraph).toMatchObject({ marginTop: 0, marginBottom: 0 });
+});

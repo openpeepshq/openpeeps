@@ -82,6 +82,15 @@ const CHARS_PER_LINE = 40;
  *   excerpt to the `maxLines` char budget in both modes. Callers that keep
  *   `interactive` off (they own their own "show more") still get the bound,
  *   which matches how every current RN caller uses it.
+ * - RN removes the paragraph margins of a line-bounded excerpt; web keeps
+ *   them. The RN reset is `interactive`-independent — it keys on the line
+ *   budget, so it applies in both modes — while web clamps only when
+ *   `interactive` and `maxLines > 0`. Both platforms keep the paragraph
+ *   margins only where the caller passes no `maxLines` (e.g. `Article`):
+ *   there neither side resets the margins and web also applies no
+ *   line-clamp. A non-interactive caller that does pass `maxLines` (web's
+ *   static-render resource cards already do) diverges: RN zeroes the margins,
+ *   web keeps them and does not clamp.
  */
 export const TruncatedMarkdown = ({
   source,
@@ -97,15 +106,21 @@ export const TruncatedMarkdown = ({
   const classes = (className ?? '').split(/\s+/).filter(Boolean);
   const sizeStyle = classes.map((c) => SIZE_CLASSES[c]).find(Boolean);
   const colorToken = classes.map((c) => COLOR_CLASSES[c]).find(Boolean);
-  const baseTextStyle = useMemo(() => {
-    const color = colorToken ? colors[colorToken] : undefined;
-    if (!sizeStyle && color === undefined) return undefined;
-    return { ...sizeStyle, ...(color !== undefined ? { color } : {}) };
-  }, [colors, sizeStyle, colorToken]);
   const budget =
     maxLines && maxLines > 0
       ? Math.min(maxChars, maxLines * CHARS_PER_LINE)
       : undefined;
+  const lineBounded = budget !== undefined;
+  const baseTextStyle = useMemo(() => {
+    const color = colorToken ? colors[colorToken] : undefined;
+    if (!sizeStyle && color === undefined && !lineBounded) return undefined;
+    return {
+      ...sizeStyle,
+      ...(color !== undefined ? { color } : {}),
+      // Paragraph spacing would add most of a line to a line-bounded excerpt.
+      ...(lineBounded ? { marginTop: 0, marginBottom: 0 } : {}),
+    };
+  }, [colors, sizeStyle, colorToken, lineBounded]);
   const excerpt = useMemo(
     () =>
       budget !== undefined

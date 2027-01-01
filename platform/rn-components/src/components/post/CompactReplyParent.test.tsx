@@ -1,8 +1,8 @@
 /**
  * Layout contract for the RN `CompactReplyParent` strip (issue #2074): the
  * author name/handle line renders first and can never be clipped. The strip
- * keeps its `max-h-20` cap but aligns its row content to the start so any
- * residual overflow clips at the bottom instead of the top. The note/question
+ * has no height cap and does not center its text column, so neither the author
+ * line nor the attachment name is cut (issue #2422). The note/question
  * bodies stay clamped to one line via `maxLines={1}`. A visual-attachment
  * thumbnail renders beside the pinned author line, and the hidden/deleted
  * tombstone branches render the placeholder instead of the author line.
@@ -167,14 +167,19 @@ const allNodes = (
   return list.flatMap((n) => [n, ...allNodes(n.children)]);
 };
 
-test('the strip container caps height, keeps overflow hidden and aligns content to the start', () => {
+test('the strip grows with its content and aligns it to the start', () => {
   const tree = render(<CompactReplyParent post={makePost({})} />);
   const pressable = tree.root.find((n) => n.type === 'Pressable');
   const cls = pressable.props.className as string;
-  expect(cls).toContain('max-h-20');
-  expect(cls).toContain('overflow-hidden');
+  expect(cls).not.toContain('max-h');
+  expect(cls).not.toContain('overflow-hidden');
   expect(cls).toContain('items-start');
   expect(cls).not.toContain('items-center');
+  const themedViews = allNodes(tree.toJSON()).filter(
+    (n) => n.type === 'ThemedView'
+  );
+  expect(themedViews).toHaveLength(1);
+  expect(themedViews[0].props.className).not.toContain('justify-center');
   ReactTestRenderer.act(() => tree.unmount());
 });
 

@@ -153,7 +153,20 @@ test('text-sm + text-muted-foreground map to sm metrics and the muted color', ()
     fontSize: 14,
     lineHeight: 20,
     color: '#71717a',
+    marginTop: 0,
+    marginBottom: 0,
   });
+});
+
+test('without maxLines the paragraph spacing is left alone', () => {
+  render(<TruncatedMarkdown source={LONG} className="text-sm" />);
+  expect(lastStyle()).toEqual({ fontSize: 14, lineHeight: 20 });
+});
+
+test('maxLines={0} sets neither a line budget nor the margin reset', () => {
+  render(<TruncatedMarkdown source={LONG} maxLines={0} />);
+  expect(lastExcerpt().length).toBeGreaterThan(41);
+  expect(lastStyle()).toBeUndefined();
 });
 
 test('interactive excerpt keeps the overlay trigger around the sized excerpt', () => {
@@ -172,6 +185,8 @@ test('interactive excerpt keeps the overlay trigger around the sized excerpt', (
     fontSize: 14,
     lineHeight: 20,
     color: '#71717a',
+    marginTop: 0,
+    marginBottom: 0,
   });
   ReactTestRenderer.act(() => tree.unmount());
 });
