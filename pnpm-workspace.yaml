@@ -55,10 +55,12 @@ overrides:
   "@types/react": "19.2.14"
   react: "19.2.6"
   react-dom: "19.2.6"
-  # icon-set-creator declares sharp ^0.30.5; its prebuild often times out in CI and
-  # then node-gyp fails (no make). Force the same sharp used by core/server.
-  # Bump to 0.35.5 clears the libvips/libheif/librsvg advisories.
-  sharp: "0.35.5"
+  # icon-set-creator@1.2.6 (dev-only in rn-components) declares sharp ^0.30.5,
+  # which un-overridden resolves to vulnerable 0.30.7. Force a single sharp build
+  # in the tree, matching the 0.35.6 core/server resolve; icon-set-creator's own
+  # ^0.30.5 range stops below every 0.35.x, so the override is the only way it
+  # gets a patched copy.
+  "icon-set-creator>sharp": "0.35.6"
   # express 5.x allows proxy-addr ^2.0.7; 2.0.7 has an IP-spoofing
   # bug via IPv4-mapped IPv6 trust subnet (GHSA-jqcg). Force the patched 2.0.8.
   proxy-addr: "2.0.8"
