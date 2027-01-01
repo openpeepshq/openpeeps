@@ -42,6 +42,26 @@ export {
 export type { FollowerRecipient } from './ingest';
 export { loadPublicNote } from './notes';
 export type { PublicNote } from './notes';
+export {
+  listFederatedCommunityDomains,
+  readFederatedFeedPage,
+  upsertFederatedFeedEntry,
+  upsertFederatedFeedEntries,
+  pruneFederatedFeedBefore,
+  reconcileFederatedFeedWithPosts,
+  hasFederatedFeedEntries,
+} from './feedCache';
+export type {
+  FederatedFeedCacheEntry,
+  FederatedFeedCursor,
+  FederatedFeedPage,
+} from './feedCache';
+export {
+  compileFederatedFeed,
+  ensureFederatedFeedSchedule,
+  federatedFeedCompileQueue,
+  federatedFeedCompileWorker,
+} from './federationFeedCompile';
 export { federationIsActive, hostnameOf, peerHostAllowed } from './peers';
 export { findProfileByHandleAndDomain, findProfileByUri } from './profiles';
 export {

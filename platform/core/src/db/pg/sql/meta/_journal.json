@@ -225,6 +225,13 @@
       "when": 1798716449660,
       "tag": "0034_rename_legacy_theme_base",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798806256887,
+      "tag": "0035_federated_feed_cache",
+      "breakpoints": true
     }
   ]
 }

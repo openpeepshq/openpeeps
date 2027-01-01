@@ -52,6 +52,11 @@ import {
   accountExportWorker,
 } from '@openpeepshq/core/accounts';
 import {
+  ensureFederatedFeedSchedule,
+  federatedFeedCompileQueue,
+  federatedFeedCompileWorker,
+} from '@openpeepshq/core/federation';
+import {
   ensureLogRetentionSchedule,
   logRetentionQueue,
   logRetentionWorker,
@@ -100,6 +105,8 @@ export const startWorkers = () => {
   waitlistOfferWorker();
   console.log('Starting account export worker ...');
   accountExportWorker();
+  console.log('Starting federated feed compile worker ...');
+  federatedFeedCompileWorker();
   console.log('Starting AT Protocol ingest worker ...');
   atprotoIngestWorker();
   console.log('Starting AT Protocol handle DNS worker ...');
@@ -132,6 +139,7 @@ const setupQueues = async () => {
   accountExportQueue();
   atprotoIngestQueue();
   atprotoHandleDnsQueue();
+  federatedFeedCompileQueue();
   // Register the daily cron schedule. Idempotent under upsertJobScheduler so
   // it's safe to call on every worker boot.
   await ensureStreamingCleanupSchedule();
@@ -140,6 +148,7 @@ const setupQueues = async () => {
   await ensureEventOccurrenceSchedule();
   await ensureLogRetentionSchedule();
   await ensureAccountExportCleanupSchedule();
+  await ensureFederatedFeedSchedule();
 };
 
 const logJobStats = async () => {

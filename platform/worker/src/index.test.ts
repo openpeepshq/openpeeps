@@ -84,6 +84,11 @@ const coreMocks = {
     accountExportQueue: makeFn(),
     accountExportWorker: makeFn(),
   },
+  federation: {
+    ensureFederatedFeedSchedule: makeFn(),
+    federatedFeedCompileQueue: makeFn(),
+    federatedFeedCompileWorker: makeFn(),
+  },
   log: {
     ensureLogRetentionSchedule: makeFn(),
     logRetentionQueue: makeFn(),
@@ -113,6 +118,7 @@ vi.mock('@openpeepshq/core/server', () => coreMocks.server);
 vi.mock('@openpeepshq/core/notifications', () => coreMocks.notifications);
 vi.mock('@openpeepshq/core/posts', () => coreMocks.posts);
 vi.mock('@openpeepshq/core/accounts', () => coreMocks.accounts);
+vi.mock('@openpeepshq/core/federation', () => coreMocks.federation);
 vi.mock('@openpeepshq/core/log', () => coreMocks.log);
 vi.mock('@openpeepshq/core/config', () => coreMocks.config);
 vi.mock('@openpeepshq/core/sentry', () => coreMocks.sentry);
