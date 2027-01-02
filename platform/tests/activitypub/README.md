@@ -8,12 +8,20 @@ Mastodon instance. All domains share a configurable suffix (default
 
 | Check             | Description                                                                                 |
 | ----------------- | ------------------------------------------------------------------------------------------- |
+| TLS               | Traefik offers the post-quantum key exchange and its classical fallbacks                    |
 | Actor URLs        | OpenPeeps and Mastodon serve valid ActivityPub `Person` objects                             |
-| WebFinger         | Mastodon actor resolves via OpenPeeps' WebFinger endpoint                                   |
-| Note federation   | A public note on OpenPeeps appears in Mastodon's search                                     |
-| Cross-follow      | Mastodon follows an OpenPeeps actor; the follow edge is recorded                            |
-| Shared inbox      | Activities are delivered via shared inbox (`POST /ap/inbox`)                                |
 | Directory opt-out | An opted-out OpenPeeps actor publishes `discoverable: false`; default members omit the flag |
+| WebFinger         | OpenPeeps resolves its own members                                                          |
+| Follow            | Mastodon finds and follows an OpenPeeps member; the follow is recorded                      |
+| Note              | A public note arrives on Mastodon                                                           |
+| Edit              | The edited text arrives on Mastodon                                                         |
+| Delete            | The note is removed from Mastodon, and OpenPeeps no longer serves it                        |
+| Remote profile    | OpenPeeps' profile search finds the Mastodon account                                        |
+| Mention           | Mastodon notifies the mentioned account                                                     |
+
+Notes are delivered to followers only, so the follow comes first. The note
+checks read Mastodon's database, because Mastodon searches post text only with
+Elasticsearch, which this stack does not run.
 
 ## Architecture
 
@@ -77,19 +85,21 @@ Mastodon instance. All domains share a configurable suffix (default
 ## Quick start (local, laptop)
 
 ```bash
-# 1. On the federation branch
-git checkout 1028-federation-fedify
-
-# 2. Run setup (builds images, initializes DBs, creates accounts)
 cd platform/tests/activitypub
+
+# 1. Run setup (builds images, initializes DBs, creates accounts)
 ./setup.sh
 
-# 3. Run federation tests
+# 2. Run federation tests
 ./test-federation.sh
 
-# 4. Tear down
+# 3. Tear down
 docker compose down -v
 ```
+
+The scripts need `bash`, `curl`, `openssl`, `python3`, Node.js and Docker with
+compose v2. To test an image you already have, set `OPENPEEPS_IMAGE=<image>` and
+`SKIP_BUILD=1`.
 
 ## Public deployment (internet-accessible server)
 
@@ -229,6 +239,8 @@ Written into `.env` by `setup.sh` (compose reads `.env` automatically).
 | `MASTODON_ACTIVE_RECORD_ENCRYPTION_DETERMINISTIC_KEY`   | _(generated)_                 | Rails 7.1 encryption key (required for db:setup)          |
 | `MASTODON_ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT` | _(generated)_                 | Rails 7.1 encryption key (required for db:setup)          |
 | `SKIP_BUILD`                                            | `0`                           | `1` → skip `docker compose build` (reuse existing images) |
+| `OPENPEEPS_IMAGE`                                       | `ap-test-openpeeps`           | Image for both OpenPeeps instances                        |
+| `MAILPIT_SMTP_PORT` / `MAILPIT_WEB_PORT`                | `1025` / `8025`               | Mailpit ports on the host, if the defaults are taken      |
 | `SMTP_SERVER`                                           | `mailpit`                     | Mastodon + OpenPeeps SMTP host                            |
 | `SMTP_PORT`                                             | `1025`                        | SMTP port                                                 |
 | `SMTP_ENABLE_STARTTLS_AUTO`                             | `false`                       | Enable STARTTLS (true with a real SMTP host)              |
@@ -271,9 +283,8 @@ docker compose exec postgres psql -U openpeeps -d openpeeps_alpha -c \
   "SELECT body FROM configs WHERE key = 'openpeeps-core';"
 ```
 
-**Mastodon streaming fails**: The streaming service is optional for basic
-federation. If it doesn't start, remove `mastodon-streaming` from the
-`docker compose up` line in `setup.sh` — web + sidekiq are sufficient.
+**Mastodon streaming**: Mastodon 4.3 serves streaming from a separate image.
+`setup.sh` does not start it; the checks do not need it.
 
 **Public mode: HTTPS not working**: Confirm DNS for
 `alpha/beta/mastodon.<DNS_SUFFIX>` resolves to the VM's public IP and that
@@ -299,3 +310,14 @@ into `.env` by `setup.sh` and must be present before running it.
 **Mastodon OAuth password grant fails**: Mastodon 4.3.x supports the password
 grant (used by `test-federation.sh`); ensure the admin account is `confirmed`
 and `approved` (the `create_mastodon_admin` function in `setup.sh` sets both).
+
+## CI
+
+The `test-federation` job in `.forgejo/workflows/build.yaml` runs `setup.sh` and
+`test-federation.sh` against the image from `build-images`. It is informational:
+a failure does not block merging. To make it blocking, add it to `merge-gate`'s
+`needs` list and its failure-detection step.
+
+The job uses the Docker daemon of the runner host, so it copies this directory
+to `/tmp/ap-harness` there and runs the scripts in a container on the host
+network. It uses the app image, because setup runs database migrations.

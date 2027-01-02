@@ -157,8 +157,8 @@ services:
       MP_SMTP_AUTH_ACCEPT_ANY: '1'
       MP_SMTP_AUTH_ALLOW_INSECURE: '1'
     ports:
-      - '127.0.0.1:1025:1025'
-      - '127.0.0.1:8025:8025'
+      - '127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025'
+      - '127.0.0.1:${MAILPIT_WEB_PORT:-8025}:8025'
 
   # ────────────────────────────────────────────────────────────────────
   # Traefik — TLS termination + reverse proxy by Host header
@@ -170,6 +170,12 @@ services:
     networks:
       ap-net:
         ipv4_address: 172.50.0.30
+        # Mastodon queries DNS directly and ignores /etc/hosts. Without these
+        # names it would reach whatever public server owns the domain.
+        aliases:
+          - 'alpha.${DNS_SUFFIX:-activity-pub.test.ap.social}'
+          - 'beta.${DNS_SUFFIX:-activity-pub.test.ap.social}'
+          - 'mastodon.${DNS_SUFFIX:-activity-pub.test.ap.social}'
     ports:
       - '80:80'
       - '443:443'
@@ -197,6 +203,7 @@ services:
   # OpenPeeps Alpha  (alpha.<DNS_SUFFIX>)
   # ────────────────────────────────────────────────────────────────────
   openpeeps-alpha:
+    image: ${OPENPEEPS_IMAGE:-ap-test-openpeeps}
     build:
       context: ../../..
       dockerfile: Dockerfile
@@ -235,6 +242,7 @@ services:
         condition: service_started
 
   openpeeps-alpha-worker:
+    image: ${OPENPEEPS_IMAGE:-ap-test-openpeeps}
     build:
       context: ../../..
       dockerfile: Dockerfile
@@ -257,6 +265,7 @@ services:
   # OpenPeeps Beta  (beta.<DNS_SUFFIX>)
   # ────────────────────────────────────────────────────────────────────
   openpeeps-beta:
+    image: ${OPENPEEPS_IMAGE:-ap-test-openpeeps}
     build:
       context: ../../..
       dockerfile: Dockerfile
@@ -295,6 +304,7 @@ services:
         condition: service_started
 
   openpeeps-beta-worker:
+    image: ${OPENPEEPS_IMAGE:-ap-test-openpeeps}
     build:
       context: ../../..
       dockerfile: Dockerfile

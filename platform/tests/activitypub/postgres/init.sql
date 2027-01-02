@@ -1,4 +1,4 @@
-# PostgreSQL databases for each service
+-- PostgreSQL databases for each service
 CREATE DATABASE openpeeps_alpha;
 CREATE DATABASE openpeeps_beta;
 CREATE DATABASE mastodon_production;

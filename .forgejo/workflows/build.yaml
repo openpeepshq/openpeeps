@@ -959,6 +959,45 @@ jobs:
           node platform/tests/scripts/restore-fixture.mjs "fixtures/backups/perf-scale.zip"
           pnpm --filter @openpeepshq/tests run test:integration:perf
 
+  # Two OpenPeeps instances and a real Mastodon 4.3.4. Not in merge-gate: the
+  # stack is heavy and new. See platform/tests/activitypub/README.md.
+  test-federation:
+    if: needs.set-variables.outputs.is_release_branch == 'false'
+    runs-on: docker
+    needs: [build-images, set-variables]
+    timeout-minutes: 60
+    container:
+      image: node:24-alpine
+    env:
+      # The app image, not the Playwright test image: setup runs `migrate`.
+      OPENPEEPS_IMAGE: ${{ needs.set-variables.outputs.registry_image_base }}:${{ needs.set-variables.outputs.short_sha }}
+    steps:
+      - name: Install Docker CLI and git
+        run: apk add --no-cache docker-cli git
+      - uses: actions/checkout@releases/v6
+        with:
+          ref: ${{ needs.set-variables.outputs.full_sha }}
+          fetch-depth: 1
+      - name: Pull the app image
+        run: |
+          echo "${{ secrets.REGISTRY_PASSWORD }}" | docker login -u "${{ vars.REGISTRY_USER }}" --password-stdin "code.openpeeps.org"
+          docker pull "$OPENPEEPS_IMAGE"
+      # The job talks to the host's Docker daemon, so the stack's bind mounts and
+      # published ports live on the host. Copy the harness there and run it in
+      # a container on the host network, mounted at the same path.
+      - name: Run the federation checks
+        run: |
+          dir=/tmp/ap-harness
+          tar -C platform/tests/activitypub -c . | docker run --rm -i -v "$dir:/w" alpine \
+            sh -c 'rm -rf /w/* /w/.env && tar -C /w -x'
+          docker run --rm --network host \
+            -v /var/run/docker.sock:/var/run/docker.sock -v "$dir:$dir" -w "$dir" \
+            -e SKIP_BUILD=1 -e OPENPEEPS_IMAGE node:24-alpine sh -ec '
+              apk add --no-cache bash curl docker-cli docker-cli-compose openssl python3
+              trap "docker compose down -v" EXIT
+              ./setup.sh
+              ./test-federation.sh || { docker compose logs --tail 100; exit 1; }
+            '
   test-integration-jams:
     if: needs.set-variables.outputs.jams_enabled == 'true' && needs.set-variables.outputs.is_release_branch == 'false'
     runs-on: docker

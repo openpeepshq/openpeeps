@@ -48,7 +48,6 @@ NC='\033[0m'
 
 pass() { echo -e "  ${GREEN}✓ PASS${NC}: $1"; }
 fail() { echo -e "  ${RED}✗ FAIL${NC}: $1"; FAILURES=$((FAILURES + 1)); }
-warn() { echo -e "  ${YELLOW}⚠ WARN${NC}: $1"; }
 info() { echo -e "  ${YELLOW}…${NC} $1"; }
 
 FAILURES=0
@@ -194,7 +193,8 @@ fi
 info "Checking Beta actor omits the flag for default member bob..."
 RESP=$(curl "${CURL_OPTS[@]}" -H "Accept: application/activity+json" \
   "$BETA/ap/users/bob" || true)
-if echo "$RESP" | grep -q '"discoverable"'; then
+# The JSON-LD context always names the term, so match only an actual value.
+if echo "$RESP" | grep -qE '"discoverable": ?(true|false)'; then
   fail "Default member actor unexpectedly carries a discoverable flag"
   echo "   Response: $(echo "$RESP" | grep -o '"discoverable":[^,]*' | head -1)"
 else
@@ -232,17 +232,87 @@ fi
 
 echo ""
 
-# ── 3. Follow + post federation (OpenPeeps → Mastodon) ───────────────────────
-echo "── Cross-instance follow + note federation ─────────────────"
+# ── 3. Mastodon follows alice ────────────────────────────────────────────────
+# First, because notes are delivered to followers only: without this follow no
+# later row can see anything on Mastodon.
+echo "── Mastodon → OpenPeeps follow ────────────────────────────"
 
-# Login as alice on Alpha
+json_get() {
+  python3 -c "import sys,json; print(json.load(sys.stdin).get('$1') or '')" 2>/dev/null || true
+}
+
+# db_query DATABASE SQL
+db_query() {
+  docker compose -f "$COMPOSE_FILE" exec -T postgres \
+    psql -U openpeeps -d "$1" -tA -c "$2" </dev/null
+}
+
+# Mastodon only searches post text with Elasticsearch, which this stack does
+# not run, so the rows read the status by its URI.
+masto_status() {
+  db_query mastodon_production \
+    "SELECT $1 FROM statuses WHERE uri = '$(note_uri "$2")' AND deleted_at IS NULL;"
+}
+
+# Retry a command every 2s until it succeeds or 60s have passed.
+wait_until() {
+  local deadline=$(($(date +%s) + 60))
+  until "$@"; do
+    [ "$(date +%s)" -lt "$deadline" ] || return 1
+    sleep 2
+  done
+}
+
+info "Creating Mastodon OAuth app and token..."
+APP_RESP=$(curl "${CURL_OPTS[@]}" -X POST "$MASTO/api/v1/apps" \
+  -H "Content-Type: application/json" \
+  -d '{"client_name":"FederationTest","redirect_uris":"urn:ietf:wg:oauth:2.0:oob","scopes":"read write follow"}' || true)
+TOKEN_RESP=$(curl "${CURL_OPTS[@]}" -X POST "$MASTO/oauth/token" \
+  -d "grant_type=password&client_id=$(echo "$APP_RESP" | json_get client_id)&client_secret=$(echo "$APP_RESP" | json_get client_secret)" \
+  --data-urlencode "username=admin@${DNS_SUFFIX}" --data-urlencode "password=password123" --data-urlencode "scope=read write follow" || true)
+TOKEN_MASTO=$(echo "$TOKEN_RESP" | json_get access_token)
+if [ -n "$TOKEN_MASTO" ]; then
+  pass "Mastodon OAuth token obtained"
+else
+  fail "Mastodon OAuth token failed"
+  echo "   Response: $(echo "$TOKEN_RESP" | head -c 300)"
+fi
+
+info "Having Mastodon look up and follow alice@$ALPHA_DOMAIN..."
+# `resolve=true` makes Mastodon fetch an account it has not seen yet;
+# `/accounts/lookup` only knows already stored ones.
+ACCOUNT_RESP=$(curl "${CURL_OPTS[@]}" \
+  "$MASTO/api/v2/search?type=accounts&resolve=true&q=alice%40$ALPHA_DOMAIN" \
+  -H "Authorization: Bearer $TOKEN_MASTO" || true)
+ACCOUNT_ID=$(echo "$ACCOUNT_RESP" | python3 -c "import sys,json; print(json.load(sys.stdin)['accounts'][0]['id'])" 2>/dev/null || true)
+if [ -n "$ACCOUNT_ID" ]; then
+  pass "Mastodon resolved alice"
+  curl "${CURL_OPTS[@]}" -o /dev/null -X POST "$MASTO/api/v1/accounts/$ACCOUNT_ID/follow" \
+    -H "Authorization: Bearer $TOKEN_MASTO" || true
+else
+  fail "Mastodon could not resolve alice@$ALPHA_DOMAIN"
+  echo "   Response: $(echo "$ACCOUNT_RESP" | head -c 300)"
+fi
+
+follow_recorded() {
+  [ "$(db_query openpeeps_alpha "SELECT count(*) FROM follows WHERE to_id = (SELECT id::text FROM profiles WHERE handle = 'alice' AND type = 'local') AND from_id IN (SELECT id::text FROM profiles WHERE uri LIKE 'https://$MASTO_DOMAIN/%');")" -gt 0 ]
+}
+if wait_until follow_recorded; then
+  pass "Follow edge recorded in OpenPeeps Alpha database"
+else
+  fail "Follow edge not recorded on Alpha — no note will be delivered to Mastodon"
+fi
+
+echo ""
+
+# ── 4. Note, edit, delete and mention (OpenPeeps → Mastodon) ─────────────────
+echo "── Note federation ────────────────────────────────────────"
+
 info "Logging in as alice on Alpha..."
 LOGIN_RESP=$(curl "${CURL_OPTS[@]}" -X POST "$ALPHA/api/openpeeps/core/v1/auth/login" \
   -H "Content-Type: application/json" \
   -d "{\"email\":\"alice@alpha.$DNS_SUFFIX\",\"password\":\"password123\"}" || true)
-
-TOKEN_ALPHA=$(echo "$LOGIN_RESP" | python3 -c "import sys,json; print(json.load(sys.stdin).get('token',''))" 2>/dev/null || echo "")
-
+TOKEN_ALPHA=$(echo "$LOGIN_RESP" | json_get token)
 if [ -n "$TOKEN_ALPHA" ]; then
   pass "Alpha login successful"
 else
@@ -250,130 +320,95 @@ else
   echo "   Response: $(echo "$LOGIN_RESP" | head -c 300)"
 fi
 
-# Create a public note on Alpha
-info "Creating public note on Alpha..."
-POST_RESP=$(curl "${CURL_OPTS[@]}" -X POST "$ALPHA/api/openpeeps/core/v1/posts" \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $TOKEN_ALPHA" \
-  -d "{\"visibility\":\"public\",\"type\":\"note\",\"data\":{\"type\":\"note\",\"content\":\"Hello from OpenPeeps Alpha! Testing ActivityPub federation.\"}}" || true)
+# alpha_post METHOD PATH [JSON] — prints the body, then the status on a new line.
+alpha_post() {
+  curl "${CURL_OPTS[@]}" -X "$1" "$ALPHA/api/openpeeps/core/v1/posts$2" \
+    -H "Content-Type: application/json" \
+    -H "Authorization: Bearer $TOKEN_ALPHA" \
+    -w '\n%{http_code}' ${3:+-d "$3"} || true
+}
 
-POST_ID=$(echo "$POST_RESP" | python3 -c "import sys,json; print(json.load(sys.stdin).get('id',''))" 2>/dev/null || echo "")
-if [ -n "$POST_ID" ]; then
-  pass "Alpha note created (id: $POST_ID)"
+# Create a public note and print its id.
+create_note() {
+  alpha_post POST "" \
+    "{\"visibility\":\"public\",\"type\":\"note\",\"data\":{\"type\":\"note\",\"content\":\"$1\"}}" \
+    | head -1 | json_get id
+}
+
+note_uri() { echo "$ALPHA/ap/objects/$1"; }
+masto_has() { masto_status text "$1" | grep -q "$2"; }
+masto_lacks() { [ "$(masto_status "count(*)" "$1")" = "0" ]; }
+
+RUN="$(date +%s)"
+
+info "Creating a public note on Alpha..."
+NOTE_ID=$(create_note "Hello from OpenPeeps Alpha! before-$RUN")
+NOTE_ARRIVED=0
+if [ -n "$NOTE_ID" ] && wait_until masto_has "$NOTE_ID" "before-$RUN"; then
+  NOTE_ARRIVED=1
+  pass "Note arrived on Mastodon"
 else
-  fail "Alpha note creation failed"
-  echo "   Response: $(echo "$POST_RESP" | head -c 300)"
+  fail "Note did not arrive on Mastodon (id: ${NOTE_ID:-none})"
 fi
 
-# Give Mastodon time to receive the Create activity via shared inbox
-info "Waiting for federation to propagate (10s)..."
-sleep 10
-
-# Check if the note appeared on Mastodon
-info "Searching Mastodon for Alpha note content..."
-
-# Create Mastodon OAuth app
-info "Creating Mastodon OAuth app..."
-APP_RESP=$(curl "${CURL_OPTS[@]}" -X POST "$MASTO/api/v1/apps" \
-  -H "Content-Type: application/json" \
-  -d '{"client_name":"FederationTest","redirect_uris":"urn:ietf:wg:oauth:2.0:oob","scopes":"read write follow"}' || true)
-
-CLIENT_ID=$(echo "$APP_RESP" | python3 -c "import sys,json; print(json.load(sys.stdin).get('client_id',''))" 2>/dev/null || echo "")
-CLIENT_SECRET=$(echo "$APP_RESP" | python3 -c "import sys,json; print(json.load(sys.stdin).get('client_secret',''))" 2>/dev/null || echo "")
-
-if [ -n "$CLIENT_ID" ] && [ -n "$CLIENT_SECRET" ]; then
-  pass "Mastodon OAuth app created"
+info "Editing the note..."
+# The PUT body is the bare note data, without the create envelope.
+EDIT_STATUS=$(alpha_post PUT "/$NOTE_ID" "{\"type\":\"note\",\"content\":\"Hello from OpenPeeps Alpha! after-$RUN\"}" | tail -1)
+if [ "$EDIT_STATUS" = "200" ] && wait_until masto_has "$NOTE_ID" "after-$RUN"; then
+  pass "Edited text arrived on Mastodon"
 else
-  fail "Mastodon OAuth app creation failed"
-  echo "   Response: $(echo "$APP_RESP" | head -c 300)"
+  fail "Edited text did not arrive on Mastodon (PUT: HTTP $EDIT_STATUS)"
+  echo "   Mastodon has: $(masto_status text "$NOTE_ID")"
 fi
 
-# Get Mastodon OAuth token (password grant)
-info "Getting Mastodon OAuth token..."
-TOKEN_MASTO=$(curl "${CURL_OPTS[@]}" -X POST "$MASTO/oauth/token" \
-  -d "grant_type=password&client_id=$CLIENT_ID&client_secret=$CLIENT_SECRET" \
-  --data-urlencode "username=admin@${DNS_SUFFIX}" --data-urlencode "password=password123" --data-urlencode "scope=read write follow" || true)
-
-TOKEN_MASTO=$(echo "$TOKEN_MASTO" | python3 -c "import sys,json; print(json.load(sys.stdin).get('access_token',''))" 2>/dev/null || echo "")
-
-if [ -n "$TOKEN_MASTO" ]; then
-  pass "Mastodon OAuth token obtained"
+info "Deleting the note..."
+# Absence only proves deletion if the note was on Mastodon first.
+DELETE_STATUS=$(alpha_post DELETE "/$NOTE_ID" | tail -1)
+if [ "$NOTE_ARRIVED" != 1 ]; then
+  fail "Note removal not checked, because the note never arrived on Mastodon"
+elif [[ "$DELETE_STATUS" =~ ^20[04]$ ]] && wait_until masto_lacks "$NOTE_ID"; then
+  pass "Note removed from Mastodon"
 else
-  fail "Mastodon OAuth token failed"
+  fail "Note still on Mastodon after the delete (DELETE: HTTP $DELETE_STATUS)"
+fi
+# An unknown object URI falls through to the web app (HTTP 200, HTML), so the
+# status says nothing; what matters is that the note is not in the answer.
+if [ "$NOTE_ARRIVED" != 1 ]; then
+  fail "Deleted note not checked on Alpha, because the note never arrived on Mastodon"
+elif curl "${CURL_OPTS[@]}" -H "Accept: application/activity+json" \
+  "$(note_uri "$NOTE_ID")" | grep -q "$RUN"; then
+  fail "Alpha still serves the deleted note"
+else
+  pass "Alpha no longer serves the deleted note"
 fi
 
-# Search Mastodon for the federated note
-info "Searching Mastodon for Alpha note content..."
-SEARCH_RESP=$(curl "${CURL_OPTS[@]}" "$MASTO/api/v2/search?q=Hello+from+OpenPeeps&type[]=statuses" \
-  -H "Authorization: Bearer $TOKEN_MASTO" || true)
-
-if echo "$SEARCH_RESP" | grep -q 'OpenPeeps'; then
-  pass "Federation confirmed: Alpha note found on Mastodon"
+info "Resolving @admin@$MASTO_DOMAIN through Alpha's profile search..."
+REMOTE_SEARCH=$(curl "${CURL_OPTS[@]}" \
+  "$ALPHA/api/openpeeps/core/v1/search/profiles?q=%40admin%40$MASTO_DOMAIN" \
+  -H "Authorization: Bearer $TOKEN_ALPHA" || true)
+if echo "$REMOTE_SEARCH" | python3 -c "
+import sys, json
+sys.exit(not any(
+    r['data'].get('handle') == 'admin'
+    and (r['data'].get('activityPub') or {}).get('domain') == '$MASTO_DOMAIN'
+    for r in json.load(sys.stdin)))" 2>/dev/null; then
+  pass "Remote profile resolved"
 else
-  warn "Alpha note not found in Mastodon search (may need more time or federation is not yet working)"
-  echo "   Response: $(echo "$SEARCH_RESP" | head -c 300)"
+  fail "Remote profile did not resolve, so it cannot be mentioned"
+  echo "   Response: $(echo "$REMOTE_SEARCH" | head -c 300)"
 fi
 
-echo ""
-
-# ── 4. Follow from Mastodon → OpenPeeps ──────────────────────────────────────
-echo "── Mastodon → OpenPeeps follow ────────────────────────────"
-
-info "Having Mastodon follow OpenPeeps Alpha actor..."
-# Mastodon 4.3.x uses POST /api/v1/accounts/:id/follow (member route).
-# Rails routing rejects %2F (decoded to /) and @ in :id, so we look up
-# the account first and follow by numeric ID.
-ACCT="alice@$ALPHA_DOMAIN"
-LOOKUP_RESP=$(curl "${CURL_OPTS[@]}" "$MASTO/api/v1/accounts/lookup?acct=$ACCT" \
-  -H "Authorization: Bearer $TOKEN_MASTO" || true)
-ACCOUNT_ID=$(echo "$LOOKUP_RESP" | python3 -c "import sys,json; print(json.load(sys.stdin).get('id',''))" 2>/dev/null || echo "")
-if [ -n "$ACCOUNT_ID" ]; then
-  FOLLOW_RESP=$(curl "${CURL_OPTS[@]}" -X POST "$MASTO/api/v1/accounts/$ACCOUNT_ID/follow" \
-    -H "Authorization: Bearer $TOKEN_MASTO" || true)
+info "Mentioning @admin@$MASTO_DOMAIN in a note..."
+mention_notified() {
+  curl "${CURL_OPTS[@]}" "$MASTO/api/v1/notifications?types[]=mention&limit=80" \
+    -H "Authorization: Bearer $TOKEN_MASTO" | grep -q "mention-$RUN"
+}
+MENTION_ID=$(create_note "mention-$RUN @admin@$MASTO_DOMAIN")
+if [ -n "$MENTION_ID" ] && wait_until mention_notified; then
+  pass "Mastodon notified the mentioned account"
 else
-  # Fall back to URL-encoded actor URI (works if Mastodon pre-resolved the account)
-  ACTOR_URI="$ALPHA/ap/users/alice"
-  ENCODED_URI=$(python3 -c "import urllib.parse; print(urllib.parse.quote('$ACTOR_URI', safe=''))" 2>/dev/null || echo "$ACTOR_URI")
-  FOLLOW_RESP=$(curl "${CURL_OPTS[@]}" -X POST "$MASTO/api/v1/accounts/$ENCODED_URI/follow" \
-    -H "Authorization: Bearer $TOKEN_MASTO" || true)
-fi
-
-if echo "$FOLLOW_RESP" | grep -q '"following"'; then
-  pass "Mastodon follow request sent to Alpha actor"
-else
-  warn "Mastodon follow failed (account may not be resolved yet — federation must complete first)"
-  echo "   Response: $(echo "$FOLLOW_RESP" | head -c 300)"
-fi
-
-# Give OpenPeeps time to receive the Accept
-info "Waiting for follow acceptance..."
-sleep 5
-
-# Check if Mastodon is now following Alpha locally
-info "Checking if Alpha has the follow recorded..."
-FOLLOW_DB=$(docker compose -f "$COMPOSE_FILE" exec -T postgres psql -U openpeeps -d openpeeps_alpha -t -c \
-  "SELECT COUNT(*) FROM follows WHERE to_id = (SELECT id::text FROM profiles WHERE handle = 'alice') AND from_id IN (SELECT id::text FROM profiles WHERE uri LIKE '%$MASTO_DOMAIN%');" 2>&1 || echo "0")
-
-if [ "$(echo "$FOLLOW_DB" | tr -d '[:space:]')" -gt 0 ] 2>/dev/null; then
-  pass "Follow edge recorded in OpenPeeps Alpha database"
-else
-  warn "Follow edge not found in DB (may still be processing)"
-  echo "   DB result: $FOLLOW_DB"
-fi
-
-echo ""
-
-# ── 5. Actor resolution across instances ─────────────────────────────────────
-echo "── Cross-instance actor resolution ────────────────────────"
-
-info "Alpha resolving Mastodon actor URL..."
-RESP=$(curl "${CURL_OPTS[@]}" -H "Accept: application/json" \
-  "$ALPHA/.well-known/webfinger?resource=acct:admin@$MASTO_DOMAIN" || true)
-if echo "$RESP" | grep -q 'mastodon'; then
-  pass "Alpha can resolve Mastodon actor via WebFinger"
-else
-  warn "Alpha WebFinger resolution of Mastodon actor failed"
-  echo "   Response: $(echo "$RESP" | head -c 300)"
+  fail "Mastodon did not notify the mentioned account (id: ${MENTION_ID:-none})"
+  echo "   Mastodon has: $(masto_status text "$MENTION_ID")"
 fi
 
 echo ""

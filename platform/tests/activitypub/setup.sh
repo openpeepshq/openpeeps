@@ -9,7 +9,7 @@
 # Prerequisites:
 #   - Docker + docker compose (v2)
 #   - openssl
-#   - Git checkout on the '1028-federation-fedify' branch
+#   - A checkout with the merged federation stack (verified at runtime)
 #
 # Domain layout:
 #   alpha.activity-pub.test.ap.social   → OpenPeeps Alpha
@@ -45,24 +45,22 @@ check_prereqs() {
   docker compose version >/dev/null 2>&1 || { err "docker compose v2 not found"; exit 1; }
 }
 
-# ── Verify the federation branch is checked out ─────────────────────────────
-check_federation_branch() {
+# ── Verify the checkout carries the merged federation stack ──────────────────
+# Federation lives on main since the branch merge; the harness must run from
+# any branch that has the code, so this checks the code, not the branch name.
+check_federation_stack() {
   local repo_root
   repo_root="$(git -C "$SCRIPT_DIR/../../.." rev-parse --show-toplevel 2>/dev/null || true)"
 
   if [ -z "$repo_root" ]; then
-    warn "Could not determine git repo root — skipping branch check."
-    warn "Ensure you are on the '1028-federation-fedify' branch."
+    warn "Could not determine git repo root — skipping the federation-code check."
+    warn "Ensure the checkout has the merged federation stack."
     return
   fi
 
-  local branch
-  branch="$(git -C "$repo_root" rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)"
-
-  if [ "$branch" != "1028-federation-fedify" ]; then
-    err "You are on branch '$branch', not '1028-federation-fedify'."
-    err "The federation test harness requires the federation branch."
-    err "  Switch:  git -C $repo_root checkout 1028-federation-fedify"
+  if [ ! -f "$repo_root/platform/server/src/federation/fedify.ts" ]; then
+    err "Federation server code not found ($repo_root/platform/server/src/federation/fedify.ts)."
+    err "The harness requires a checkout with the merged federation stack."
     exit 1
   fi
 
@@ -70,11 +68,11 @@ check_federation_branch() {
   local migration_dir="$repo_root/platform/core/src/db/pg/sql"
   if ! ls "$migration_dir"/*federation*.sql >/dev/null 2>&1; then
     err "Federation migration not found in $migration_dir"
-    err "Ensure the 1028-federation-fedify branch is checked out."
+    err "The harness requires a checkout with the merged federation stack."
     exit 1
   fi
 
-  ok "On federation branch ($(git -C "$repo_root" rev-parse --short HEAD)), schema files present."
+  ok "Federation stack present ($(git -C "$repo_root" rev-parse --short HEAD), schema files found)."
 }
 
 # ── Ensure .env exists with Mastodon secrets + domain/mode settings ─────────
@@ -259,9 +257,10 @@ wait_for_healthy() {
   info "Waiting for $svc to be healthy (up to ${timeout}s)..."
   while [ "$elapsed" -lt "$timeout" ]; do
     local state
-    state="$(docker compose -f "$COMPOSE_FILE" ps --format '{{.State}}' "$svc" 2>/dev/null || true)"
-    if [ "$state" = "healthy" ] || [ "$state" = "running" ]; then
-      ok "$svc is $state."
+    # Health is empty for services without a healthcheck.
+    state="$(docker compose -f "$COMPOSE_FILE" ps --format '{{.State}}{{.Health}}' "$svc" 2>/dev/null || true)"
+    if [ "$state" = "runninghealthy" ] || [ "$state" = "running" ]; then
+      ok "$svc is up."
       return 0
     fi
     sleep 3
@@ -324,7 +323,7 @@ wait_for_postgres() {
 create_mastodon_admin() {
   local domain="$1"
   local admin_rb
-  admin_rb="$(mktemp /tmp/mastodon-admin.XXXXXX.rb)"
+  admin_rb="$(mktemp /tmp/mastodon-admin.XXXXXX)"
   cat > "$admin_rb" <<RUBY
 admin_role = User.reflect_on_association(:role).klass.find_by(name: "Admin")
 a = Account.find_by(username: "admin", domain: nil)
@@ -351,6 +350,8 @@ u.confirmed_at = Time.current
 u.approved = true
 u.confirmation_sent_at = Time.current
 u.save!(validate: false)
+# A callback resets this on create; a pending account's actor returns 404.
+u.update_columns(approved: true)
 puts "Admin user ready: email=#{u.email} role=#{u.role&.name} confirmed=#{u.confirmed?} approved=#{u.approved?}"
 RUBY
 
@@ -365,7 +366,8 @@ RUBY
 setup_mastodon_db() {
   # Stop any running Mastodon containers so the temporary db:setup / admin-creation
   # containers don't collide on the static IPs (172.50.0.60-62).
-  docker compose -f "$COMPOSE_FILE" stop mastodon-web mastodon-streaming mastodon-sidekiq 2>/dev/null || true
+  # Mastodon 4.3 serves streaming from a separate image; the checks do not use it.
+  docker compose -f "$COMPOSE_FILE" stop mastodon-web mastodon-sidekiq 2>/dev/null || true
 
   info "Setting up Mastodon database schema..."
   docker compose -f "$COMPOSE_FILE" run --rm -T mastodon-web rake db:setup 2>&1 || {
@@ -413,7 +415,7 @@ ON CONFLICT DO NOTHING;
 INSERT INTO roles (id, key, is_default, body, created_at, updated_at)
 VALUES
   (gen_random_uuid(), 'member',
-   true, '{"key":"member","displayName":"Member","capabilities":{"add":["core-local","core-posts-create-*","core-groups-create","core-reports-create","core-profiles-read","core-profiles-follow"],"remove":[],"default":true,"description":"A member of the community"}'::jsonb,
+   true, '{"key":"member","displayName":"Member","capabilities":{"add":["core-local","core-posts-create-*","core-groups-create","core-reports-create","core-profiles-read","core-profiles-follow"]},"remove":[],"default":true,"description":"A member of the community"}'::jsonb,
    now(), now())
 ON CONFLICT DO NOTHING;
 SQL
@@ -461,7 +463,7 @@ main() {
   cd "$SCRIPT_DIR"
 
   check_prereqs
-  check_federation_branch
+  check_federation_stack
   ensure_env
   generate_certs
   setup_hosts
@@ -519,7 +521,7 @@ main() {
   # ── Mastodon ─────────────────────────────────────────────────────────────
   info "=== Mastodon ==="
   setup_mastodon_db
-  docker compose -f "$COMPOSE_FILE" up -d mastodon-web mastodon-streaming mastodon-sidekiq
+  docker compose -f "$COMPOSE_FILE" up -d mastodon-web mastodon-sidekiq
   wait_for_healthy mastodon-web 180
 
   # ── Summary ──────────────────────────────────────────────────────────────
