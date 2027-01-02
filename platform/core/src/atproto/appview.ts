@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, or } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { pgDb } from '../db/pg/client';
 import { atRecords, posts, profiles } from '../db/pg/schema/documents';
 import { follows, replyTo } from '../db/pg/schema/edges';
@@ -142,7 +142,9 @@ export const getAuthorFeed = async (actor: string, limit = 50) => {
     .innerJoin(
       atRecords,
       and(
-        eq(atRecords.postId, posts.id),
+        // `at_records.post_id` is text and `posts.id` is uuid; Postgres
+        // cannot compare the two without a cast.
+        eq(atRecords.postId, sql`${posts.id}::text`),
         eq(atRecords.collection, COLLECTIONS.post),
         isNull(atRecords.deletedAt),
       ),

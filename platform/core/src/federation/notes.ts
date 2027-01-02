@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, isNull } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import { pgDb } from '../db/pg/client';
 import { posts } from '../db/pg/schema/documents';
 import { profiles } from '../db/pg/schema/documents';
@@ -64,7 +64,8 @@ export const loadPublicNote = async (
   const mentionRows = await db
     .select({ uri: profiles.uri })
     .from(mentions)
-    .innerJoin(profiles, eq(mentions.toId, profiles.id))
+    // Edge ids are text, document ids uuid; Postgres cannot compare the two.
+    .innerJoin(profiles, eq(mentions.toId, sql`${profiles.id}::text`))
     .where(
       and(
         eq(mentions.fromId, postId),

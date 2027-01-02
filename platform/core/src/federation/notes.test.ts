@@ -1,15 +1,17 @@
+import type { SQL } from 'drizzle-orm';
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // `loadPublicNote` makes two queries: the posts row (dispatched on the
 // `body` projection) and the mention→profiles join (dispatched on the `uri`
 // projection). The SQL filters that scope the join to federated, non-deleted
 // profiles (`type = 'federated'`, `deletedAt IS NULL`) are Postgres-enforced
-// and are exercised end-to-end by the activitypub harness; this unit test pins
-// the JS-side contract: the join returns the mentionee actor URIs, and the
-// null-`uri` guard drops any row without one (the one condition enforced in
-// code rather than in SQL).
+// and are exercised end-to-end by the activitypub harness. This unit test
+// pins the generated join SQL, the mentionee actor URIs, and the null-`uri`
+// guard.
 const postRows: Array<Record<string, unknown>> = [];
 const mentionRows: Array<Record<string, unknown>> = [];
+let joinCondition: SQL | undefined;
 
 vi.mock('../db/pg/client', () => {
   const makeBuilder = (rows: Array<Record<string, unknown>>) => {
@@ -17,7 +19,10 @@ vi.mock('../db/pg/client', () => {
       then: (resolve: (v: unknown) => void) =>
         Promise.resolve(rows).then(resolve),
       from: () => thenable,
-      innerJoin: () => thenable,
+      innerJoin: (_table: unknown, on: SQL) => {
+        joinCondition = on;
+        return thenable;
+      },
       where: () => thenable,
       limit: () => Promise.resolve(rows),
     };
@@ -65,6 +70,16 @@ describe('loadPublicNote mentionUris', () => {
       'https://mastodon.social/users/bob',
       'https://pleroma.example/users/carol',
     ]);
+  });
+
+  it('joins the text edge id to the uuid profile id with a cast', async () => {
+    postRows.push(notePostRow());
+
+    await loadPublicNote('post-1');
+
+    expect(new PgDialect().sqlToQuery(joinCondition!).sql).toBe(
+      '"mentions"."to_id" = "profiles"."id"::text',
+    );
   });
 
   it('drops mention rows with a null uri', async () => {
