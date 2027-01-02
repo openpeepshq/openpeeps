@@ -1274,6 +1274,12 @@ jobs:
           ref: ${{ needs.set-variables.outputs.full_sha }}
       - name: Check CI invariants
         run: sh scripts/check-ci-invariants.sh
+      - name: Run publish-package-set unit test
+        # The npmjs.com detect logic (scripts/publish-package-set.sh) is
+        # exercised with a stubbed npm: its three classification branches
+        # and the `npm stage list --json` payload guard, which CI itself
+        # only touches against the real registry on pushes to main.
+        run: node scripts/publish-package-set.test.mjs
 
   # Pre-merge run of the publish-lag drift guard (issue #2147, 2026-11-25;
   # delivery exception in the check-openpeeps-pr-readiness skill, section 4).
@@ -1326,40 +1332,23 @@ jobs:
         run: |
           corepack enable
           pnpm install
+          # Pin the npm CLI (image node 24 ships npm that floats): staged
+          # publishing needs `npm stage` (npm >= 11.15.0), used by both
+          # `npm stage list` (detect step) and `npm stage publish` (publish
+          # step), so the pin lives in this shared step rather than in one
+          # call site. Drop it only once the runner image pins an npm >=
+          # 11.15.0 itself.
+          npm install -g npm@11.21.3
       - name: Detect packages to publish
         id: bumped
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
-          # For each publishable package, compare its local version against
-          # what is already published on npmjs.org. If the version differs
-          # (newer locally, or not yet published), include it in the publish set.
-          bumped=""
-          for pair in \
-            "common:platform/common:@openpeepshq/common" \
-            "client:platform/client:@openpeepshq/client" \
-            "react:platform/react:@openpeepshq/react" \
-            "rn-components:platform/rn-components:@openpeepshq/rn-components" \
-            "core:platform/core:@openpeepshq/core" \
-            "worker:platform/worker:@openpeepshq/worker" \
-            "cli:platform/cli:@openpeepshq/cli" \
-            "i18n:platform/i18n:@openpeepshq/i18n" \
-            "fetch-client:libraries/fetch-client:@openpeepshq/fetch-client" \
-            "greenscreen:libraries/greenscreen:@openpeepshq/greenscreen" \
-            "react-ui:libraries/react-ui:@openpeepshq/react-ui" \
-            "geocoder:libraries/geocoder:@openpeepshq/geocoder"; do
-            short=$(echo "$pair" | cut -d: -f1)
-            dir=$(echo "$pair" | cut -d: -f2)
-            pkg=$(echo "$pair" | cut -d: -f3)
-            local_ver=$(node -p "require('./${dir}/package.json').version")
-            registry_ver=$(npm view "$pkg" version 2>/dev/null || echo "not-published")
-            if [ "$local_ver" != "$registry_ver" ]; then
-              bumped="$bumped $short"
-              echo "  $short: ${local_ver} (local) != ${registry_ver} (npm) -> publish"
-            else
-              echo "  $short: ${local_ver} (already published) -> skip"
-            fi
-          done
-          echo "bumped=${bumped}" >> $FORGEJO_OUTPUT
-          echo "Packages to publish: ${bumped:-none}"
+          # Classifies every publishable package (published / staged /
+          # publish) with a stubbed-npm unit test:
+          # scripts/publish-package-set.test.mjs. The single `bumped=` line
+          # on stdout is the step output.
+          sh scripts/publish-package-set.sh >> "$FORGEJO_OUTPUT"
       - name: Build bumped publishable libraries
         if: steps.bumped.outputs.bumped != ''
         run: |
@@ -1402,17 +1391,19 @@ jobs:
           } > .npmrc
           eval pnpm -r publish "$publish_filters" --access private --no-git-checks --ignore-scripts
 
-          # npmjs.com (same versions, public scoped packages)
-          if [ -z "${NPM_TOKEN}" ]; then
-            echo "NPM_TOKEN secret is required to publish @openpeepshq to npmjs.com" >&2
-            exit 1
-          fi
+          # npmjs.com (same versions, public scoped packages): staged only, a
+          # maintainer approves them with 2FA (see .forgejo/README.md).
+          # Packed with pnpm because npm does not resolve `workspace:` ranges.
           {
             echo "@openpeepshq:registry=https://registry.npmjs.org/"
             echo "//registry.npmjs.org/:_authToken=${NPM_TOKEN}"
             echo "//registry.npmjs.org/:always-auth=true"
           } > .npmrc
-          eval pnpm -r publish "$publish_filters" --access public --no-git-checks --ignore-scripts
+          tarballs=$(mktemp -d)
+          eval pnpm -r "$publish_filters" pack --pack-destination "$tarballs"
+          for tarball in "$tarballs"/*.tgz; do
+            npm stage publish "$tarball" --access public --ignore-scripts
+          done
 
       # The post-publish backstop of the publish-lag drift guard
       # (issue #2147, 2026-11-25). The same check runs pre-merge as the
