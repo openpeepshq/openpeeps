@@ -114,8 +114,10 @@ export const resolveRemoteIdentity = async (
 ): Promise<ProfileWithMeta | undefined> => {
   if (!identity) return undefined;
 
-  // Deny hosts on the federation blocklist (deny wins).
-  if (!(await peerHostAllowed(identity.domain))) return undefined;
+  // Deny hosts on the federation blocklist (deny wins). `peerHostAllowed`
+  // takes a URL and rejects a scheme-less string (see `discovery.ts` review #1).
+  if (!(await peerHostAllowed(new URL(`https://${identity.domain}/`))))
+    return undefined;
 
   const existing = await findProfileByHandleAndDomain(
     identity.handle,

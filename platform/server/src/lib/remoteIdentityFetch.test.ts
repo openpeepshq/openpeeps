@@ -4,32 +4,31 @@
  * actor document onto the same `RemoteActorInput` shape the inbound Create
  * listener uses, and the transport guards (request timeout + post-resolution
  * `peerHostAllowed` on the actor URL, mirroring `resolveRemoteAccount`) must
- * be in place. `@openpeepshq/core/federation` is mocked wholesale so the real
- * (config/DB-backed) `hostnameOf` never loads, matching the mock-the-gate
- * style of `federateFollow.test.ts`.
+ * be in place. Config is stubbed; the real `peerHostAllowed` runs so a bare
+ * string or an off-allowlist actor host is decided by the same check
+ * production uses.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+const testConfig = vi.hoisted(() => ({
+  allowedHosts: ['mastodon.social'] as string[],
+  blockedHosts: [] as string[],
+}));
+
 const h = vi.hoisted(() => ({
   getActiveFederation: vi.fn(),
-  // The real `hostnameOf` (config/DB-backed barrel) is out; this default
-  // mirrors its URL behaviour for the test doubles.
-  hostnameOfImpl: (value: string | URL) => {
-    try {
-      return new URL(String(value)).hostname.toLowerCase() || null;
-    } catch {
-      return null;
-    }
-  },
-  hostnameOf: vi.fn(),
-  peerHostAllowed: vi.fn(),
   config: vi.fn(),
 }));
 
-vi.mock('@openpeepshq/core/federation', () => ({
-  hostnameOf: h.hostnameOf,
-  peerHostAllowed: h.peerHostAllowed,
-}));
+vi.mock('@openpeepshq/core/federation', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('@openpeepshq/core/federation')>();
+  return {
+    hostnameOf: vi.fn(actual.hostnameOf),
+    // Spied, not replaced: the real allow/block decision stays in place.
+    peerHostAllowed: vi.fn(actual.peerHostAllowed),
+  };
+});
 
 vi.mock('@openpeepshq/core/config', () => ({
   config: h.config,
@@ -54,6 +53,7 @@ vi.mock('@fedify/fedify/vocab', () => ({
 }));
 
 import { Object as ApObject } from '@fedify/fedify/vocab';
+import { hostnameOf, peerHostAllowed } from '@openpeepshq/core/federation';
 import { fedifyRemoteIdentityFetcher } from './remoteIdentityFetch';
 
 const ACTOR = {
@@ -102,13 +102,17 @@ const activeFederation = (ctx: CtxOverrides) => ({
 const fromJsonLd = () => ApObject.fromJsonLd as ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
+  vi.clearAllMocks();
   fromJsonLd().mockReset().mockResolvedValue(ACTOR);
   h.getActiveFederation.mockReset();
-  h.hostnameOf.mockReset().mockImplementation(h.hostnameOfImpl);
-  // Default: the resolved actor host is on the federation allowlist.
-  h.peerHostAllowed.mockReset().mockResolvedValue(true);
+  testConfig.allowedHosts = ['mastodon.social'];
+  testConfig.blockedHosts = [];
   h.config.mockReset().mockResolvedValue({
     activityPub: { federation: { requestTimeout: 5000 } },
+    federation: {
+      allowedHosts: testConfig.allowedHosts,
+      blockedHosts: testConfig.blockedHosts,
+    },
   });
 });
 
@@ -181,17 +185,32 @@ describe('fedifyRemoteIdentityFetcher failure paths', () => {
   });
 
   it('returns undefined when the resolved actor host is not on the allowlist', async () => {
-    // The WebFinger host is allowlisted, but the self link points to a
-    // different (non-allowlisted) host; the post-resolution `peerHostAllowed`
-    // check on the actor URL must reject it (mirrors `resolveRemoteAccount`).
-    h.peerHostAllowed.mockResolvedValue(false);
-    h.getActiveFederation.mockReturnValue(activeFederation({}));
+    // The WebFinger host is allowlisted, but the self link and actor id
+    // point at a different host that is off the allowlist. The real
+    // post-resolution gate must reject that actor URL.
+    const offHost = new URL('https://evil.example/users/alice');
+    fromJsonLd().mockResolvedValue({ ...ACTOR, id: offHost });
+    h.getActiveFederation.mockReturnValue(
+      activeFederation({
+        lookupWebFinger: vi.fn(async () => ({
+          subject: 'https://mastodon.social/@alice',
+          links: [
+            {
+              rel: 'self',
+              type: 'application/activity+json',
+              href: 'https://evil.example/users/alice',
+            },
+          ],
+        })),
+      }),
+    );
     await expect(
       fedifyRemoteIdentityFetcher(identity),
     ).resolves.toBeUndefined();
-    // The guard ran against the resolved actor's domain (from `hostnameOf`).
-    expect(h.hostnameOf).toHaveBeenCalledWith(ACTOR.id);
-    expect(h.peerHostAllowed).toHaveBeenCalledWith('mastodon.social');
+    expect(peerHostAllowed).toHaveBeenCalledTimes(1);
+    const gateArg = vi.mocked(peerHostAllowed).mock.calls[0][0] as URL;
+    expect(gateArg).toBeInstanceOf(URL);
+    expect(gateArg.hostname).toBe('evil.example');
   });
 });
 
@@ -311,9 +330,11 @@ describe('fedifyRemoteIdentityFetcher success mapping', () => {
     expect(ctx.lookupWebFinger).toHaveBeenCalledWith(
       'acct:alice@mastodon.social',
     );
-    expect(h.hostnameOf).toHaveBeenCalledWith(ACTOR.id);
-    // The resolved actor host is re-checked against the allowlist.
-    expect(h.peerHostAllowed).toHaveBeenCalledWith('mastodon.social');
+    // The resolved actor host is re-checked as a URL, not a bare domain.
+    expect(peerHostAllowed).toHaveBeenCalledTimes(1);
+    const gateArg = vi.mocked(peerHostAllowed).mock.calls[0][0] as URL;
+    expect(gateArg).toBeInstanceOf(URL);
+    expect(gateArg.hostname).toBe('mastodon.social');
   });
 
   it('falls back to the queried domain when the actor id has no hostname', async () => {
@@ -325,7 +346,7 @@ describe('fedifyRemoteIdentityFetcher success mapping', () => {
         ...ACTOR,
         id: new URL('https://mastodon.social/users/alice#me'),
       });
-    h.hostnameOf.mockImplementationOnce(() => null);
+    vi.mocked(hostnameOf).mockReturnValueOnce(null);
 
     const result = await fedifyRemoteIdentityFetcher(identity);
 

@@ -1,7 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+// `../config` is the only federation dependency stubbed wholesale: the real
+// `../federation/peers` module must run, because a stubbed gate can accept a
+// bare domain the real `new URL` rejects. `peerHostAllowed` is wrapped in a
+// spy so the real allow/block decision runs while the call shape stays
+// assertable. Profiles and actors stay stubbed so no row is read or written.
+const testConfig = vi.hoisted(() => ({
+  allowedHosts: [] as string[],
+  blockedHosts: [] as string[],
+}));
+
 const state = vi.hoisted(() => ({
-  hostAllowed: true,
   existing: undefined as
     | { id: string; handle: string; activityPub?: { domain: string } }
     | undefined,
@@ -19,14 +28,22 @@ const state = vi.hoisted(() => ({
   fetchError: undefined as unknown,
 }));
 
-vi.mock('../federation/peers', () => ({
-  peerHostAllowed: async () => state.hostAllowed,
+vi.mock('../config', () => ({
+  config: vi.fn(),
 }));
-
+vi.mock('../federation/peers', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../federation/peers')>();
+  return {
+    ...actual,
+    // Spied, not replaced: `vi.clearAllMocks()` clears the call history but
+    // keeps the real implementation, so every case still runs the real
+    // allow/block decision.
+    peerHostAllowed: vi.fn(actual.peerHostAllowed),
+  };
+});
 vi.mock('../federation/profiles', () => ({
-  findProfileByHandleAndDomain: async () => state.existing,
+  findProfileByHandleAndDomain: vi.fn(),
 }));
-
 vi.mock('../federation/actors', () => ({
   upsertRemoteActor: async (input: unknown) => {
     state.upserted = input;
@@ -37,15 +54,33 @@ vi.mock('../federation/actors', () => ({
   },
 }));
 
+import { config } from '../config';
+import { peerHostAllowed } from '../federation/peers';
+import { findProfileByHandleAndDomain } from '../federation/profiles';
 import { parseRemoteIdentity, resolveRemoteIdentity } from './remoteResolver';
 
+const allowMastodon = () => {
+  testConfig.allowedHosts = ['mastodon.social'];
+  testConfig.blockedHosts = [];
+  vi.mocked(config).mockResolvedValue({
+    federation: {
+      allowedHosts: testConfig.allowedHosts,
+      blockedHosts: testConfig.blockedHosts,
+    },
+  } as never);
+};
+
 beforeEach(() => {
-  state.hostAllowed = true;
+  vi.clearAllMocks();
+  allowMastodon();
   state.existing = undefined;
   state.fetched = undefined;
   state.fetchCalls = 0;
   state.upserted = null;
   state.fetchError = undefined;
+  vi.mocked(findProfileByHandleAndDomain).mockImplementation(
+    async () => state.existing as never,
+  );
 });
 
 describe('parseRemoteIdentity', () => {
@@ -170,21 +205,62 @@ describe('resolveRemoteIdentity', () => {
       displayName: 'Alice',
     });
     expect(result.handle).toBe('alice');
+    // The real gate must see a URL whose hostname is the queried domain.
+    // A regression to a bare domain fails the real `new URL` check.
+    expect(peerHostAllowed).toHaveBeenCalledTimes(1);
+    const gateArg = vi.mocked(peerHostAllowed).mock.calls[0][0] as URL;
+    expect(gateArg).toBeInstanceOf(URL);
+    expect(gateArg.hostname).toBe('mastodon.social');
   });
 
-  it('denies a blocked host without fetching', async () => {
-    state.hostAllowed = false;
+  it('gates the queried host before the profile lookup and before the fetch', async () => {
+    state.fetched = {
+      uri: 'https://mastodon.social/users/alice',
+      handle: 'alice',
+      domain: 'mastodon.social',
+    };
+    const fetcher = vi.fn(async () => {
+      state.fetchCalls += 1;
+      return state.fetched;
+    });
+    await resolveRemoteIdentity(
+      parseRemoteIdentity('@alice@mastodon.social'),
+      fetcher,
+    );
+    const gateOrder = vi.mocked(peerHostAllowed).mock.invocationCallOrder[0];
+    const lookupOrder = vi.mocked(findProfileByHandleAndDomain).mock
+      .invocationCallOrder[0];
+    const fetchOrder = fetcher.mock.invocationCallOrder[0];
+    expect(gateOrder).toBeLessThan(lookupOrder);
+    expect(lookupOrder).toBeLessThan(fetchOrder);
+  });
+
+  it('denies a host off the allowlist without looking it up or fetching', async () => {
+    // Real denial: the queried host is simply off the allowlist. A stubbed
+    // gate would hide a regression that skipped the check or passed a bare
+    // domain the real `new URL` rejects.
+    testConfig.allowedHosts = ['other.example'];
+    vi.mocked(config).mockResolvedValue({
+      federation: {
+        allowedHosts: testConfig.allowedHosts,
+        blockedHosts: testConfig.blockedHosts,
+      },
+    } as never);
     const fetcher = vi.fn(async () => {
       state.fetchCalls += 1;
       return state.fetched;
     });
     const result = await resolveRemoteIdentity(
-      parseRemoteIdentity('@alice@blocked.example'),
+      parseRemoteIdentity('@alice@mastodon.social'),
       fetcher,
     );
     expect(result).toBeUndefined();
     expect(state.fetchCalls).toBe(0);
-    state.hostAllowed = true;
+    expect(findProfileByHandleAndDomain).not.toHaveBeenCalled();
+    expect(peerHostAllowed).toHaveBeenCalledTimes(1);
+    const gateArg = vi.mocked(peerHostAllowed).mock.calls[0][0] as URL;
+    expect(gateArg).toBeInstanceOf(URL);
+    expect(gateArg.hostname).toBe('mastodon.social');
   });
 
   it('resolves undefined when the fetch fails', async () => {

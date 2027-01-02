@@ -88,7 +88,7 @@ export const fedifyRemoteIdentityFetcher: RemoteIdentityFetcher = async (
   // one we WebFingered; re-check the resolved actor URL against the
   // federation allowlist before ingesting it (mirrors `resolveRemoteAccount`).
   const actorDomain = hostnameOf(actor.id) ?? identity.domain;
-  if (!(await peerHostAllowed(actorDomain))) return undefined;
+  if (!(await peerHostAllowed(actor.id))) return undefined;
 
   return {
     uri: actor.id.href,
