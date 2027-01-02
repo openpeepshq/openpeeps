@@ -327,6 +327,7 @@ const note = (content = 'hello') =>
     creatorId: 'local-profile-1',
     content,
     published: '2026-01-01T00:00:00.000Z',
+    edited: null,
     inReplyToUri: null,
     mentionUris: ['https://remote.example/users/mentioned'],
   }) as never;
@@ -433,6 +434,21 @@ describe('fetched Update/Delete objects (review round 4 item 1)', () => {
 // starts with the followers collection and appends remote mention URIs — the
 // Fedify 2.4.6 `ccs` plural-constructor quirk that must not be "simplified".
 describe('noteObjectFor (shared Note shape)', () => {
+  it('carries `updated` only for an edited note', () => {
+    const updatedOf = (edited: string | null) =>
+      (
+        noteObjectFor(stubCtx(), {
+          ...(note() as object),
+          edited,
+        } as never) as unknown as { updated?: Temporal.Instant }
+      ).updated?.epochMilliseconds;
+
+    expect(updatedOf('2026-01-02T00:00:00.000Z')).toBe(
+      Date.parse('2026-01-02T00:00:00.000Z'),
+    );
+    expect(updatedOf(null)).toBeUndefined();
+  });
+
   it('CCs = followers collection + remote mention URIs, in order', () => {
     const result = noteObjectFor(stubCtx(), note('x')) as unknown as {
       ccs: URL[];

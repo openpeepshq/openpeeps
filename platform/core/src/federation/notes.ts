@@ -1,14 +1,16 @@
-import { and, eq, isNotNull, isNull } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import { pgDb } from '../db/pg/client';
 import { posts } from '../db/pg/schema/documents';
 import { profiles } from '../db/pg/schema/documents';
-import { mentions } from '../db/pg/schema/edges';
+import { entries, mentions } from '../db/pg/schema/edges';
 
 export type PublicNote = {
   id: string;
   creatorId: string;
   content: string;
   published: string;
+  /** Time of the last edit after publishing; `null` if never edited. */
+  edited: string | null;
   inReplyToUri: string | null;
   /**
    * Actor URIs of remote (federated) profiles mentioned in the note.
@@ -48,6 +50,7 @@ export const loadPublicNote = async (
       body: posts.body,
       inReplyToUri: posts.inReplyToUri,
       createdAt: posts.createdAt,
+      publishedAt: posts.publishedAt,
       deletedAt: posts.deletedAt,
     })
     .from(posts)
@@ -61,6 +64,19 @@ export const loadPublicNote = async (
     .limit(1);
   if (!row || row.type !== 'note' || row.visibility !== 'public') return null;
   const body = (row.body ?? {}) as PostBody;
+  // The edit entry, not `posts.updatedAt`: publishing a draft bumps that too.
+  // Take the latest edit and decide the publish boundary here. `entries.id`
+  // is a uuidv7, so the id order breaks a same-millisecond tie.
+  const [edit] = await db
+    .select({ editedAt: entries.createdAt })
+    .from(entries)
+    .where(
+      and(eq(entries.toId, postId), sql`${entries.body}->>'type' = 'edit'`),
+    )
+    .orderBy(desc(entries.createdAt), desc(entries.id))
+    .limit(1);
+  const edited =
+    edit?.editedAt && edit.editedAt > row.publishedAt! ? edit.editedAt : null;
   const mentionRows = await db
     .select({ uri: profiles.uri })
     .from(mentions)
@@ -80,6 +96,7 @@ export const loadPublicNote = async (
     creatorId: row.creatorId,
     content: body.content ?? '',
     published: row.createdAt,
+    edited,
     inReplyToUri: row.inReplyToUri,
     mentionUris,
   };

@@ -1,15 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-// `loadPublicNote` makes two queries: the posts row (dispatched on the
-// `body` projection) and the mention→profiles join (dispatched on the `uri`
-// projection). The SQL filters that scope the join to federated, non-deleted
-// profiles (`type = 'federated'`, `deletedAt IS NULL`) are Postgres-enforced
-// and are exercised end-to-end by the activitypub harness; this unit test pins
-// the JS-side contract: the join returns the mentionee actor URIs, and the
-// null-`uri` guard drops any row without one (the one condition enforced in
-// code rather than in SQL).
+// `loadPublicNote` makes three queries: the posts row (dispatched on the
+// `body` projection), the latest edit entry (`editedAt`) and the
+// mention→profiles join (dispatched on the `uri` projection). The SQL
+// filters that scope the join to federated, non-deleted profiles
+// (`type = 'federated'`, `deletedAt IS NULL`) are Postgres-enforced and
+// are exercised end-to-end by the activitypub harness. This unit test
+// pins the JS-side contract: an edit at or before `publishedAt` is not
+// an edit, the join returns the mentionee actor URIs, and the null-`uri`
+// guard drops any row without one.
 const postRows: Array<Record<string, unknown>> = [];
 const mentionRows: Array<Record<string, unknown>> = [];
+const editRows: Array<Record<string, unknown>> = [];
 
 vi.mock('../db/pg/client', () => {
   const makeBuilder = (rows: Array<Record<string, unknown>>) => {
@@ -19,6 +21,7 @@ vi.mock('../db/pg/client', () => {
       from: () => thenable,
       innerJoin: () => thenable,
       where: () => thenable,
+      orderBy: () => thenable,
       limit: () => Promise.resolve(rows),
     };
     return thenable;
@@ -26,7 +29,13 @@ vi.mock('../db/pg/client', () => {
   return {
     pgDb: () => ({
       select: (selection: Record<string, unknown>) =>
-        makeBuilder('body' in selection ? postRows : mentionRows),
+        makeBuilder(
+          'body' in selection
+            ? postRows
+            : 'editedAt' in selection
+              ? editRows
+              : mentionRows,
+        ),
     }),
   };
 });
@@ -41,7 +50,40 @@ const notePostRow = () => ({
   body: { content: 'hello' },
   inReplyToUri: null,
   createdAt: '2026-01-01T00:00:00.000Z',
+  publishedAt: '2026-01-01T00:00:00.000Z',
   deletedAt: null,
+});
+
+describe('loadPublicNote edited', () => {
+  beforeEach(() => {
+    postRows.length = 0;
+    mentionRows.length = 0;
+    editRows.length = 0;
+  });
+
+  it('returns the time of the latest edit', async () => {
+    postRows.push(notePostRow());
+    editRows.push({ editedAt: '2026-01-02T00:00:00.000Z' });
+
+    expect((await loadPublicNote('post-1'))?.edited).toBe(
+      '2026-01-02T00:00:00.000Z',
+    );
+  });
+
+  it('is null for a note that was never edited', async () => {
+    postRows.push(notePostRow());
+
+    expect((await loadPublicNote('post-1'))?.edited).toBeNull();
+  });
+
+  it('is null when the latest edit is not after publishing', async () => {
+    // A draft edit can leave an `edit` entry whose time is before publish.
+    // Publishing is not an edit, so Mastodon must not see `updated`.
+    postRows.push(notePostRow());
+    editRows.push({ editedAt: '2025-12-31T00:00:00.000Z' });
+
+    expect((await loadPublicNote('post-1'))?.edited).toBeNull();
+  });
 });
 
 describe('loadPublicNote mentionUris', () => {

@@ -117,6 +117,8 @@ export const noteObjectFor = (ctx: Context<void>, note: PublicNote) =>
       mediaType: 'text/markdown',
     }),
     published: asInstant(note.published),
+    // Mastodon ignores an edit's new text unless `updated` is set.
+    updated: note.edited ? asInstant(note.edited) : undefined,
     to: PUBLIC_COLLECTION,
     ccs: [
       ctx.getFollowersUri(note.creatorId),

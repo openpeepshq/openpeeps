@@ -35,6 +35,7 @@ const note = {
   creatorId: 'local-1',
   content: 'hello',
   published: '2026-01-01T00:00:00.000Z',
+  edited: null,
   inReplyToUri: null,
   mentionUris: [],
 };
@@ -88,6 +89,36 @@ describe('federateNoteUpdate', () => {
     expect(opts).toEqual({ preferSharedInbox: true });
     expect(recordApActivityMock).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'Update', direction: 'out' }),
+    );
+  });
+
+  it('still sends an Update when the loaded note carries an edit time', async () => {
+    // The pushed Update names the Note URI; the newer `updated` is on the
+    // Note the remote server then fetches. This pins that an edited note
+    // still takes the Update path, not the never-edited mock above.
+    loadLocalActorMock.mockResolvedValue(localActor);
+    loadPublicNoteMock.mockResolvedValue({
+      ...note,
+      edited: '2026-01-02T00:00:00.000Z',
+    });
+    const federation = makeFederation();
+
+    await federateNoteUpdate(federation, 'http://origin', {
+      id: 'post-1',
+      creatorId: 'local-1',
+      visibility: 'public',
+      data: { type: 'note' },
+    });
+
+    expect(federation.sendActivity).toHaveBeenCalledTimes(1);
+    const [, , activity] = federation.sendActivity.mock.calls[0];
+    expect(activity).toBeInstanceOf(Update);
+    expect(recordApActivityMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'Update',
+        direction: 'out',
+        objectUri: 'http://origin/ap/objects/post-1',
+      }),
     );
   });
 
