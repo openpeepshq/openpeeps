@@ -1121,9 +1121,9 @@
       "muting": "muting…",
       "turnOffCamera": "Turn off Camera",
       "turningOffCamera": "Turning off…",
-      "removeSuccess": "Participant removed from the jam",
-      "removeError": "Failed to remove participant",
-      "removeConfirm": "Remove this person from the jam? They will not be able to rejoin."
+      "blockSuccess": "Participant blocked from the jam",
+      "blockError": "Failed to block the participant",
+      "blockConfirm": "Block this person from the jam? They will not be able to rejoin."
     },
     "waitingRoom": {
       "joinedToastOne": "{{count}} person joined the waiting room!",
@@ -1180,7 +1180,7 @@
       "sendTitle": "Send Message",
       "openEveryoneTitle": "Chat with Everyone",
       "noMessages": "No messages found",
-      "wasRemoved": "was removed from the jam",
+      "wasRemoved": "was blocked from the jam",
       "deleteTitle": "Delete message",
       "deleteConfirm": "Are you sure you want to delete this message?",
       "delete": "Delete",
@@ -1194,7 +1194,7 @@
       "noParticipants": "No participants found",
       "connectionLost": "Connection lost",
       "observers": "OBSERVERS",
-      "banned": "REMOVED",
+      "banned": "BLOCKED",
       "unban": "Allow back in",
       "unbanError": "Failed to re-allow profile"
     },
@@ -1297,7 +1297,7 @@
     "participantMenu": {
       "muteInChat": "Mute In Chat",
       "turnOffCamera": "Turn Off Camera",
-      "removeFromJam": "Remove from Jam"
+      "blockFromJam": "Block from Jam"
     },
     "scheduler": {
       "pickDateTime": "Select a later date and time for your jam:",
@@ -1344,7 +1344,7 @@
       "autoRsvpInProgress": "Registering you for this event…",
       "autoRsvpError": "Failed to register for this event.",
       "reconnecting": "Reconnecting to the jam…",
-      "removedFromJam": "You were removed from this jam."
+      "removedFromJam": "You were blocked from this jam."
     },
     "participant": {
       "showEveryone": "Show everyone",
@@ -4285,7 +4285,7 @@
     "eventWaitlistNotOpen": "The waitlist is only open when this event is full.",
     "eventWaitlistNeedsDate": "Choose a date to join the waitlist.",
     "jamNotOpen": "This jam is not open.",
-    "jamBanned": "You have been removed from this jam and cannot rejoin.",
+    "jamBanned": "You have been blocked from this jam and cannot rejoin.",
     "jamsUnavailable": "Jams are unavailable because LiveKit is not connected.",
     "jamRsvpRequired": "You must RSVP yes to join this event.",
     "jamGuestPassRequired": "Sign in, or create a guest pass, to join this jam.",
@@ -4320,8 +4320,8 @@
     "invalidCategoryPath": "Invalid category path.",
     "jamActivityForbidden": "You can only report your own activity for this jam.",
     "jamParticipantRequired": "You are not a participant in this jam.",
-    "jamModeratorSelfRemoval": "A moderator cannot remove themselves.",
-    "jamModeratorNotRemovable": "A jam moderator cannot be removed from the jam.",
+    "jamModeratorSelfBlock": "A moderator cannot block themselves.",
+    "jamModeratorNotBlockable": "A jam moderator cannot be blocked from the jam.",
     "jamExportForbidden": "You cannot export attendees for this jam.",
     "eventExportForbidden": "You cannot export RSVPs for this event.",
     "subscriptionRequired": "Subscription needed",

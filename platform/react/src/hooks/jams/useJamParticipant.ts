@@ -100,14 +100,14 @@ export const useJamParticipantRemove = ({
         occurrence ? { occurrence } : undefined,
       );
       onSuccess(
-        t('jams.participants.removeSuccess', {
-          defaultValue: 'Participant removed from the jam',
+        t('jams.participants.blockSuccess', {
+          defaultValue: 'Participant blocked from the jam',
         }),
       );
     } catch {
       onError(
-        t('jams.participants.removeError', {
-          defaultValue: 'Failed to remove participant',
+        t('jams.participants.blockError', {
+          defaultValue: 'Failed to block the participant',
         }),
       );
     }

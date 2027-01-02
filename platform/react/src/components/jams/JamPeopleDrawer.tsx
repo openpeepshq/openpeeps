@@ -364,7 +364,7 @@ function WaitingRoomAvatar({
 /**
  * A banned-sublist row. Splits into its own component so the per-id
  * `useProfile(id)` only fires when the row is actually mounted — i.e. when the
- * moderator expands the "Removed" sublist — instead of a full profile-directory
+ * moderator expands the "Blocked" sublist — instead of a full profile-directory
  * fetch up front.
  */
 function BannedProfileRow({

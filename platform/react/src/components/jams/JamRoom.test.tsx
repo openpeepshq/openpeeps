@@ -170,7 +170,7 @@ describe('JamRoom tab-close warning', () => {
   });
 });
 
-describe('JamRoom removed-from-jam panel (issue #303 round-13)', () => {
+describe('JamRoom blocked-from-jam panel (issue #303 round-13)', () => {
   let root: Root | undefined;
   let container: HTMLDivElement | undefined;
 
@@ -203,13 +203,13 @@ describe('JamRoom removed-from-jam panel (issue #303 round-13)', () => {
     });
   };
 
-  it('renders the dedicated "removed from this jam" panel with a view-event link', () => {
+  it('renders the dedicated "blocked from this jam" panel with a view-event link', () => {
     roomStateRef.removedFromJam = true;
     mount();
-    // The jam-removed copy (NOT the RSVP `removedMessage`), the jam title,
+    // The jam-blocked copy (NOT the RSVP `removedMessage`), the jam title,
     // and a link to the post.
     expect(container?.textContent).toContain('Test jam');
-    expect(container?.textContent).toContain('You were removed from this jam.');
+    expect(container?.textContent).toContain('You were blocked from this jam.');
     const link = container?.querySelector<HTMLAnchorElement>(
       'a[href="/posts/post"]',
     );
@@ -225,7 +225,7 @@ describe('JamRoom removed-from-jam panel (issue #303 round-13)', () => {
     roomStateRef.removedFromJam = false;
     mount();
     expect(container?.textContent).not.toContain(
-      'You were removed from this jam.',
+      'You were blocked from this jam.',
     );
   });
 });

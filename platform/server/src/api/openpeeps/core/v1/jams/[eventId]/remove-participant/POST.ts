@@ -50,8 +50,8 @@ export const apiEndpoint = endpoint({
   await ensureJamModeration(event, jamEvent);
 
   if (profile.id === input.identity) {
-    throw unprocessableRequest('A moderator cannot remove themselves', {
-      errorKey: 'error.jamModeratorSelfRemoval',
+    throw unprocessableRequest('A moderator cannot block themselves', {
+      errorKey: 'error.jamModeratorSelfBlock',
     });
   }
 
@@ -61,8 +61,8 @@ export const apiEndpoint = endpoint({
   // `error.jamBanned`, and unable to lift their own ban.
   if (canModerateJam({ id: input.identity }, jamEvent)) {
     throw unprocessableRequest(
-      'A jam moderator cannot be removed from the jam',
-      { errorKey: 'error.jamModeratorNotRemovable' },
+      'A jam moderator cannot be blocked from the jam',
+      { errorKey: 'error.jamModeratorNotBlockable' },
     );
   }
 

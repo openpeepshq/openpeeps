@@ -50,7 +50,7 @@ jest.mock('react-native', () => ({
   ScrollView: (props: { children?: unknown }) =>
     React.createElement('ScrollView', null, props.children),
   // Records every press handler in render order so a test can fire the
-  // "Removed" header toggle (the only Pressable when the drawer has no
+  // "Blocked" header toggle (the only Pressable when the drawer has no
   // participants / waiting room — see the round-15 suggestion-2 case).
   Pressable: (props: { children?: unknown; onPress?: () => void }) => {
     if (props.onPress) mockPressHandlers.push(props.onPress);
@@ -114,12 +114,12 @@ jest.mock('@openpeepshq/react', () => ({
     reject: () => {},
     // Mirror the real hook's banned-sublist contract (the drawer reads
     // bannedIds/liftingId/liftBan when isModerator is true); empty keeps the
-    // "Removed" section hidden so these assertions stay on the Observers pin.
+    // "Blocked" section hidden so these assertions stay on the Observers pin.
     bannedIds: mockBannedIds,
     liftingId: null,
     liftBan: () => {},
   }),
-  // The "Removed" sublist row resolves each banned id through
+  // The "Blocked" sublist row resolves each banned id through
   // `openpeepsApi.useProfile(id).data`; returning `undefined` exercises the
   // unresolved fallback (the full profile id) that round-15 suggestion 2 pins.
   useOpenpeeps: () => ({
@@ -387,7 +387,7 @@ describe('JamPeopleDrawer waiting-room stream error (RN, web/native parity)', ()
   });
 });
 
-describe('JamPeopleDrawer "Removed" sublist fallback (RN, issue #303 round-15 suggestion 2)', () => {
+describe('JamPeopleDrawer "Blocked" sublist fallback (RN, issue #303 round-15 suggestion 2)', () => {
   // Independent of the observers renderDrawer: the fallback case needs a
   // moderator with a non-empty banned list but no waiting room / participants,
   // which the observers helper (isModerator === waitingRoom) cannot express.

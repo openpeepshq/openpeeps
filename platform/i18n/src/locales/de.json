@@ -1116,9 +1116,9 @@
       "muting": "Wird stummgeschaltet…",
       "turnOffCamera": "Kamera ausschalten",
       "turningOffCamera": "Wird ausgeschaltet…",
-      "removeSuccess": "Teilnehmer wurde aus dem Jam entfernt",
-      "removeError": "Teilnehmer konnte nicht entfernt werden",
-      "removeConfirm": "Diese Person aus dem Jam entfernen? Sie kann nicht wieder beitreten."
+      "blockSuccess": "Teilnehmer wurde aus dem Jam blockiert",
+      "blockError": "Teilnehmer konnte nicht blockiert werden",
+      "blockConfirm": "Diese Person aus dem Jam blockieren? Sie kann nicht wieder beitreten."
     },
     "waitingRoom": {
       "joinedToastOne": "{{count}} Person ist dem Warteraum beigetreten!",
@@ -1175,7 +1175,7 @@
       "sendTitle": "Nachricht senden",
       "openEveryoneTitle": "Mit allen chatten",
       "noMessages": "Keine Nachrichten gefunden",
-      "wasRemoved": "wurde aus dem Jam entfernt",
+      "wasRemoved": "wurde aus dem Jam blockiert",
       "deleteTitle": "Nachricht löschen",
       "deleteConfirm": "Möchten Sie diese Nachricht wirklich löschen?",
       "delete": "Löschen",
@@ -1189,7 +1189,7 @@
       "noParticipants": "Keine Teilnehmenden gefunden",
       "connectionLost": "Verbindung unterbrochen",
       "observers": "BEOBACHTER",
-      "banned": "ENTFERNT",
+      "banned": "BLOCKIERT",
       "unban": "Wieder zulassen",
       "unbanError": "Profil konnte nicht wieder zugelassen werden"
     },
@@ -1288,7 +1288,7 @@
     "participantMenu": {
       "muteInChat": "Im Chat stummschalten",
       "turnOffCamera": "Kamera ausschalten",
-      "removeFromJam": "Aus Jam entfernen"
+      "blockFromJam": "Aus Jam blockieren"
     },
     "scheduler": {
       "pickDateTime": "Wählen Sie Datum und Uhrzeit für Ihren Jam:",
@@ -1335,7 +1335,7 @@
       "autoRsvpInProgress": "Sie werden für diese Veranstaltung angemeldet…",
       "autoRsvpError": "Anmeldung zu dieser Veranstaltung fehlgeschlagen.",
       "reconnecting": "Verbindung zum Jam wird wiederhergestellt…",
-      "removedFromJam": "Sie wurden aus diesem Jam entfernt."
+      "removedFromJam": "Sie wurden aus diesem Jam blockiert."
     },
     "participant": {
       "showEveryone": "Alle anzeigen",
@@ -4333,7 +4333,7 @@
     "eventWaitlistNotOpen": "Die Warteliste ist nur offen, wenn die Veranstaltung ausgebucht ist.",
     "eventWaitlistNeedsDate": "Wählen Sie einen Termin, um auf die Warteliste zu kommen.",
     "jamNotOpen": "Dieser Jam ist nicht geöffnet.",
-    "jamBanned": "Sie wurden aus diesem Jam entfernt und können nicht mehr teilnehmen.",
+    "jamBanned": "Sie wurden aus diesem Jam blockiert und können nicht mehr teilnehmen.",
     "jamsUnavailable": "Jams sind nicht verfügbar, weil LiveKit nicht verbunden ist.",
     "jamRsvpRequired": "Sie müssen mit Ja antworten, um an dieser Veranstaltung teilzunehmen.",
     "jamGuestPassRequired": "Melden Sie sich an oder erstellen Sie einen Gastzugang, um an diesem Jam teilzunehmen.",
@@ -4368,8 +4368,8 @@
     "invalidCategoryPath": "Ungültiger Kategoriepfad.",
     "jamActivityForbidden": "Sie können nur Ihre eigene Aktivität für diesen Jam melden.",
     "jamParticipantRequired": "Sie sind nicht Teilnehmender dieses Jams.",
-    "jamModeratorSelfRemoval": "Eine Moderation kann sich nicht selbst entfernen.",
-    "jamModeratorNotRemovable": "Eine Jam-Moderation kann nicht aus dem Jam entfernt werden.",
+    "jamModeratorSelfBlock": "Eine Moderation kann sich nicht selbst blockieren.",
+    "jamModeratorNotBlockable": "Eine Jam-Moderation kann nicht aus dem Jam blockiert werden.",
     "jamExportForbidden": "Sie können die Teilnehmenden dieses Jams nicht exportieren.",
     "eventExportForbidden": "Sie können die RSVPs dieser Veranstaltung nicht exportieren.",
     "subscriptionRequired": "Abonnement erforderlich",

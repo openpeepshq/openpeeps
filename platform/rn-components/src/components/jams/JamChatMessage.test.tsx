@@ -52,10 +52,15 @@ jest.mock('react-native', () => {
 
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({
-    // Value mirrors `platform/i18n/src/locales/en.json` jams.chat.wasRemoved
-    // so the rendered copy pins the key the user actually sees.
+    // Resolve against the shipped locale so the assertions pin the copy the
+    // user actually sees, and a renamed key fails here.
     t: (key: string) =>
-      key === 'jams.chat.wasRemoved' ? 'was removed from the jam' : key,
+      key
+        .split('.')
+        .reduce<unknown>(
+          (node, part) => (node as Record<string, unknown> | undefined)?.[part],
+          jest.requireActual('../../../../i18n/src/locales/en.json')
+        ) ?? key,
   }),
 }));
 
@@ -133,11 +138,11 @@ describe('JamChatMessage kicked branch (RN)', () => {
     mockLoading = false;
   });
 
-  it('renders the profile name plus the dedicated "was removed" copy', () => {
+  it('renders the profile name plus the dedicated "was blocked" copy', () => {
     renderMessage({ ...baseMessage, type: 'kicked' });
     const rendered = mockRenderedTexts.join('');
     expect(rendered).toContain('Kicked Person');
-    expect(rendered).toContain('was removed from the jam');
+    expect(rendered).toContain('was blocked from the jam');
   });
 
   it('does not fall through to the generic attendance rendering for kicked', () => {
@@ -155,7 +160,7 @@ describe('JamChatMessage kicked branch (RN)', () => {
     renderMessage({ ...baseMessage, type: 'join' });
     const rendered = mockRenderedTexts.join('');
     expect(rendered).toContain('joined');
-    expect(rendered).not.toContain('was removed from the jam');
+    expect(rendered).not.toContain('was blocked from the jam');
   });
 });
 

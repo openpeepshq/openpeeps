@@ -142,7 +142,7 @@ describe('JamChatMessage kicked branch (web)', () => {
     document.body.innerHTML = '';
   });
 
-  it('renders the dedicated "was removed" copy, not the generic attendance branch', () => {
+  it('renders the dedicated "was blocked" copy, not the generic attendance branch', () => {
     const { container, unmount } = renderMessage({
       ...baseMessage,
       type: 'kicked',

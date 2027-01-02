@@ -140,7 +140,7 @@ export function JamChatMessage({
         <span className="text-muted-foreground text-center text-sm">
           {profile.displayName || `@${profile.handle}`}{' '}
           {t('jams.chat.wasRemoved', {
-            defaultValue: 'was removed from the jam',
+            defaultValue: 'was blocked from the jam',
           })}{' '}
           <UpdatingDate date={message.createdAt} />
         </span>

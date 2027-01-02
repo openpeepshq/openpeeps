@@ -122,11 +122,11 @@ function JamParticipantModeratorMenu({
           action={handleMute}
         />
         <PopupMenuButton
-          title={t('jams.participantMenu.removeFromJam', {
-            defaultValue: 'Remove from Jam',
+          title={t('jams.participantMenu.blockFromJam', {
+            defaultValue: 'Block from Jam',
           })}
-          text={t('jams.participantMenu.removeFromJam', {
-            defaultValue: 'Remove from Jam',
+          text={t('jams.participantMenu.blockFromJam', {
+            defaultValue: 'Block from Jam',
           })}
           icon={Ban}
           action={() => setConfirmRemoveOpen(true)}
@@ -155,22 +155,22 @@ function JamParticipantModeratorMenu({
         <DialogContent className="max-w-sm">
           <DialogHeader>
             <DialogTitle>
-              {t('jams.participantMenu.removeFromJam', {
-                defaultValue: 'Remove from Jam',
+              {t('jams.participantMenu.blockFromJam', {
+                defaultValue: 'Block from Jam',
               })}
             </DialogTitle>
           </DialogHeader>
           <p className="px-1 text-sm">
-            {t('jams.participants.removeConfirm', {
+            {t('jams.participants.blockConfirm', {
               defaultValue:
-                'Remove this person from the jam? They will not be able to rejoin.',
+                'Block this person from the jam? They will not be able to rejoin.',
             })}
           </p>
           <DialogActions
             cancelLabel={t('common.actions.cancel', { defaultValue: 'Cancel' })}
             onCancel={() => setConfirmRemoveOpen(false)}
-            actionLabel={t('jams.participantMenu.removeFromJam', {
-              defaultValue: 'Remove from Jam',
+            actionLabel={t('jams.participantMenu.blockFromJam', {
+              defaultValue: 'Block from Jam',
             })}
             onAction={() => confirmRemove()}
             actionVariant="destructive"

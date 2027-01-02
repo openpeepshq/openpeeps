@@ -81,24 +81,36 @@ jest.mock('./RemoteVideoView', () => ({
 }));
 
 jest.mock('@openpeepshq/react', () => ({
-  useCurrentProfile: () => null,
+  useCurrentProfile: () => ({ id: 'me' }),
   participantTileProfile: () => null,
-  useJamContext: () => ({ jam: { moderators: [] } }),
+  useJamContext: () => ({ jam: { moderators: ['me'] } }),
   useJamEventsContext: () => ({
     ownReactions: [],
     reactionsForParticipant: () => [],
   }),
-  useJamParticipantMute: () => jest.fn(),
-  useJamParticipantRemove: () => jest.fn(),
+  useJamParticipantMute: () => jest.fn(async () => undefined),
+  useJamParticipantRemove: () => jest.fn(async () => undefined),
   useRaisedHands: () => new Set(),
 }));
 
+// The real shipped locale, so the "block" copy assertions pin the value the
+// user actually sees — a renamed `jams.participantMenu.blockFromJam` key or a
+// reworded `jams.participants.blockConfirm` value breaks here (round-2 #1).
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, opts?: Record<string, unknown>) =>
-      String(key).replace(/\{\{(\w+)\}\}/g, (_m: string, n: string) =>
+    t: (key: string, opts?: Record<string, unknown>) => {
+      const loc = jest.requireActual('../../../../i18n/src/locales/en.json');
+      const resolved = key
+        .split('.')
+        .reduce<unknown>(
+          (node, part) => (node as Record<string, unknown> | undefined)?.[part],
+          loc
+        );
+      if (typeof resolved === 'string') return resolved;
+      return String(key).replace(/\{\{(\w+)\}\}/g, (_m: string, n: string) =>
         String(opts?.[n] ?? '')
-      ),
+      );
+    },
   }),
 }));
 
@@ -128,8 +140,12 @@ jest.mock('../ui/dropdown-menu', () => ({
     React.createElement('DropdownMenuContent', null, props.children),
   DropdownMenuGroup: (props: { children?: unknown }) =>
     React.createElement('DropdownMenuGroup', null, props.children),
-  DropdownMenuItem: (props: { children?: unknown }) =>
-    React.createElement('DropdownMenuItem', null, props.children),
+  DropdownMenuItem: (props: { children?: unknown; onPress?: () => void }) =>
+    React.createElement(
+      'DropdownMenuItem',
+      { onPress: props.onPress },
+      props.children
+    ),
   DropdownMenuTrigger: (props: { children?: unknown }) =>
     React.createElement('DropdownMenuTrigger', null, props.children),
 }));
@@ -268,6 +284,49 @@ describe('JamCallParticipant camera tile wiring', () => {
     expect(tree.root.findByType('VideoTrack').props.mirror).toBe(true);
     expect(tree.root.findAllByType('RemoteVideoView')).toHaveLength(0);
     expect(() => advance(FIRST_FRAME_TIMEOUT_MS * 4)).not.toThrow();
+    tree.unmount();
+  });
+
+  // Round-2 #1: the "block from jam" confirm surface resolves against the
+  // shipped `en.json`, so a renamed `jams.participantMenu.blockFromJam` key or
+  // a reworded `jams.participants.blockConfirm` value fails here instead of
+  // passing vacuously (the old identity `t` mock returned the raw key).
+  it('block-from-jam confirm alert uses the shipped blockFromJam / blockConfirm values', () => {
+    const en = jest.requireActual('../../../../i18n/src/locales/en.json');
+    const get = (loc: unknown, key: string) =>
+      key
+        .split('.')
+        .reduce<unknown>(
+          (node, part) => (node as Record<string, unknown> | undefined)?.[part],
+          loc
+        );
+    const blockFromJam = get(en, 'jams.participantMenu.blockFromJam');
+    const blockConfirm = get(en, 'jams.participants.blockConfirm');
+    expect(typeof blockFromJam).toBe('string');
+    expect(typeof blockConfirm).toBe('string');
+
+    const { Alert } = require('react-native') as {
+      Alert: { alert: jest.Mock };
+    };
+    Alert.alert.mockClear();
+    const tree = renderTile(remotePublication());
+    // The moderator menu renders; find the "block" entry (BanIcon) and press it.
+    const blockItem = tree.root.find(
+      (node) => !!node.props.onPress && node.findAllByType('BanIcon').length > 0
+    );
+    ReactTestRenderer.act(() => {
+      blockItem.props.onPress();
+    });
+    expect(Alert.alert).toHaveBeenCalledTimes(1);
+    const [title, body, buttons] = Alert.alert.mock.calls[0];
+    expect(title).toBe(blockFromJam);
+    expect(body).toBe(blockConfirm);
+    // Cancel + destructive confirm, the confirm resolving blockFromJam.
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0].text).toBe(get(en, 'common.actions.cancel'));
+    expect(buttons[0].style).toBe('cancel');
+    expect(buttons[1].text).toBe(blockFromJam);
+    expect(buttons[1].style).toBe('destructive');
     tree.unmount();
   });
 });

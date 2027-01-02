@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('#lib/auth', () => ({
@@ -22,6 +24,27 @@ import {
   Input,
   Output,
 } from '../../api/openpeeps/core/v1/jams/[eventId]/remove-participant/POST';
+
+// The client shows `t(errorKey)`, so the keys must resolve in the shipped locale.
+const en = JSON.parse(
+  readFileSync(
+    resolve(__dirname, '../../../../i18n/src/locales/en.json'),
+    'utf8',
+  ),
+) as { error: Record<string, string> };
+
+const expectRejection = async (
+  identity: string,
+  errorKey: string,
+  copy: string,
+) => {
+  await expect(call(identity)).rejects.toMatchObject({
+    status: 422,
+    errorKey: `error.${errorKey}`,
+  });
+  expect(en.error[errorKey]).toBe(copy);
+  expect(removeParticipant).not.toHaveBeenCalled();
+};
 
 const MODERATOR_ID = 'mod-2';
 const GUEST_ID = 'guest-3';
@@ -74,19 +97,19 @@ describe('remove-participant endpoint (#303)', () => {
   });
 
   it('422s when the target is a jam moderator (a ban would be incoherent)', async () => {
-    await expect(call(MODERATOR_ID)).rejects.toMatchObject({
-      status: 422,
-      message: 'A jam moderator cannot be removed from the jam',
-    });
-    expect(removeParticipant).not.toHaveBeenCalled();
+    await expectRejection(
+      MODERATOR_ID,
+      'jamModeratorNotBlockable',
+      'A jam moderator cannot be blocked from the jam.',
+    );
   });
 
   it('422s on self-removal before the moderator guard', async () => {
-    await expect(call('host-1')).rejects.toMatchObject({
-      status: 422,
-      message: 'A moderator cannot remove themselves',
-    });
-    expect(removeParticipant).not.toHaveBeenCalled();
+    await expectRejection(
+      'host-1',
+      'jamModeratorSelfBlock',
+      'A moderator cannot block themselves.',
+    );
   });
 
   it('removes a non-moderator participant', async () => {

@@ -153,15 +153,15 @@ const JamParticipantMenu = ({
             className="flex-row items-center gap-x-2"
             onPress={() =>
               Alert.alert(
-                t('jams.participantMenu.removeFromJam'),
-                t('jams.participants.removeConfirm'),
+                t('jams.participantMenu.blockFromJam'),
+                t('jams.participants.blockConfirm'),
                 [
                   {
                     text: t('common.actions.cancel'),
                     style: 'cancel',
                   },
                   {
-                    text: t('jams.participantMenu.removeFromJam'),
+                    text: t('jams.participantMenu.blockFromJam'),
                     style: 'destructive',
                     onPress: () => void handleRemove(),
                   },
@@ -170,7 +170,7 @@ const JamParticipantMenu = ({
             }
           >
             <BanIcon size={16} className="text-destructive" />
-            <ThemedText>{t('jams.participantMenu.removeFromJam')}</ThemedText>
+            <ThemedText>{t('jams.participantMenu.blockFromJam')}</ThemedText>
           </DropdownMenuItem>
           {onToggleSpotlight ? (
             <JamSpotlightMenuItem

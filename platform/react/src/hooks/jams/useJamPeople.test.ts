@@ -189,17 +189,17 @@ describe('useJamParticipantRemove toast routing', () => {
     capturedRemove = undefined;
   });
 
-  it('routes a successful remove to onSuccess with removeSuccess', async () => {
+  it('routes a successful block to onSuccess with blockSuccess', async () => {
     removeParticipantAction = vi.fn(async () => ({}));
     mountRemove();
     await act(async () => {
       await capturedRemove?.();
     });
-    expect(onSuccess).toHaveBeenCalledWith('jams.participants.removeSuccess');
+    expect(onSuccess).toHaveBeenCalledWith('jams.participants.blockSuccess');
     expect(onError).not.toHaveBeenCalled();
   });
 
-  it('routes a failed remove to onError with removeError', async () => {
+  it('routes a failed block to onError with blockError', async () => {
     removeParticipantAction = vi.fn(async () => {
       throw new Error('nope');
     });
@@ -207,7 +207,7 @@ describe('useJamParticipantRemove toast routing', () => {
     await act(async () => {
       await capturedRemove?.();
     });
-    expect(onError).toHaveBeenCalledWith('jams.participants.removeError');
+    expect(onError).toHaveBeenCalledWith('jams.participants.blockError');
     expect(onSuccess).not.toHaveBeenCalled();
   });
 });

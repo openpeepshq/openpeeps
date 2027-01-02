@@ -170,10 +170,10 @@ function JamRoomInner() {
   }
 
   if (removedFromJam) {
-    // Dedicated jam-removed panel (plan item C), not the RSVP `removed` gate:
+    // Dedicated jam-blocked panel (plan item C), not the RSVP `removed` gate:
     // `events.rsvp.removedMessage` names the organizer + event for the
     // capacity/RSVP surface, but a jam kick is moderator-permitted, so the
-    // copy must say "removed from this jam" — the same key the RN panel uses.
+    // copy must say "blocked from this jam" — the same key the RN panel uses.
     return (
       <div className="mx-auto flex h-full w-full items-center justify-center p-4">
         <div className="w-full max-w-md space-y-5 text-center">
@@ -181,7 +181,7 @@ function JamRoomInner() {
           <div className="bg-surface flex w-full flex-col items-center justify-center space-y-4 rounded border p-4">
             <p className="text-sm">
               {t('jams.room.removedFromJam', {
-                defaultValue: 'You were removed from this jam.',
+                defaultValue: 'You were blocked from this jam.',
               })}
             </p>
             <a

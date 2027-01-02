@@ -148,8 +148,8 @@ export const useJamRoom = () => {
 
   const handleDisconnected = useCallback(
     (reason?: DisconnectReason) => {
-      // Server-side removal (PARTICIPANT_REMOVED) is terminal: show the
-      // removed panel instead of the generic not-active state.
+      // Server-side block (PARTICIPANT_REMOVED) is terminal: show the
+      // blocked panel instead of the generic not-active state.
       if (reason === DisconnectReason.PARTICIPANT_REMOVED) {
         setRemovedFromJam(true);
       }

@@ -172,7 +172,7 @@ export const useJamPeople = ({
     setLiftingId(profileId);
     try {
       await liftJamBan({ id: jamPost.id, profileId });
-      // Success is visible in the drawer itself (the row leaves the Removed
+      // Success is visible in the drawer itself (the row leaves the Blocked
       // sublist), so no success toast — the error path is the one with no
       // other feedback.
     } catch {

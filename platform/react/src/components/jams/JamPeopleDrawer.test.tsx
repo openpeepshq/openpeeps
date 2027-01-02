@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { JamPeopleDrawer } from './JamPeopleDrawer';
 
-// Web render-level pin for the People-drawer "Removed" (banned) section
+// Web render-level pin for the People-drawer "Blocked" (banned) section
 // (issue #303 round-13 suggestion 1). The RN twin already pins the
 // bannedIds/liftingId/liftBan wiring; the web drawer had no coverage for
 // the header/count, the collapsed-by-default behavior, the expand toggle,
@@ -188,17 +188,17 @@ describe('JamPeopleDrawer banned section (web)', () => {
     document.body.innerHTML = '';
   });
 
-  it('hides the "Removed" section for non-moderators even when the post carries banned ids', () => {
+  it('hides the "Blocked" section for non-moderators even when the post carries banned ids', () => {
     h.bannedIds.value = ['banned-1'];
     const { container, unmount } = render(
       <JamPeopleDrawer open onClose={() => {}} />,
     );
     expect(header(container)).toBeNull();
-    expect(container.textContent).not.toContain('REMOVED');
+    expect(container.textContent).not.toContain('BLOCKED');
     unmount();
   });
 
-  it('renders the "Removed" header with its count, collapsed by default', () => {
+  it('renders the "Blocked" header with its count, collapsed by default', () => {
     h.moderator.value = true;
     h.bannedIds.value = ['banned-1'];
     const { container, unmount } = render(
@@ -206,7 +206,7 @@ describe('JamPeopleDrawer banned section (web)', () => {
     );
     const h1 = header(container);
     expect(h1).not.toBeNull();
-    expect(h1!.ariaLabel).toBe('REMOVED (1)');
+    expect(h1!.ariaLabel).toBe('BLOCKED (1)');
     expect(h1!.ariaExpanded).toBe('false');
     // Collapsed: no lift button and no resolved profile name.
     expect(liftButtons(container)).toHaveLength(0);
